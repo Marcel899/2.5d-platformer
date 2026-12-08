@@ -147,12 +147,13 @@ function generate(n, style) {
 
     // sections get narrower in later levels
     const w = style.islands ? Math.max(3, Math.round((4 + r() * 4) * (1 - diff * 0.25)))
-      : Math.max(6, Math.round((7 + r() * 7) * (1 - diff * 0.25)));
+      : Math.max(k > 0 && k % 3 === 2 ? 10 : 6, Math.round((7 + r() * 7) * (1 - diff * 0.25)));
     const sec = style.islands ? [x, next - 1, w, 1] : [x, -2, w, 2 + next];
     if (ice && k > 1) sec.push('ice'); // first sections stay grippy so you learn the level first
     solids.push(sec);
     let f = w >= 6 ? weighted(style.feature) : 'none';
     if (TRAPS.has(f) && !allowTrap(k, f)) f = 'none';
+    if (!style.islands && k > 0 && k % 3 === 2 && ['block', 'stairs', 'spring', 'ledge'].includes(f)) f = 'none'; // island-route section
     let blocked = false;
     if (f === 'spikes') { // a strip of spikes to hop over; a coin arcs above it as the hint
       // keep the landing (x..x+2.5, checkpoint spot) and the far edge clear
@@ -184,7 +185,16 @@ function generate(n, style) {
     // checkpoints only on calm, solid ground (never on a trap section), roughly every few sections
     sinceCp++;
     if ((sinceCp >= cpEvery || x - checkpoints[checkpoints.length - 1][0] > 90) && (blocked !== 'trap' || x - checkpoints[checkpoints.length - 1][0] > 110) && w >= 6 && k < sections - 1) { checkpoints.push([x + 1.2, next]); sinceCp = 0; }
-    if (blocked === 'trap') { /* no gift box on a trap section */ }
+    // upper route: a step ledge, then a chain of floating islands above the ground route, with coins
+    let upper = false;
+    if (!style.islands && w >= 7 && k > 0 && k % 3 === 2 && blocked !== true && f !== 'ledge') {
+      upper = true;
+      solids.push([x + 0.8, next + 2.6, 2.4, 0.6, 'oneway']);
+      for (let ix = x + 3.6; ix + 2.4 <= x + w + 1.5; ix += 3.6) {
+        solids.push([ix, next + 5.2, 2.4, 0.7, 'oneway']); coins.push([ix + 0.8, next + 6.6], [ix + 1.6, next + 6.6]);
+      }
+    }
+    if (blocked === 'trap' || upper) { /* no gift box on a trap or island section */ }
     else if (k % 3 === 1 && !style.islands) boxes.push([x + w * 0.6, next + 3.3]);
     else if (k % 3 === 1) boxes.push([x + w / 2, next + 3.3]);
     x += w; top = next;

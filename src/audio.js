@@ -7,7 +7,7 @@ function init() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = ctx.createGain(); master.gain.value = 0.35; master.connect(ctx.destination);
-  musicGain = ctx.createGain(); musicGain.gain.value = musicOn ? 0.5 : 0; musicGain.connect(master);
+  musicGain = ctx.createGain(); musicGain.gain.value = musicOn ? 0.9 : 0; musicGain.connect(master);
   for (const [k, f] of Object.entries(SAMPLE_FILES)) {
     fetch('assets/sfx/' + f).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => {
       samples[k] = buf; if (k === 'start') { onReady.forEach(fn => fn()); onReady = []; }
@@ -27,45 +27,20 @@ export function whenAudioReady(fn) { if (samples.start) fn(); else onReady.push(
 
 // ---- background music: a small bouncy loop (bass + chords + lead), scheduled ahead on the audio clock
 let musicOn = localStorage.getItem('music') !== 'off';
-const N = n => 440 * Math.pow(2, (n - 69) / 12); // MIDI note -> Hz
-const BPM = 128, STEP = 60 / BPM / 4;            // 16th notes
-const PROG = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]]; // C  Am  F  G
-const LEAD = [72, -1, 76, 79, 81, -1, 79, 76, 74, -1, 72, 74, 76, -1, -1, -1,
-              72, -1, 76, 79, 84, -1, 81, 79, 77, -1, 76, 74, 72, -1, -1, -1,
-              69, -1, 72, 76, 77, -1, 76, 72, 74, -1, 72, 69, 72, -1, -1, -1,
-              71, -1, 74, 79, 83, -1, 81, 79, 77, 76, 74, 71, 72, -1, -1, -1];
-let step = 0, nextT = 0, timer = 0;
-function note(f, t, dur, type, vol) {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.value = f;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(musicGain); o.start(t); o.stop(t + dur + 0.02);
-}
+// background music: looping recorded track, chosen per level (setMusicTrack), streamed through musicGain
+let track = 1, musicSrc = null;
+export function setMusicTrack(n) { track = n; }
 function startMusic() {
-  if (timer) return;
-  nextT = ctx.currentTime + 0.1;
-  timer = setInterval(() => {
-    if (ctx.state !== 'running') return;
-    while (nextT < ctx.currentTime + 0.2) {
-      const bar = Math.floor(step / 16) % 4, s = step % 16, ch = PROG[bar];
-      if (s % 4 === 0) note(N(ch[0] - 12), nextT, STEP * 3, 'triangle', 0.35);          // bass on the beat
-      if (s % 4 === 2) note(N(ch[0]), nextT, STEP * 1.5, 'triangle', 0.18);              // off-beat bounce
-      if (s % 8 === 4) ch.slice(1).forEach(n => note(N(n), nextT, STEP * 2, 'square', 0.025)); // chord stabs
-      const l = LEAD[step % 64]; if (l > 0) note(N(l), nextT, STEP * 1.8, 'square', 0.05);
-      if (s % 2 === 0) { // soft hi-hat tick
-        const len = ctx.sampleRate * 0.03, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
-        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-        const src = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain();
-        src.buffer = b; hp.type = 'highpass'; hp.frequency.value = 7000; g.gain.value = s % 4 === 0 ? 0.05 : 0.025;
-        src.connect(hp).connect(g).connect(musicGain); src.start(nextT);
-      }
-      nextT += STEP; step++;
-    }
-  }, 50);
+  if (musicSrc) return;
+  fetch(`assets/sfx/music${track}.mp3`).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)).then(buf => {
+    if (musicSrc) return;
+    musicSrc = ctx.createBufferSource(); musicSrc.buffer = buf; musicSrc.loop = true;
+    musicSrc.connect(musicGain); musicSrc.start();
+  }).catch(() => {});
 }
 export function toggleMusic() {
   musicOn = !musicOn; localStorage.setItem('music', musicOn ? 'on' : 'off');
-  if (musicGain) musicGain.gain.setTargetAtTime(musicOn ? 0.5 : 0, ctx.currentTime, 0.1);
+  if (musicGain) musicGain.gain.setTargetAtTime(musicOn ? 0.9 : 0, ctx.currentTime, 0.1);
   return musicOn;
 }
 export const isMusicOn = () => musicOn;

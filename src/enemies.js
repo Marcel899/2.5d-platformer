@@ -193,15 +193,26 @@ export function createEnemies(scene, fx, defs, sfx) {
           const face = px > e.x ? 1 : -1; e.m.scale.x = face; e.m.rotation.y = 0.25 * face;
           const inRange = Math.abs(px - e.x) < 13 && Math.abs(p.y - e.y) < 6;
           e.cool -= dt;
-          const warn = inRange && e.cool < 0.45;
-          const sw = warn ? 1 + (0.45 - Math.max(0, e.cool)) * 0.5 : 1;
-          ud.head.scale.set(sw, sw * (1 + Math.sin(e.t * 3) * 0.03), sw);
-          ud.skin.emissive.setHex(warn && Math.floor(e.t * 16) % 2 ? 0x502000 : 0x000000);
+          // anticipation: lean back, puff up and squash; fire: lunge forward with a snout stretch,
+          // muzzle burst, then a springy wobble back to rest
+          const W = 0.6, warn = inRange && e.cool < W;
+          const k = warn ? 1 - Math.max(0, e.cool) / W : 0, ease = k * k;
           if (e.cool <= 0) {
-            if (inRange) fire(e.x + face * 0.62, e.y + 1.12, px, p.y + p.h / 2);
-            e.cool = 2.4;
+            if (inRange) {
+              const mx = e.x + face * 0.62, my = e.y + 1.12;
+              fire(mx, my, px, p.y + p.h / 2);
+              fx.sparkle(mx + face * 0.1, my, 10, 0xfff3a0);
+            }
+            e.cool = 2.4; e.shot = 0;
           }
-          ud.snout.scale.x = 1 + Math.max(0, e.cool - 2.2) * 2; // recoil puff
+          e.shot = (e.shot ?? 9) + dt;
+          const s = e.shot, spring = s < 0.9 ? Math.exp(-s * 6) * Math.cos(s * 22) : 0; // damped wobble after the shot
+          ud.body.rotation.z = ease * 0.32 - spring * 0.35;           // + leans back, - lunges forward
+          ud.body.position.x = -ease * 0.08 + spring * 0.12;
+          const puff = 1 + ease * 0.28 + Math.sin(e.t * 3) * 0.02;
+          ud.head.scale.set(puff - spring * 0.12, puff * (1 - ease * 0.1) + spring * 0.15, puff - spring * 0.12);
+          ud.skin.emissive.setHex(warn && Math.floor(e.t * (8 + k * 16)) % 2 ? 0x603000 : 0x000000);
+          ud.snout.scale.set(1 - ease * 0.35 + Math.max(0, spring) * 0.9, 1 + ease * 0.25 - Math.max(0, spring) * 0.3, 1 + ease * 0.25 - Math.max(0, spring) * 0.3);
         } else {
           // drift toward the player (bounded) and bob
           const target = near ? THREE.MathUtils.clamp(px, e.x0 - 3.5, e.x0 + 3.5) : e.x0;

@@ -7,7 +7,7 @@ import { createEnemies } from './enemies.js';
 import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
-import { sfx, toggleMusic, isMusicOn, whenAudioReady } from './audio.js';
+import { sfx, toggleMusic, isMusicOn, whenAudioReady, setMusicTrack } from './audio.js';
 // jingle when the level starts (as soon as the browser allows sound), clicks on every button, music toggle (N)
 whenAudioReady(() => sfx('start'));
 document.addEventListener('click', e => { if (e.target.closest('button')) sfx('ui'); });
@@ -26,6 +26,7 @@ const THREE = window.THREE;
 const params = new URLSearchParams(location.search);
 const levelIdx = Math.min(LEVELS.length - 1, Math.max(0, (parseInt(params.get('level'), 10) || 1) - 1));
 const LV = LEVELS[levelIdx], TH = LV.theme;
+setMusicTrack(levelIdx % 3 + 1);
 const menu = initMenu(LEVELS, levelIdx, !params.has('level'));
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
