@@ -28,7 +28,7 @@ function dripSkirt(len, long) {
   let x = len;
   while (x > 0.05) {
     const w = Math.min(x, 0.32 + brnd() * 0.22);
-    const deep = brnd() < 0.18 ? 0.32 + brnd() * long * 0.6 : 0.14 + brnd() * 0.12;
+    const deep = brnd() < 0.15 ? 0.16 + brnd() * long * 0.25 : 0.07 + brnd() * 0.07;
     const nx = x - w, mid = x - w / 2;
     // rounded drip: down the right side, round bottom, back up the left side
     sh.bezierCurveTo(x - w * 0.05, -deep * 0.9, mid + w * 0.35, -deep * 1.25, mid, -deep * 1.25);

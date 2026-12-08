@@ -1,4 +1,5 @@
-import { Body, PlayerController } from './physics.js';
+import { Body, PlayerController, TUNING } from './physics.js';
+import { createCheckpoints, createPowerBoxes, POWERS } from './props.js';
 import { buildNature, buildCoins } from './nature.js';
 import { createFX } from './fx.js';
 import { createEnemies } from './enemies.js';
@@ -69,20 +70,29 @@ const terraces = buildPlatforms(scene, solids, TH, DEPTH);
 const HAZARD_Y = -1.3;
 let hazard = null;
 if (TH.hazard) {
-  const col = { lava: 0xff5a14, water: 0x3cc4ff, bog: 0x5c7a2a }[TH.hazard];
+  // [surface, shallow, deep] colours; everything opaque so there are no see-through sorting artefacts
+  const lavaish = TH.hazard === 'lava';
+  const [cTop, cMid, cDeep] = { lava: [0xffb02e, 0xff5212, 0x8a1400], water: [0x7fe3ff, 0x2fb0f0, 0x0a4a9a], bog: [0x8aa640, 0x4e6a24, 0x1e2a10] }[TH.hazard];
+  const lin = h => new THREE.Color(h).convertSRGBToLinear();
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   const geo = new THREE.PlaneGeometry(400, 3.6, 320, 3);
   geo.userData.base = Float32Array.from(geo.attributes.position.array);
   hazard = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    color: col, emissive: TH.hazard === 'lava' ? 0xd03000 : 0x000000, roughness: TH.hazard === 'lava' ? 0.6 : 0.15,
-    metalness: 0.05, transparent: TH.hazard !== 'lava', opacity: 0.88, flatShading: false }));
+    color: cTop, emissive: lavaish ? 0xff7a1a : 0x0a3a5a, emissiveIntensity: lavaish ? 0.9 : 0.25, roughness: lavaish ? 0.55 : 0.12, metalness: 0 }));
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
-  // the liquid body below the surface fills every pit down to the bottom of the world
-  const lavaish = TH.hazard === 'lava';
-  const depthBody = new THREE.Mesh(new THREE.BoxGeometry(400, HAZARD_Y - GROUND_BOTTOM, 3.9), new THREE.MeshStandardMaterial({
-    color: { lava: 0xff4a10, water: 0x1f8fd8, bog: 0x3e5a1c }[TH.hazard], emissive: lavaish ? 0xa01e00 : 0x000000,
-    roughness: 0.5, transparent: !lavaish, opacity: 0.92 }));
-  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 - 0.02, 0); scene.add(depthBody);
+  // the liquid body below fills every pit to the bottom of the world, with a top-to-bottom colour gradient
+  const bodyGeo = new THREE.BoxGeometry(400, HAZARD_Y - GROUND_BOTTOM, 3.9, 1, 8, 1);
+  const pos = bodyGeo.attributes.position, cols = [];
+  const H = HAZARD_Y - GROUND_BOTTOM;
+  for (let i = 0; i < pos.count; i++) {
+    const k = (pos.getY(i) + H / 2) / H; // 0 bottom .. 1 top
+    const c = k > 0.85 ? lin(cMid).lerp(lin(cTop), (k - 0.85) / 0.15) : lin(cDeep).lerp(lin(cMid), Math.pow(k / 0.85, 2));
+    cols.push(c.r, c.g, c.b);
+  }
+  bodyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  depthBody.userData.skipConvert = true;
+  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 - 0.04, 0); scene.add(depthBody);
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -109,11 +119,6 @@ function updateHazard(t, dt) {
 buildNature(scene, solids, DEPTH, TH, terraces);
 const coins = buildCoins(scene, LV.coins);
 let coinCount = 0, finished = false;
-const flags = CHECKPOINTS.map(([x, y]) => {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-  const f = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0x888888, emissive: 0 }));
-  f.position.set(0.4, 0.7, 0); m.add(f); m.position.set(x + 0.4, y + 1, -1); scene.add(m); return f;
-});
 // goal: tall pole with a big gold flag
 const goal = new THREE.Group();
 {
@@ -162,6 +167,35 @@ const fx = createFX(scene);
 const puff = (x, y, n, spread = 3) => fx.dust(x, y, n, spread);
 const enemies = createEnemies(scene, fx, LV.enemies);
 let hurtCool = 0;
+const posts = createCheckpoints(scene, CHECKPOINTS, fx);
+posts.activate(0, true);
+const powerBoxes = createPowerBoxes(scene, LV.boxes || [], fx);
+
+// ---------- power-ups: one active at a time (shield stacks on top until it blocks a hit)
+const power = { type: null, t: 0, shield: false };
+const hudPower = document.getElementById('power');
+const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 16),
+  new THREE.MeshBasicMaterial({ color: 0x7cf5d0, transparent: true, opacity: 0.22, depthWrite: false }));
+shieldMesh.visible = false; scene.add(shieldMesh);
+function givePower(type) {
+  const P = POWERS[type];
+  sfx('power');
+  if (type === 'shield') { power.shield = true; }
+  else { clearPower(); power.type = type; power.t = P.time; }
+  if (type === 'double') pc.maxAirJumps = pc.airJumps = 1;
+  if (type === 'speed') { pc.t.maxRun = 14; pc.t.groundAccel = 170; pc.t.airAccel = 100; }
+  showBanner(`${P.icon} ${P.name}!`, P.color);
+}
+function clearPower() {
+  if (power.type === 'double') pc.maxAirJumps = pc.airJumps = 0;
+  if (power.type === 'speed') { pc.t.maxRun = TUNING.maxRun; pc.t.groundAccel = TUNING.groundAccel; pc.t.airAccel = TUNING.airAccel; }
+  power.type = null; power.t = 0;
+}
+function showBanner(text, color) {
+  const el = document.getElementById('banner');
+  el.textContent = text; el.style.color = '#' + color.toString(16).padStart(6, '0');
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
 
 // ---------- input
 const keys = new Set(); let jumpPressed = false, dashPressed = false;
@@ -211,7 +245,7 @@ const hud = document.getElementById('hud');
 function respawn() {
   const [x, y] = CHECKPOINTS[checkpoint];
   Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++;
-  enemies.reset(); hurtCool = 0.6;
+  enemies.reset(); hurtCool = 0.6; clearPower(); power.shield = false;
   fx.dust(x + 0.4, y + 0.3, 14, 4); fx.ring(x + 0.4, y + 0.6, 0xffe066, 3);
 }
 
@@ -232,9 +266,22 @@ function fixedStep() {
     if (ev === 'dash') { sfx('dash'); puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
   }
   hurtCool -= DT;
-  const hit = enemies.update(DT, body);
+  const hit = enemies.update(DT, body, { invincible: power.type === 'star' });
   if (hit === 'stomp') { sfx('stomp'); body.vy = 13; squash = 1.4; pc.canDash = true; }
-  else if (hit === 'hit' && hurtCool <= 0) { sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
+  else if (hit === 'bonk') sfx('stomp');
+  else if (hit === 'hit' && hurtCool <= 0) {
+    if (power.shield) { // shield pops instead of you
+      power.shield = false; hurtCool = 1.2; sfx('shieldpop');
+      body.vy = 9; body.vx = -pc.facing * 8;
+      fx.ring(body.x + body.w / 2, body.y + 0.75, 0x7cf5d0, 4); fx.sparkle(body.x + body.w / 2, body.y + 0.75, 14, 0x7cf5d0);
+    } else { sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
+  }
+  for (const ev of pc.events) if (ev === 'doublejump') {
+    sfx('jump'); squash = 1.3; fx.ring(body.x + body.w / 2, body.y, 0x4fc3ff, 1.8); fx.sparkle(body.x + body.w / 2, body.y, 6, 0x4fc3ff);
+  }
+  const box = powerBoxes.update(DT, body);
+  if (box) givePower(box);
+  if (power.type && (power.t -= DT) <= 0) clearPower();
   // bounce pads
   if (body.grounded && body.ground?.spring) {
     sfx('spring'); body.vy = 24; body.grounded = false; pc.jumping = false; pc.canDash = true; squash = 1.5;
@@ -247,7 +294,7 @@ function fixedStep() {
   if (body.y < -15) respawn();
   CHECKPOINTS.forEach(([x, y], i) => {
     if (i > checkpoint && Math.abs(body.x - x) < 1.5 && Math.abs(body.y - y) < 2.5) {
-      sfx('checkpoint'); checkpoint = i; flags[i].material.color.set(0x3fc7a8); flags[i].material.emissive.set(0x1a6050);
+      sfx('checkpoint'); checkpoint = i; posts.activate(i);
       fx.sparkle(x + 0.8, y + 1.7, 16, 0x7cf5d0); fx.ring(x + 0.8, y + 1.7, 0x7cf5d0, 4);
     }
   });
@@ -259,7 +306,6 @@ function fixedStep() {
     setTimeout(() => menu.complete(coinCount, coins.total, deaths), 700);
   }
 }
-flags[0].material.color.set(0x3fc7a8);
 
 // colours above are authored in sRGB; convert once now that output is sRGB-encoded
 const seen = new Set();
@@ -299,7 +345,13 @@ function frame(now) {
   pGroup.position.set(body.x + body.w / 2, body.y, 0);
   pGroup.rotation.y += ((pc.facing > 0 ? 0.35 : Math.PI - 0.35) - pGroup.rotation.y) * Math.min(1, dt * 16);
   pMesh.rotation.z = -body.vx * 0.012;
-  pMat.emissive.setHex(pc.canDash ? 0x552200 : 0x111111);
+  if (power.type === 'star') pMat.emissive.setHSL((now / 300) % 1, 1, 0.45);
+  else pMat.emissive.setHex(pc.canDash ? 0x552200 : 0x111111);
+  shieldMesh.visible = power.shield; shieldMesh.position.set(body.x + body.w / 2, body.y + body.h / 2, 0);
+  shieldMesh.scale.setScalar(1 + Math.sin(now / 150) * 0.04);
+  if (power.type === 'speed' && Math.abs(body.vx) > 6 && body.grounded && Math.random() < 0.5) fx.dust(body.x + body.w / 2, body.y, 1, 1, 0xffe58a);
+  if (power.type === 'star' && Math.random() < 0.6) fx.sparkle(body.x + body.w / 2 + (Math.random() - 0.5), body.y + Math.random() * 1.5, 1, 0xffffff);
+  posts.update(dt);
   for (const m of movers) m.mesh.position.set(m.x, m.y, 0);
 
   // camera: smooth follow + look-ahead
@@ -322,9 +374,14 @@ function frame(now) {
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
   pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
-  const got = coins.update(dt, body);
+  const got = coins.update(dt, body, power.type === 'magnet');
   if (got) { sfx('coin'); coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); }
   fx.update(dt);
+  const pw = [];
+  if (power.type) { const P = POWERS[power.type]; pw.push(`<span style="color:#${P.color.toString(16).padStart(6, '0')}">${P.icon} ${P.name} <b>${Math.ceil(power.t)}s</b></span>`); }
+  if (power.shield) pw.push('<span style="color:#7cf5d0">◈ Shield</span>');
+  const pwHtml = pw.join(' ');
+  if (hudPower.innerHTML !== pwHtml) hudPower.innerHTML = pwHtml;
   hud.textContent = `${levelIdx + 1}. ${LV.name} · ● ${coinCount}/${coins.total} · Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +

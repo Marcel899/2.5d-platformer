@@ -1,0 +1,117 @@
+// Checkpoint lantern-posts and power-up boxes.
+const THREE = window.THREE;
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o });
+
+// ---------- checkpoints: stone base, wooden post, hanging lantern and a cloth banner.
+// Unlit = grey banner + dark lantern. Lit = banner turns teal, lantern glows warm, light pulses.
+export function createCheckpoints(scene, list, fx) {
+  const stone = std(0x9a948c, { roughness: 0.9 }), wood = std(0x8a5a32), metal = std(0x3a3440, { metalness: 0.4 });
+  const posts = list.map(([x, y]) => {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.28, 10), stone); base.position.y = 0.14; g.add(base);
+    const base2 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.16, 10), stone); base2.position.y = 0.36; g.add(base2);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 2.6, 8), wood); pole.position.y = 1.7; g.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.08), wood); arm.position.set(0.3, 2.85, 0); g.add(arm);
+    // lantern: cap, glass orb, cage bars
+    const lan = new THREE.Group(); lan.position.set(0.58, 2.45, 0); g.add(lan);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.16, 6), metal); cap.position.y = 0.28; lan.add(cap);
+    const orbMat = std(0x6a6470, { emissive: 0x000000, roughness: 0.2 });
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), orbMat); lan.add(orb);
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.42, 0.025), metal);
+      const a = i * Math.PI / 2 + Math.PI / 4; bar.position.set(Math.cos(a) * 0.17, 0.02, Math.sin(a) * 0.17); lan.add(bar);
+    }
+    const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.06, 6), metal); bottom.position.y = -0.2; lan.add(bottom);
+    // waving banner (segmented plane, animated)
+    const flagGeo = new THREE.PlaneGeometry(0.8, 0.5, 10, 2);
+    flagGeo.translate(0.4, 0, 0); flagGeo.userData.base = Float32Array.from(flagGeo.attributes.position.array);
+    const flagMat = std(0x8a8a94, { side: THREE.DoubleSide, roughness: 0.8 });
+    const flag = new THREE.Mesh(flagGeo, flagMat); flag.position.set(-0.05, 2.1, 0); flag.rotation.y = Math.PI; g.add(flag);
+    const light = new THREE.PointLight(0xffc070, 0, 5); light.position.copy(lan.position); g.add(light);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.position.set(x + 0.4, y, -1.1); scene.add(g);
+    return { g, lan, orbMat, flag, flagMat, light, lit: false, glow: 0 };
+  });
+  let t = 0;
+  return {
+    activate(i, silent) {
+      const c = posts[i]; if (!c || c.lit) return; c.lit = true; c.glow = 1;
+      c.flagMat.color.set(0x3fd6b0).convertSRGBToLinear(); c.flagMat.emissive.set(0x0a4a3a);
+      c.orbMat.color.set(0xfff0b0); c.orbMat.emissive.set(0xffa020);
+      if (silent) return;
+      const p = c.g.position;
+      fx.ring(p.x + 0.6, p.y + 2.45, 0xffd070, 3.5); fx.ring(p.x, p.y + 0.3, 0x7cf5d0, 4.5);
+      fx.sparkle(p.x + 0.6, p.y + 2.45, 18, 0xffe080);
+      for (let k = 0; k < 10; k++) fx.ember(p.x + (Math.random() - 0.5) * 1.4, p.y + Math.random() * 0.5);
+    },
+    update(dt) {
+      t += dt;
+      for (const c of posts) {
+        const pos = c.flag.geometry.attributes.position, b = c.flag.geometry.userData.base;
+        const amp = c.lit ? 0.09 : 0.04;
+        for (let i = 0; i < pos.count; i++) { const x = b[i * 3]; pos.array[i * 3 + 2] = Math.sin(x * 7 - t * 6) * amp * x; }
+        pos.needsUpdate = true;
+        c.lan.rotation.z = Math.sin(t * 1.6 + c.g.position.x) * 0.08;
+        if (c.lit) {
+          c.glow = Math.max(0, c.glow - dt * 1.5);
+          c.light.intensity = 1.1 + Math.sin(t * 4) * 0.15 + c.glow * 2;
+          c.orbMat.emissiveIntensity = 1 + Math.sin(t * 4) * 0.2 + c.glow;
+          if (Math.random() < dt * 1.5) fx.ember(c.g.position.x + 0.6, c.g.position.y + 2.5);
+        }
+      }
+    },
+  };
+}
+
+// ---------- power-ups
+export const POWERS = {
+  double: { name: 'Double Jump', icon: '⤊', color: 0x4fc3ff, time: 15 },
+  speed:  { name: 'Speed Boots', icon: '»', color: 0xffd23a, time: 10 },
+  shield: { name: 'Shield',      icon: '◈', color: 0x7cf5d0, time: 0 },  // lasts until it blocks a hit
+  magnet: { name: 'Coin Magnet', icon: 'U', color: 0xff5a7a, time: 15 },
+  star:   { name: 'Invincible',  icon: '★', color: 0xff9a3c, time: 8 },
+};
+const ORDER = Object.keys(POWERS);
+
+// Floating gift boxes. Touch one to open it and get its power-up.
+export function createPowerBoxes(scene, list, fx) {
+  const boxGeo = new THREE.BoxGeometry(0.85, 0.85, 0.85);
+  const ribbonA = new THREE.BoxGeometry(0.9, 0.86, 0.18), ribbonB = new THREE.BoxGeometry(0.18, 0.86, 0.9), ribbonC = new THREE.BoxGeometry(0.9, 0.18, 0.9);
+  const bowGeo = new THREE.TorusGeometry(0.13, 0.05, 8, 16);
+  const boxes = list.map(([x, y, kind], i) => {
+    const type = kind || ORDER[i % ORDER.length], P = POWERS[type];
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(boxGeo, std(P.color, { emissive: P.color, emissiveIntensity: 0.15, roughness: 0.35 })); body.castShadow = true; g.add(body);
+    const rib = std(0xffffff, { roughness: 0.3, emissive: 0x333333 });
+    for (const geo of [ribbonA, ribbonB]) g.add(new THREE.Mesh(geo, rib));
+    const band = new THREE.Mesh(ribbonC, rib); band.scale.set(0.01, 1, 0.01); g.add(band); band.visible = false;
+    for (const s of [-1, 1]) { const bw = new THREE.Mesh(bowGeo, rib); bw.position.set(s * 0.12, 0.5, 0); bw.rotation.y = Math.PI / 2; bw.rotation.x = s * 0.5; g.add(bw); }
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.03, 6, 32), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.6 }));
+    halo.rotation.x = Math.PI / 2; halo.position.y = -0.55; g.add(halo);
+    g.position.set(x, y, 0); scene.add(g);
+    return { g, x, y, type, open: false, t: Math.random() * 6, pop: 0, halo };
+  });
+  return {
+    // returns the power-up type opened this frame, or null
+    update(dt, p) {
+      let got = null;
+      for (const b of boxes) {
+        b.t += dt;
+        if (b.open) {
+          if (b.g.visible) { b.pop += dt; b.g.scale.setScalar(Math.max(0.01, 1 + b.pop * 3 - b.pop * b.pop * 25)); b.g.rotation.y += dt * 20; if (b.pop > 0.3) b.g.visible = false; }
+          continue;
+        }
+        b.g.position.y = b.y + Math.sin(b.t * 2) * 0.12;
+        b.g.rotation.y = Math.sin(b.t * 0.9) * 0.6;
+        b.halo.scale.setScalar(1 + Math.sin(b.t * 3) * 0.08);
+        if (Math.random() < dt * 2) fx.sparkle(b.x + (Math.random() - 0.5), b.g.position.y + (Math.random() - 0.3), 1, POWERS[b.type].color);
+        const cx = p.x + p.w / 2;
+        if (Math.abs(cx - b.x) < p.w / 2 + 0.45 && p.y < b.y + 0.45 && p.y + p.h > b.y - 0.45) {
+          b.open = true; got = b.type;
+          fx.ring(b.x, b.y, POWERS[b.type].color, 4); fx.sparkle(b.x, b.y, 20, POWERS[b.type].color); fx.poof(b.x, b.y, 0xffffff);
+        }
+      }
+      return got;
+    },
+  };
+}

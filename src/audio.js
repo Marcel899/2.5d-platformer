@@ -33,7 +33,9 @@ const SFX = {
   stomp: () => { tone({ type: 'triangle', f0: 520, f1: 120, dur: 0.16, vol: 0.4 }); noise({ dur: 0.08, vol: 0.3, freq: 800 }); },
   spring: () => tone({ type: 'sine', f0: 180, f1: 900, dur: 0.3, vol: 0.4 }),
   hurt: () => { tone({ type: 'sawtooth', f0: 440, f1: 90, dur: 0.4, vol: 0.18 }); noise({ dur: 0.2, vol: 0.2, freq: 400 }); },
-  splash: () => noise({ dur: 0.35, vol: 0.45, freq: 900, q: 0.5 }),
+  power: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f0: f, t: i * 0.05, dur: 0.18, vol: 0.28 })),
+  shieldpop: () => { tone({ type: 'sine', f0: 1200, f1: 300, dur: 0.25, vol: 0.35 }); noise({ dur: 0.12, vol: 0.3, freq: 3000 }); },
+  splash:() => noise({ dur: 0.35, vol: 0.45, freq: 900, q: 0.5 }),
   checkpoint: () => [523, 659, 784].forEach((f, i) => tone({ type: 'triangle', f0: f, t: i * 0.08, dur: 0.25, vol: 0.3 })),
   goal: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ type: 'square', f0: f, t: i * 0.11, dur: i === 5 ? 0.5 : 0.14, vol: 0.14 })),
 };

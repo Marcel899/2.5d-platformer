@@ -56,7 +56,9 @@ export class Body {
 export class PlayerController {
   constructor(body, tuning = TUNING) {
     this.b = body;
-    this.t = tuning;
+    this.t = { ...tuning };   // per-player copy so power-ups can change it
+    this.maxAirJumps = 0;     // >0 with the Double Jump power-up
+    this.airJumps = 0;
     this.d = derived(tuning);
     this.coyote = 0;
     this.buffer = 0;
@@ -86,7 +88,7 @@ export class PlayerController {
     this.dropThrough = Math.max(0, this.dropThrough - dt);
     if (b.wall && !b.grounded) { this.wallStick = t.wallStickTime; this.lastWall = b.wall; }
     else this.wallStick = Math.max(0, this.wallStick - dt);
-    if (b.grounded) this.canDash = true;
+    if (b.grounded) { this.canDash = true; this.airJumps = this.maxAirJumps; }
     if (input.x) this.facing = Math.sign(input.x);
 
     // ---- dash
@@ -120,6 +122,9 @@ export class PlayerController {
         this.facing = -this.lastWall;
         this.buffer = 0; this.wallStick = 0; this.lock = t.wallJumpLock; this.jumping = true;
         this.events.push('walljump');
+      } else if (input.jumpPressed && this.airJumps > 0 && !b.grounded) {
+        b.vy = d.jumpVel * 0.92; this.airJumps--; this.buffer = 0; this.jumping = true;
+        this.events.push('doublejump');
       }
       if (this.jumping && !input.jumpHeld && b.vy > 0) { b.vy *= t.jumpCutMult; this.jumping = false; }
       if (b.vy <= 0) this.jumping = false;

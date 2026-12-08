@@ -20,6 +20,11 @@ canvas{display:block}
 #touch button{width:64px;height:64px;border-radius:50%;border:2px solid #fff6;background:#fff2;color:#fff;font:700 20px Fredoka,sans-serif;touch-action:none}
 @media (pointer:coarse){#touch{display:flex}#help{display:none}}
 #dbg{top:60px}
+#power{position:fixed;top:42px;left:14px;font-weight:700;font-size:17px;text-shadow:0 2px 0 #0008;pointer-events:none;display:flex;gap:14px}
+#power b{color:#fff}
+#banner{position:fixed;top:22%;left:50%;transform:translate(-50%,0) scale(.6);font:700 40px Fredoka,sans-serif;opacity:0;pointer-events:none;-webkit-text-stroke:3px #fff;paint-order:stroke fill;text-shadow:0 5px 0 #0003}
+#banner.show{animation:ban 1.6s ease-out forwards}
+@keyframes ban{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}12%{opacity:1;transform:translate(-50%,0) scale(1.1)}22%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-20px) scale(1)}}
 #menuBtn{position:fixed;top:10px;right:12px;width:44px;height:44px;border-radius:14px;border:0;background:#fff;color:#2a5a1a;font:700 22px Fredoka,sans-serif;box-shadow:0 4px 0 #0003;cursor:pointer}
 .panel{position:fixed;inset:0;display:grid;place-items:center;background:#0a2a4a88;backdrop-filter:blur(3px);z-index:10}
 .panel[hidden]{display:none}
@@ -58,6 +63,8 @@ canvas{display:block}
 <body>
 <div id="hud">Lantern Run</div>
 <div id="dbg"></div>
+<div id="power"></div>
+<div id="banner"></div>
 <button id="menuBtn" title="Levels (Esc)">☰</button>
 <div id="menu" class="panel" hidden><div class="card">
   <h1>Lantern Run</h1><p>Pick a level · Esc / M opens this anytime</p>

@@ -44,6 +44,7 @@ const level1 = {
   coins: [[3, 1], [4.5, 1], [6, 1], [8, 4], [14, 6], [20.5, 8.5], [25, 1], [27, 1], [32, 3], [32, 6], [39, 11], [45, 1],
     [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [101, 8], [101, 12], [104, 17]],
   enemies: [['walker', 14, 0, 10, 19], ['walker', 60, 0, 57.2, 63.5], ['walker', 90, 0, 84, 96.5]],
+  boxes: [[2.5, 3.3, 'double'], [44.5, 3.3, 'speed'], [74, 3.3, 'magnet'], [92, 3.3, 'star'], [26, 3.3, 'shield']],
 };
 
 // connector weights + terrain style per theme
@@ -67,7 +68,8 @@ function generate(n, style) {
   const solids = [[-10, -2, 20, 2], [-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
   const coins = [[3, 1], [5, 1], [7, 1]];
   let x = 10, top = 0, enemyCount = 0;
-  const sections = 7 + Math.floor(n / 2);
+  const sections = 10 + Math.floor(n / 2);
+  const boxes = [];
 
   for (let k = 0; k < sections; k++) {
     // terrain height of the next section (steps up/down keep it lively)
@@ -127,6 +129,8 @@ function generate(n, style) {
     }
     coins.push([x + 1.2, next + 1]);
     if (k % 3 === 2) checkpoints.push([x + 0.8, next]);
+    if (k % 3 === 1 && !style.islands) boxes.push([x + w * 0.6, next + 3.3]);
+    else if (k % 3 === 1) boxes.push([x + w / 2, next + 3.3]);
     x += w; top = next;
   }
   // finale: a raised goal plateau, invisible boundary beyond it
@@ -134,7 +138,7 @@ function generate(n, style) {
   solids.push([x + 10.5, -2, 2, 40, 'invisible']);
   coins.push([x + 1.25, top + 2.6]);
   // keep coins sparse: every other one, so each feels like a small reward
-  return { solids, movers, checkpoints, coins: coins.filter((_, i) => i % 2 === 0), enemies, goal: [x + 8, top + 1] };
+  return { solids, movers, checkpoints, coins: coins.filter((_, i) => i % 2 === 0), enemies, boxes, goal: [x + 8, top + 1] };
 }
 
 const ORDER = [
@@ -187,7 +191,12 @@ function sanitize(lv) {
     }
     return b - a < 1.5 ? null : ['walker', THREE_clamp(x, a, b), y, a, b];
   }).filter(Boolean);
-  return { ...lv, solids: solids.map(s => [s.x, s.y, s.w, s.h, s.k].filter(v => v !== undefined)), coins, checkpoints, enemies };
+  // power-up boxes: drop any that would sit inside a solid or a mover's path
+  const boxes = (lv.boxes || []).filter(([bx, by]) => {
+    const c = { x: bx - 0.5, y: by - 0.5, w: 1, h: 1 };
+    return !real().some(o => hit(c, o, 0.3)) && !moverZones.some(z => hit(c, z, 0.3));
+  });
+  return { ...lv, boxes, solids: solids.map(s => [s.x, s.y, s.w, s.h, s.k].filter(v => v !== undefined)), coins, checkpoints, enemies };
 }
 const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

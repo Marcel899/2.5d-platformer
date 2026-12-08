@@ -150,7 +150,7 @@ export function buildCoins(scene, spots) {
   const shine = new THREE.MeshStandardMaterial({ color: 0xfff6c8, metalness: 0.1, roughness: 0.2, emissive: 0xffe070, emissiveIntensity: 0.6 });
   const coins = spots.map(([x, y]) => {
     const m = new THREE.Group();
-    const rim = new THREE.Mesh(rimGeo, gold); m.add(rim); // no shadows: they read as dark blobs on the ground
+    const rim = new THREE.Mesh(rimGeo, gold); rim.castShadow = true; m.add(rim);
     m.add(new THREE.Mesh(faceGeo, goldDark));
     const s1 = new THREE.Mesh(starGeo, shine); m.add(s1);
     const s2 = new THREE.Mesh(starGeo, shine); s2.rotation.y = Math.PI; m.add(s2);
@@ -160,9 +160,14 @@ export function buildCoins(scene, spots) {
   let t = 0;
   return {
     total: coins.length,
-    update(dt, b) {
+    update(dt, b, magnet) {
       t += dt; let n = 0;
+      const bx = b.x + b.w / 2, by = b.y + b.h / 2;
       for (const c of coins) {
+        if (magnet && !c.got) { // pull nearby coins toward the player
+          const dx = bx - c.x, dy = by - c.y, d = Math.hypot(dx, dy);
+          if (d < 6) { const s = Math.min(d, dt * (8 + (6 - d) * 3)); c.x += dx / d * s; c.y += dy / d * s; c.m.position.x = c.x; }
+        }
         if (c.got) {
           if (c.m.visible) { c.m.position.y += dt * 6; c.m.scale.multiplyScalar(0.9); if (c.m.scale.x < 0.05) c.m.visible = false; }
           continue;
