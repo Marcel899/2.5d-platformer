@@ -37,21 +37,31 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     return { x, y, w };
   });
 
-  // fire jets: stone nozzle + stacked flame cones that scale up when firing
-  const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x3a3236, roughness: 0.8 });
-  const flameA = new THREE.MeshBasicMaterial({ color: 0xff7a1a }), flameB = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+  // lava fountains: rocky vent with a glowing pool; when it blasts, a gushing column of molten blobs
+  // rises through a hot glow sleeve and bursts into a crown of droplets that rain back down
+  const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x3a3236, roughness: 0.85 });
+  const hot = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const blobMats = [0xffe680, 0xffb030, 0xff7a1a].map(c => new THREE.MeshBasicMaterial({ color: c }));
+  const blobGeo = new THREE.IcosahedronGeometry(1, 1), BLOBS = 16, DROPS = 8;
   const fires = (LV.fires || []).map(([x, y, off]) => {
     const g = new THREE.Group();
-    const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.4, 10), nozzleMat); noz.position.y = 0.2; noz.castShadow = true; g.add(noz);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.06, 6, 16), new THREE.MeshStandardMaterial({ color: 0xff5a1a, emissive: 0xff3a00, emissiveIntensity: 0.6 }));
-    ring.rotation.x = Math.PI / 2; ring.position.y = 0.41; g.add(ring);
+    const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.58, 0.42, 9), nozzleMat); noz.position.y = 0.21; noz.castShadow = true; g.add(noz);
+    for (let i = 0; i < 5; i++) { // craggy rocks around the vent
+      const a = i / 5 * Math.PI * 2 + 0.4, rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.17 + (i % 2) * 0.06), nozzleMat);
+      rk.position.set(Math.cos(a) * 0.55, 0.12, Math.sin(a) * 0.45); rk.rotation.set(i, i * 2, 0); g.add(rk);
+    }
+    const ring = new THREE.Mesh(new THREE.CircleGeometry(0.34, 18), new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff4a00, emissiveIntensity: 0.6 }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.43; g.add(ring);
     const flame = new THREE.Group(); flame.position.y = 0.4; g.add(flame);
-    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1, 10), flameA); outer.position.y = 0.5; flame.add(outer);
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.8, 8), flameB); inner.position.y = 0.4; flame.add(inner);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1, 16, 1, true), hot(0xff5a10)); sleeve.position.y = 0.5; sleeve.material.opacity = 0.35; flame.add(sleeve);
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1, 12, 1, true), hot(0xffd060)); core.position.y = 0.5; core.material.opacity = 0.7; flame.add(core);
     flame.scale.set(1, 0.01, 1); flame.visible = false;
-    const light = new THREE.PointLight(0xff7020, 0, 6); light.position.y = 1.5; g.add(light);
+    const blobs = [], drops = [];
+    for (let i = 0; i < BLOBS; i++) { const m = new THREE.Mesh(blobGeo, blobMats[i % 3]); m.visible = false; g.add(m); blobs.push({ m, ph: i / BLOBS, sw: Math.random() * 6 }); }
+    for (let i = 0; i < DROPS; i++) { const m = new THREE.Mesh(blobGeo, blobMats[1 + (i % 2)]); m.visible = false; g.add(m); drops.push({ m, a: i / DROPS * Math.PI * 2, s: 0.8 + Math.random() * 0.6 }); }
+    const light = new THREE.PointLight(0xff7020, 0, 7); light.position.y = 1.5; g.add(light);
     g.position.set(x, y, 0); scene.add(g);
-    return { x, y, t: off, flame, light, ring, on: false };
+    return { x, y, t: off, flame, light, ring, blobs, drops, sleeve, on: false };
   });
   const FIRE_CYCLE = 3.2, WARN = 0.7, BLAST = 1.3, FLAME_H = 3;
 
@@ -87,10 +97,34 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
         f.on = blast;
         f.flame.visible = blast;
         const k = blast ? Math.min(1, (f.t - idle - WARN) * 8) * (0.9 + Math.sin(time * 40) * 0.1) : 0.01;
-        f.flame.scale.set(1 + Math.sin(time * 33) * 0.08, Math.max(0.01, k * FLAME_H), 1 + Math.cos(time * 29) * 0.08);
-        f.light.intensity = blast ? 2 : warn ? 0.6 : 0;
-        f.ring.material.emissiveIntensity = warn ? 1.5 + Math.sin(time * 30) : 0.6;
-        if (blast && Math.random() < dt * 20) fx.ember(f.x, f.y + 0.5 + Math.random() * 2.5);
+        const colH = Math.max(0.01, k * FLAME_H);
+        f.flame.scale.set(1 + Math.sin(time * 33) * 0.1, colH, 1 + Math.cos(time * 29) * 0.1);
+        f.sleeve.material.opacity = 0.28 + Math.sin(time * 25) * 0.08;
+        // molten blobs stream up the column, wobbling, smaller toward the top
+        for (const bl of f.blobs) {
+          bl.m.visible = blast;
+          if (!blast) continue;
+          const u = (bl.ph + time * 1.6) % 1;
+          bl.m.position.set(Math.sin(time * 9 + bl.sw) * 0.12 * (1 - u), 0.45 + u * colH, Math.cos(time * 7 + bl.sw) * 0.1);
+          bl.m.scale.setScalar(0.24 * (1 - u * 0.55) * (0.85 + Math.sin(time * 20 + bl.sw) * 0.15));
+        }
+        // crown: droplets fan out from the top and fall back in an arc
+        const top = 0.45 + colH;
+        for (const d of f.drops) {
+          d.m.visible = blast && colH > 1;
+          if (!d.m.visible) continue;
+          const u = (time * 1.3 * d.s + d.a) % 1;
+          d.m.position.set(Math.cos(d.a) * u * 0.9 * d.s, top + u * 1.2 - u * u * 2.4, Math.sin(d.a) * u * 0.4);
+          d.m.scale.setScalar(0.11 * (1 - u * 0.6));
+        }
+        // warning: the pool swells and bubbles before the blast
+        const sw = warn ? 1 + Math.sin(time * 30) * 0.08 + (f.t - idle) / WARN * 0.25 : 1;
+        f.ring.scale.set(sw, sw, 1);
+        f.light.intensity = blast ? 2.6 + Math.sin(time * 37) * 0.4 : warn ? 0.4 + (f.t - idle) / WARN * 1.2 : 0;
+        f.ring.material.emissiveIntensity = warn ? 1.5 + Math.sin(time * 30) : blast ? 2 : 0.6;
+        if (warn && Math.random() < dt * 12) fx.sparkle(f.x + (Math.random() - 0.5) * 0.4, f.y + 0.5, 1, 0xff9a30);
+        if (blast && Math.random() < dt * 25) fx.ember(f.x + (Math.random() - 0.5) * 0.6, f.y + 0.5 + Math.random() * colH);
+        if (blast && f.t - idle - WARN < dt * 1.5) { fx.ring(f.x, f.y + 0.45, 0xff7a1a, 1.6); fx.dust(f.x, f.y + 0.3, 8, 3, 0x5a4446); }
       }
     },
     restore(s) {

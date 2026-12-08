@@ -56,8 +56,8 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 // view, so its edges can never show; it scrolls by sliding the texture window as you progress.
 const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp');
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
-skyTex.encoding = THREE.sRGBEncoding; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
-const SKY_DIST = 120;
+skyTex.encoding = THREE.sRGBEncoding; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
+const SKY_DIST = 120, SKY_K = 0.8; // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
 { // aerial-perspective veil over every painting: hazy (fog-coloured) toward the horizon, deeper at the top,
@@ -83,7 +83,8 @@ function fitSky() {
   // never sample outside the image (that smeared the edge pixels); vertical pan happens in frame()
   // liquid levels show the whole picture so its hills sit higher, above the waterline
   // show the painting at its natural proportions (no extra zoom: stays crisp)
-  skyTex.repeat.set(Math.min(1, camera.aspect / 3), 1);
+  // painting drawn ~20% smaller and lifted: it fills the top of the view, the clamped bottom row runs on below
+  skyTex.repeat.set(Math.min(1, camera.aspect / 3 / SKY_K), 1 / SKY_K);
 }
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
@@ -577,7 +578,7 @@ function frame(now) {
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
   skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
-  skyTex.offset.y = THREE.MathUtils.clamp(0.02 + camY * 0.012, 0, 1 - skyTex.repeat.y); // gentle parallax going up
+  skyTex.offset.y = (1 - skyTex.repeat.y) + THREE.MathUtils.clamp(camY * 0.008, 0, 0.06); // lifted; gentle parallax going up
   for (const s of solids) if (s.spring) {
     s.squish = Math.max(0, (s.squish || 0) - dt);
     s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
