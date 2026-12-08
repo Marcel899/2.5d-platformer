@@ -84,7 +84,7 @@ scene.add(sun, sun.target);
 const DEPTH = 4;
 const terraces = buildPlatforms(scene, solids, TH, DEPTH);
 // liquid hazard filling the pits (lava / sea / bog): touching it sends you back
-const HAZARD_Y = -3; // liquid sits well down in the pits
+const HAZARD_Y = -2; // liquid sits down in the pits
 let hazard = null;
 if (TH.hazard) {
   // [surface, shallow, deep] colours; everything opaque so there are no see-through sorting artefacts
@@ -104,7 +104,7 @@ if (TH.hazard) {
   const sc = [], gp = geo.attributes.position;
   for (let i = 0; i < gp.count; i++) {
     const back = THREE.MathUtils.clamp((gp.getY(i) - 0) / 8, 0, 1); // plane y = depth into the scene
-    const c = texFile ? shade(1 - back * 0.55) : lin(cTop).lerp(lin(cMid), Math.min(1, back * 1.5)).lerp(lin(cDeep), Math.max(0, back - 0.5));
+    const c = texFile ? shade(1.15 - back * 0.35) : lin(cTop).lerp(lin(cMid), Math.min(1, back * 1.5)).lerp(lin(cDeep), Math.max(0, back - 0.5));
     sc.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
@@ -119,7 +119,7 @@ if (TH.hazard) {
   const H = HAZARD_Y - GROUND_BOTTOM;
   for (let i = 0; i < pos.count; i++) {
     const k = (pos.getY(i) + H / 2) / H; // 0 bottom .. 1 top
-    const c = texFile ? shade(0.3 + 0.7 * Math.pow(k, 1.5)) : k > 0.85 ? lin(cMid).lerp(lin(cTop), (k - 0.85) / 0.15) : lin(cDeep).lerp(lin(cMid), Math.pow(k / 0.85, 2));
+    const c = texFile ? shade(0.6 + 0.5 * Math.pow(k, 1.5)) : k > 0.85 ? lin(cMid).lerp(lin(cTop), (k - 0.85) / 0.15) : lin(cDeep).lerp(lin(cMid), Math.pow(k / 0.85, 2));
     cols.push(c.r, c.g, c.b);
   }
   bodyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
@@ -342,6 +342,7 @@ const trapHit = () => traps.hits(body);
 
 const DT = 1 / 120;
 let acc = 0, last = performance.now(), squash = 1, camX = body.x, camY = body.y, lookAhead = 0;
+let prevVy = 0, stepT = 0, camShake = 0; // player-interaction VFX state
 function fixedStep() {
   time += DT; if (!finished) runT += DT;
   for (const m of movers) {
@@ -350,11 +351,22 @@ function fixedStep() {
     m.dx = nx - m.x; m.dy = ny - m.y; m.x = nx; m.y = ny;
   }
   updateTraps(DT);
+  prevVy = body.vy; const prevVx = body.vx;
   pc.step(DT, readInput(), solids.filter(s => !s.off));
+  // running: little dust kicks per stride; sharp turn: skid burst; wall slide: scraping dust
+  stepT -= DT;
+  if (body.grounded && Math.abs(body.vx) > 4 && stepT <= 0) { stepT = 0.16; fx.dust(body.x + body.w / 2 - Math.sign(body.vx) * 0.3, body.y + 0.05, 2, 1.2); }
+  if (body.grounded && Math.sign(prevVx) !== Math.sign(body.vx) && Math.abs(prevVx) > 5) fx.dust(body.x + body.w / 2, body.y + 0.05, 7, 3);
+  if (!body.grounded && body.wall && body.vy < -1 && stepT <= 0) { stepT = 0.06; fx.dust(body.x + (body.wall > 0 ? body.w : 0), body.y + 1, 1, 0.8, 0xffffff); }
   for (const ev of pc.events) {
     if (ev === 'jump') { sfx('jump'); squash = 1.35; puff(body.x + body.w / 2, body.y, 6); }
     if (ev === 'walljump') { sfx('walljump'); squash = 1.3; puff(body.x + (pc.lastWall > 0 ? body.w : 0), body.y + 0.6, 8); }
-    if (ev === 'land') { sfx('land'); squash = 0.65; puff(body.x + body.w / 2, body.y, 8); fx.ring(body.x + body.w / 2, body.y + 0.1, 0xffffff, 1.6); }
+    if (ev === 'land') { // impact scales with how hard you came down
+      const k = THREE.MathUtils.clamp(-prevVy / 18, 0.3, 1.3);
+      sfx('land'); squash = 1 - 0.4 * k; puff(body.x + body.w / 2, body.y, Math.round(6 + 10 * k), 2 + 3 * k);
+      fx.ring(body.x + body.w / 2, body.y + 0.1, 0xffffff, 1.2 + 1.6 * k);
+      if (k > 1) { camShake = 0.12; fx.sparkle(body.x + body.w / 2, body.y + 0.2, 6, 0xffffff); }
+    }
     if (ev === 'dash') { sfx('dash'); puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
   }
   hurtCool -= DT;
@@ -452,7 +464,8 @@ function frame(now) {
   camX = THREE.MathUtils.clamp(camX, body.x - 6, body.x + 6);
   camY = THREE.MathUtils.clamp(camY, body.y - 3, body.y + 5);
   // low, side-on framing: ground fills the bottom third, world reads like a diorama
-  camera.position.set(camX, camY + 1.6, 19);
+  camShake = Math.max(0, camShake - dt); const sh = camShake * 1.2;
+  camera.position.set(camX + (Math.random() - 0.5) * sh, camY + 1.6 + (Math.random() - 0.5) * sh, 19);
   camera.lookAt(camX, camY + 0.9, 0);
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
