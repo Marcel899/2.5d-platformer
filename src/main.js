@@ -456,7 +456,7 @@ function fixedStep() {
     sfx('splash');
     fx.dust(body.x + body.w / 2, HAZARD_Y + 0.2, 16, 5, TH.hazard === 'lava' ? 0xff8a3a : 0xdff6ff); respawn();
   }
-  if (body.y < -15) respawn();
+  if (body.y < -5) respawn(); // bottomless pits end quickly
   CHECKPOINTS.forEach(([x, y], i) => {
     if (i > checkpoint && Math.abs(body.x - x) < 1.5 && Math.abs(body.y - y) < 2.5) {
       sfx('checkpoint'); checkpoint = i; posts.activate(i);

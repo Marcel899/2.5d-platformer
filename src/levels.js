@@ -66,7 +66,7 @@ function generate(n, style) {
   let s = n * 7919 + 13;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const weighted = obj => { const e = Object.entries(obj), t = e.reduce((a, [, w]) => a + w, 0); let v = r() * t; for (const [k, w] of e) if ((v -= w) < 0) return k; return e[0][0]; };
-  const diff = n / 10;
+  const diff = Math.min(1, 0.15 + n * 0.11); // harder curve
   const solids = [[-10, -2, 20, 2], [-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
   const coins = [[5, 1]];
   let x = 10, top = 0, enemyCount = 0;
