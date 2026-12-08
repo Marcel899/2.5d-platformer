@@ -28,40 +28,96 @@ const movers = MOVERS.map(([x, y, w, h, axis, range, speed]) => {
 
 // ---------- three.js scene
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x6ec6ff);
 scene.fog = new THREE.Fog(0x9fdcff, 40, 110);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 
-scene.add(new THREE.HemisphereLight(0xdff4ff, 0x6a8a3a, 0.85));
-const sun = new THREE.DirectionalLight(0xfff4d6, 1.0);
+scene.add(new THREE.HemisphereLight(0xcfeaff, 0x7a6040, 0.9));
+const sun = new THREE.DirectionalLight(0xfff0d0, 1.6);
 sun.position.set(-10, 20, 15); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 80 });
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16, far: 70 });
 scene.add(sun, sun.target);
 
 const DEPTH = 4;
-const matStone = new THREE.MeshStandardMaterial({ color: 0xc8823e, roughness: 0.95 }); // dirt
-const matTop = new THREE.MeshStandardMaterial({ color: 0x5fd13a, roughness: 0.8 });   // grass
-const matOne = new THREE.MeshStandardMaterial({ color: 0xd9643a, roughness: 0.8 });   // brick
-const matMove = new THREE.MeshStandardMaterial({ color: 0xffcf3a, roughness: 0.5, emissive: 0x332200 });
-function blockMesh(s, mat) {
+// cartoon grass-and-dirt blocks: rounded dirt body, puffy grass cap with scalloped drips,
+// pebbles on the face, and a tapered rocky underside on floating pieces
+const matDirt = new THREE.MeshStandardMaterial({ color: 0xd98a4a, roughness: 0.9 });
+const matDirtDark = new THREE.MeshStandardMaterial({ color: 0xb8693a, roughness: 1, flatShading: true });
+const matGrass = new THREE.MeshStandardMaterial({ color: 0x4fd41a, roughness: 0.7 });
+const matDrip = new THREE.MeshStandardMaterial({ color: 0x3cb814, roughness: 0.7 });
+const matPebble = new THREE.MeshStandardMaterial({ color: 0xa7704a, roughness: 0.9 });
+let bseed = 7;
+const brnd = () => ((bseed = (bseed * 16807) % 2147483647) - 1) / 2147483646;
+function roundBox(w, h, d, r) {
+  r = Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01);
+  const sh = new THREE.Shape(), x = r, y = r, W = w - 2 * r, H = h - 2 * r, c = Math.min(r, W / 2, H / 2);
+  sh.moveTo(x + c, y); sh.lineTo(x + W - c, y); sh.quadraticCurveTo(x + W, y, x + W, y + c);
+  sh.lineTo(x + W, y + H - c); sh.quadraticCurveTo(x + W, y + H, x + W - c, y + H);
+  sh.lineTo(x + c, y + H); sh.quadraticCurveTo(x, y + H, x, y + H - c);
+  sh.lineTo(x, y + c); sh.quadraticCurveTo(x, y, x + c, y);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d - 2 * r, bevelEnabled: true, bevelSize: r, bevelThickness: r, bevelSegments: 3, curveSegments: 3 });
+  g.translate(0, 0, -d / 2 + r); return g;
+}
+const dripGeo = new THREE.SphereGeometry(1, 10, 6);
+function instanced(geo, mat, list, shadow) {
+  const im = new THREE.InstancedMesh(geo, mat, list.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  list.forEach(([p, s], i) => im.setMatrixAt(i, m.compose(p, q, s)));
+  im.castShadow = shadow; im.receiveShadow = true; return im;
+}
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+function blockMesh(s) {
   const g = new THREE.Group();
-  const d = s.oneWay ? 2 : DEPTH;
-  const body = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, d), mat);
-  body.position.set(s.w / 2, s.h / 2, 0); body.castShadow = body.receiveShadow = true;
-  g.add(body);
-  if (!s.oneWay && mat === matStone) {
-    const top = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.15, 0.4, d + 0.15), matTop);
-    top.position.set(s.w / 2, s.h - 0.18, 0); top.receiveShadow = true; g.add(top);
+  const d = s.oneWay ? 2.2 : s.dx !== undefined ? 2.4 : DEPTH;
+  const body = new THREE.Mesh(roundBox(s.w, s.h, d, 0.3), matDirt);
+  body.castShadow = body.receiveShadow = true; g.add(body);
+  const capH = Math.min(0.5, s.h * 0.45);
+  const cap = new THREE.Mesh(roundBox(s.w + 0.24, capH, d + 0.24, 0.22), matGrass);
+  cap.position.set(-0.12, s.h - capH + 0.05, 0); cap.castShadow = cap.receiveShadow = true; g.add(cap);
+  // scalloped grass drips on front and both ends
+  const drips = [], yb = s.h - capH + 0.08;
+  for (let x = 0.12; x < s.w - 0.05; x += 0.3 + brnd() * 0.12) {
+    const r = 0.22 + brnd() * 0.1;
+    drips.push([V(x, yb - r * 0.55, d / 2 + 0.02), V(r, r * 1.5, r * 0.55)]);
+  }
+  for (const ex of [-0.02, s.w + 0.02]) for (let z = -d / 2 + 0.25; z < d / 2 - 0.05; z += 0.35) {
+    const r = 0.22 + brnd() * 0.1;
+    drips.push([V(ex, yb - r * 0.55, z), V(r * 0.55, r * 1.5, r)]);
+  }
+  g.add(instanced(dripGeo, matDrip, drips, false));
+  // pebbles on the dirt face
+  const peb = [], np = Math.floor(s.w * s.h * 0.25 + brnd() * 2);
+  for (let i = 0; i < np && s.h > 0.9; i++) {
+    const r = 0.08 + brnd() * 0.08;
+    peb.push([V(0.3 + brnd() * (s.w - 0.6), 0.25 + brnd() * Math.max(0.1, s.h - capH - 0.5), d / 2 + 0.01), V(r * 1.3, r, r * 0.4)]);
+  }
+  if (peb.length) g.add(instanced(dripGeo, matPebble, peb, false));
+  // floating pieces get a rocky tapered underside
+  const supported = solids.some(t => t !== s && Math.abs(t.y + t.h - s.y) < 0.01 && t.x < s.x + s.w && t.x + t.w > s.x);
+  if (!supported && s.h <= 3) {
+    const hh = Math.min(2.6, 0.6 + s.w * 0.35);
+    const ug = new THREE.CylinderGeometry(1, 0.12, 1, 8, 3);
+    const p = ug.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i); if (y > 0.45) continue;
+      p.setXYZ(i, p.getX(i) * (0.85 + brnd() * 0.3), y + (brnd() - 0.5) * 0.15, p.getZ(i) * (0.85 + brnd() * 0.3));
+    }
+    ug.computeVertexNormals();
+    const u = new THREE.Mesh(ug, matDirtDark);
+    u.scale.set(s.w / 2 - 0.05, hh, d / 2 - 0.1); u.position.set(s.w / 2, -hh / 2 + 0.15, 0);
+    u.castShadow = true; g.add(u);
   }
   g.position.set(s.x, s.y, 0); scene.add(g); return g;
 }
-solids.forEach(s => { s.mesh = blockMesh(s, movers.includes(s) ? matMove : s.oneWay ? matOne : matStone); });
+solids.forEach(s => { s.mesh = blockMesh(s); });
 
 // sky, hills, trees + platform dressing (KayKit Forest Nature Pack models)
 buildNature(scene, solids, DEPTH);
@@ -78,14 +134,13 @@ const flags = CHECKPOINTS.map(([x, y]) => {
 const body = new Body(CHECKPOINTS[0][0], CHECKPOINTS[0][1]);
 const pc = new PlayerController(body);
 const pGroup = new THREE.Group();
-const pMat = new THREE.MeshStandardMaterial({ color: 0xff9a3c, emissive: 0x552200, roughness: 0.4 });
+const pMat = new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0x2a1000, roughness: 0.45 });
 const pMesh = new THREE.Mesh(new THREE.BoxGeometry(body.w, body.h, body.w), pMat);
 pMesh.castShadow = true; pMesh.position.y = body.h / 2;
 const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.1), new THREE.MeshBasicMaterial({ color: 0x1a1330 }));
 eye.position.set(0.2, 0.35, body.w / 2 + 0.01); pMesh.add(eye);
 const eye2 = eye.clone(); eye2.position.x = -0.05; pMesh.add(eye2);
 pGroup.add(pMesh); scene.add(pGroup);
-const glow = new THREE.PointLight(0xffa050, 0.8, 8); scene.add(glow);
 
 // dust particles
 const parts = [];
@@ -177,6 +232,14 @@ function fixedStep() {
 }
 flags[0].material.color.set(0x3fc7a8);
 
+// colours above are authored in sRGB; convert once now that output is sRGB-encoded
+const seen = new Set();
+scene.traverse(o => [].concat(o.material || []).forEach(m => {
+  if (seen.has(m) || m.map) return; seen.add(m);
+  m.color?.convertSRGBToLinear(); m.emissive?.convertSRGBToLinear();
+}));
+[pMatD, scene.background, scene.fog.color].forEach(c => (c.color || c).convertSRGBToLinear());
+
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
@@ -194,7 +257,7 @@ function frame(now) {
   pGroup.rotation.y += ((pc.facing > 0 ? 0.35 : Math.PI - 0.35) - pGroup.rotation.y) * Math.min(1, dt * 16);
   pMesh.rotation.z = -body.vx * 0.012;
   pMat.emissive.setHex(pc.canDash ? 0x552200 : 0x111111);
-  glow.position.set(body.x + 0.4, body.y + 1, 1.5);
+  for (const m of movers) m.mesh.position.set(m.x, m.y, 0);
 
   // camera: smooth follow + look-ahead
   lookAhead += (pc.facing * 3 + body.vx * 0.15 - lookAhead) * Math.min(1, dt * 2.5);

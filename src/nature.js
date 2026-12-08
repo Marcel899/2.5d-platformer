@@ -57,22 +57,27 @@ export function buildNature(scene, solids, depth) {
     c.position.set(-25 + i * 6 + rnd() * 4, 12 + rnd() * 10, -28 - rnd() * 14);
     scene.add(c);
   }
-  // rolling hills, two layers
-  const hillGeo = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-  [[0x74d14c, -26, 9], [0x4fb043, -16, 6]].forEach(([col, z, r0]) => {
+  // meadow floor behind the stage, so scenery stands on something
+  const GROUND_Y = -1.2;
+  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(220, 60), new THREE.MeshStandardMaterial({ color: 0x6bc83a, roughness: 1 }));
+  meadow.rotation.x = -Math.PI / 2; meadow.position.set(45, GROUND_Y, -34); meadow.receiveShadow = true;
+  scene.add(meadow);
+  // rolling hills resting on the meadow, two layers
+  const hillGeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  [[0x8fdc5a, -40, 10], [0x5cbf3e, -28, 6]].forEach(([col, z, r0]) => {
     const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1 });
-    for (let x = -30; x < 130; x += r0 * 1.3 + rnd() * 6) {
+    for (let x = -30; x < 130; x += r0 * 1.4 + rnd() * 6) {
       const h = new THREE.Mesh(hillGeo, mat);
       const r = r0 + rnd() * r0 * 0.6;
-      h.scale.set(r, r * (1 + rnd() * 0.7), r * 0.6);
-      h.position.set(x, -6, z - rnd() * 3); h.receiveShadow = true;
+      h.scale.set(r, r * (0.7 + rnd() * 0.6), r * 0.6);
+      h.position.set(x, GROUND_Y, z - rnd() * 3);
       scene.add(h);
     }
   });
-  // trees between hills and stage
-  for (let i = 0; i < 45; i++) {
-    const x = -22 + i * 3 + rnd() * 2, z = -6 - rnd() * 8;
-    place(scene, pick(TREES), x, -2, z, 4 + rnd() * 4);
+  // trees planted on the meadow (no shadow casting: big perf win)
+  for (let i = 0; i < 28; i++) {
+    const x = -22 + i * 5 + rnd() * 3, z = -8 - rnd() * 12;
+    place(scene, pick(TREES), x, GROUND_Y, z, 4 + rnd() * 3.5, true);
   }
   // dress the top of static platforms
   for (const s of solids) {
