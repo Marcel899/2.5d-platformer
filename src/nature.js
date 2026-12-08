@@ -42,42 +42,11 @@ const ROCKS = L('Rock_1_A_Color1 Rock_1_C_Color1 Rock_1_E_Color1 Rock_2_A_Color1
 const GRASS = L('Grass_1_A_Color1 Grass_1_B_Color1 Grass_1_C_Color1 Grass_2_A_Color1 Grass_2_B_Color1 Grass_2_C_Color1');
 
 export function buildNature(scene, solids, depth) {
-  // puffy clouds
-  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
-  const sph = new THREE.IcosahedronGeometry(1, 1);
-  for (let i = 0; i < 24; i++) {
-    const c = new THREE.Group();
-    const n = 3 + Math.floor(rnd() * 3);
-    for (let k = 0; k < n; k++) {
-      const p = new THREE.Mesh(sph, cloudMat);
-      const r = 1.2 + rnd() * 1.1 - Math.abs(k - n / 2) * 0.25;
-      p.scale.setScalar(r); p.position.set(k * 1.5 - n * 0.75, rnd() * 0.4, 0);
-      c.add(p);
-    }
-    c.position.set(-25 + i * 6 + rnd() * 4, 12 + rnd() * 10, -28 - rnd() * 14);
-    scene.add(c);
-  }
-  // meadow floor behind the stage, so scenery stands on something
-  const GROUND_Y = -1.2;
-  const meadow = new THREE.Mesh(new THREE.PlaneGeometry(220, 60), new THREE.MeshStandardMaterial({ color: 0x6bc83a, roughness: 1 }));
-  meadow.rotation.x = -Math.PI / 2; meadow.position.set(45, GROUND_Y, -34); meadow.receiveShadow = true;
-  scene.add(meadow);
-  // rolling hills resting on the meadow, two layers
-  const hillGeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-  [[0x8fdc5a, -40, 10], [0x5cbf3e, -28, 6]].forEach(([col, z, r0]) => {
-    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1 });
-    for (let x = -30; x < 130; x += r0 * 1.4 + rnd() * 6) {
-      const h = new THREE.Mesh(hillGeo, mat);
-      const r = r0 + rnd() * r0 * 0.6;
-      h.scale.set(r, r * (0.7 + rnd() * 0.6), r * 0.6);
-      h.position.set(x, GROUND_Y, z - rnd() * 3);
-      scene.add(h);
-    }
-  });
-  // trees planted on the meadow (no shadow casting: big perf win)
-  for (let i = 0; i < 28; i++) {
-    const x = -22 + i * 5 + rnd() * 3, z = -8 - rnd() * 12;
-    place(scene, pick(TREES), x, GROUND_Y, z, 4 + rnd() * 3.5, true);
+  // trees rooted along the back edge of wide ground-level platforms (no shadow casting: perf)
+  for (const s of solids) {
+    if (s.oneWay || s.dx !== undefined || s.w < 6 || s.y + s.h > 0.5) continue;
+    for (let x = s.x + 1 + rnd() * 2; x < s.x + s.w - 1; x += 4 + rnd() * 3)
+      place(scene, pick(TREES), x, s.y + s.h, -depth / 2 + 0.5, 3.5 + rnd() * 2.5, true);
   }
   // dress the top of static platforms
   for (const s of solids) {

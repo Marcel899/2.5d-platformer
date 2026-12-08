@@ -1,5 +1,7 @@
 import { Body, PlayerController } from './physics.js';
 import { buildNature, buildCoins } from './nature.js';
+import { createFX } from './fx.js';
+import { createEnemies } from './enemies.js';
 const THREE = window.THREE;
 
 // ---------- level (x, y = bottom-left; w, h). Depth is purely visual.
@@ -34,16 +36,26 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x6ec6ff);
-scene.fog = new THREE.Fog(0x9fdcff, 40, 110);
+scene.background = new THREE.Color(0x66d23e);
+scene.fog = new THREE.Fog(0xa8dcf5, 30, 75);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 
-scene.add(new THREE.HemisphereLight(0xcfeaff, 0x7a6040, 0.9));
-const sun = new THREE.DirectionalLight(0xfff0d0, 1.6);
-sun.position.set(-10, 20, 15); sun.castShadow = true;
+// painted sky backdrop: follows the camera with slight parallax, ignores fog/lights
+const skyTex = new THREE.TextureLoader().load('assets/sky.webp');
+skyTex.encoding = THREE.sRGBEncoding;
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(150, 50), new THREE.MeshBasicMaterial({ map: skyTex, fog: false, depthWrite: false }));
+sky.renderOrder = -1; scene.add(sky);
+
+// lighting: bright midday key, sky/grass bounce, cool front fill, soft shadows
+scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x5a8a2a, 0.75));
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.45);
+sun.position.set(-8, 18, 12); sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
 Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16, far: 70 });
+const fill = new THREE.DirectionalLight(0xb6d4ff, 0.35);
+fill.position.set(8, 4, 20);
+scene.add(fill, fill.target);
 scene.add(sun, sun.target);
 
 const DEPTH = 4;
@@ -142,18 +154,11 @@ eye.position.set(0.2, 0.35, body.w / 2 + 0.01); pMesh.add(eye);
 const eye2 = eye.clone(); eye2.position.x = -0.05; pMesh.add(eye2);
 pGroup.add(pMesh); scene.add(pGroup);
 
-// dust particles
-const parts = [];
-const pGeo = new THREE.BoxGeometry(0.15, 0.15, 0.15);
-const pMatD = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
-function puff(x, y, n, spread = 3) {
-  for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(pGeo, pMatD.clone());
-    m.position.set(x, y, (Math.random() - 0.5) * 1.5);
-    scene.add(m);
-    parts.push({ m, vx: (Math.random() - 0.5) * spread, vy: Math.random() * 2, life: 0.4 });
-  }
-}
+// particles + enemies
+const fx = createFX(scene);
+const puff = (x, y, n, spread = 3) => fx.dust(x, y, n, spread);
+const enemies = createEnemies(scene, fx);
+let hurtCool = 0;
 
 // ---------- input
 const keys = new Set(); let jumpPressed = false, dashPressed = false;
@@ -203,7 +208,8 @@ const hud = document.getElementById('hud');
 function respawn() {
   const [x, y] = CHECKPOINTS[checkpoint];
   Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++;
-  puff(x + 0.4, y + 0.5, 14, 6);
+  enemies.reset(); hurtCool = 0.6;
+  fx.dust(x + 0.4, y + 0.3, 14, 4); fx.ring(x + 0.4, y + 0.6, 0xffe066, 3);
 }
 
 const DT = 1 / 120;
@@ -219,14 +225,18 @@ function fixedStep() {
   for (const ev of pc.events) {
     if (ev === 'jump') { squash = 1.35; puff(body.x + body.w / 2, body.y, 6); }
     if (ev === 'walljump') { squash = 1.3; puff(body.x + (pc.lastWall > 0 ? body.w : 0), body.y + 0.6, 8); }
-    if (ev === 'land') { squash = 0.65; puff(body.x + body.w / 2, body.y, 8); }
-    if (ev === 'dash') puff(body.x + body.w / 2, body.y + 0.7, 10, 5);
+    if (ev === 'land') { squash = 0.65; puff(body.x + body.w / 2, body.y, 8); fx.ring(body.x + body.w / 2, body.y + 0.1, 0xffffff, 1.6); }
+    if (ev === 'dash') { puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
   }
+  hurtCool -= DT;
+  const hit = enemies.update(DT, body);
+  if (hit === 'stomp') { body.vy = 13; squash = 1.4; pc.canDash = true; }
+  else if (hit === 'hit' && hurtCool <= 0) { fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
   if (body.y < -15) respawn();
   CHECKPOINTS.forEach(([x, y], i) => {
     if (i > checkpoint && Math.abs(body.x - x) < 1.5 && Math.abs(body.y - y) < 2.5) {
       checkpoint = i; flags[i].material.color.set(0x3fc7a8); flags[i].material.emissive.set(0x1a6050);
-      puff(x + 0.8, y + 1.7, 16, 4);
+      fx.sparkle(x + 0.8, y + 1.7, 16, 0x7cf5d0); fx.ring(x + 0.8, y + 1.7, 0x7cf5d0, 4);
     }
   });
 }
@@ -238,7 +248,7 @@ scene.traverse(o => [].concat(o.material || []).forEach(m => {
   if (seen.has(m) || m.map) return; seen.add(m);
   m.color?.convertSRGBToLinear(); m.emissive?.convertSRGBToLinear();
 }));
-[pMatD, scene.background, scene.fog.color].forEach(c => (c.color || c).convertSRGBToLinear());
+[scene.background, scene.fog.color].forEach(c => c.convertSRGBToLinear());
 
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -265,16 +275,17 @@ function frame(now) {
   camY += (body.y + 2 - camY) * Math.min(1, dt * (body.grounded ? 4 : 2));
   camera.position.set(camX, camY + 3, 26);
   camera.lookAt(camX, camY, 0);
-  sun.position.set(camX - 10, 20, 15); sun.target.position.set(camX, 0, 0);
+  sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
+  fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
+  sky.position.set(camX * 0.85, camY * 0.6 + 15, -70);
 
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const p = parts[i]; p.life -= dt;
-    p.m.position.x += p.vx * dt; p.m.position.y += p.vy * dt; p.m.material.opacity = p.life / 0.4;
-    if (p.life <= 0) { scene.remove(p.m); p.m.material.dispose(); parts.splice(i, 1); }
-  }
+  // dash afterimages + blink while invulnerable
+  if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
+  pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
   const got = coins.update(dt, body);
-  if (got) { coinCount += got; puff(body.x + body.w / 2, body.y + 1, 8, 4); }
+  if (got) { coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); }
+  fx.update(dt);
   hud.textContent = `● ${coinCount}/${coins.total} · Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +
