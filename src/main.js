@@ -353,12 +353,27 @@ const setTouch = on => document.body.classList.toggle('touchui', on);
 if (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) setTouch(true);
 addEventListener('touchstart', () => setTouch(true), { passive: true });
 addEventListener('keydown', e => { if (!e.code.startsWith('F')) setTouch(false); });
-document.querySelectorAll('#touch button').forEach(b => {
+const buzz = ms => navigator.vibrate?.(ms);
+// action buttons: press = trigger, release = let go
+document.querySelectorAll('#touch button[data-k=jump], #touch button[data-k=dash]').forEach(b => {
   const k = 'T_' + b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); keys.add(k); if (k === 'T_jump') jumpPressed = true; if (k === 'T_dash') dashPressed = true; });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); keys.add(k); buzz(8);
+    if (k === 'T_jump') jumpPressed = true; if (k === 'T_dash') dashPressed = true; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { keys.delete(k); b.classList.remove('on'); }));
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
+// move pad: one thumb, slide between left and right without lifting
+{
+  const pad = document.getElementById('movepad'), [bl, br] = pad.querySelectorAll('button');
+  let id = null;
+  const set = dir => { keys.delete('T_left'); keys.delete('T_right'); bl.classList.toggle('on', dir < 0); br.classList.toggle('on', dir > 0);
+    if (dir) keys.add(dir < 0 ? 'T_left' : 'T_right'); };
+  const at = e => { const r = pad.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; pad.setPointerCapture?.(id); set(at(e)); buzz(5); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === id) { const d = at(e); if (!keys.has(d < 0 ? 'T_left' : 'T_right')) { set(d); buzz(4); } } });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, e => { if (e.pointerId === id) { id = null; set(0); } }));
+  pad.addEventListener('contextmenu', e => e.preventDefault());
+}
 const any = (...c) => c.some(k => keys.has(k));
 function readInput() {
   let pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
@@ -387,17 +402,14 @@ const hud = document.getElementById('hud');
 const PAR = Math.round(LV.goal[0] / 4.5 / 5) * 5 + 10; // target time to beat (seconds)
 let runT = 0; // the level's run clock (stops at the goal)
 const BEST = parseFloat(localStorage.getItem('best_' + levelIdx)) || 0;
-// full-screen flash used on death (quick iris of colour so the teleport doesn't feel like a glitch)
-const flashEl = Object.assign(document.createElement('div'), { id: 'flash' });
-flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5;background:radial-gradient(circle,rgba(255,255,255,0) 30%,rgba(40,20,60,.85) 100%);transition:opacity .45s ease-out';
-document.body.appendChild(flashEl);
-function flash() { flashEl.style.transition = 'none'; flashEl.style.opacity = 1; flashEl.offsetWidth; flashEl.style.transition = 'opacity .45s ease-out'; flashEl.style.opacity = 0; }
-let hitStop = 0, coinPop = 0;
+let hitStop = 0;
 function respawn() {
   const [x, y] = CHECKPOINTS[checkpoint];
-  Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++; flash(); squash = 0.25; camShake = 0.12;
+  Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++; squash = 0.25; camShake = 0.12;
   enemies.reset(); traps.reset(); hurtCool = 0.6; clearPower(); power.shield = false;
   fx.dust(x + 0.4, y + 0.3, 14, 4); fx.ring(x + 0.4, y + 0.6, 0xffe066, 3);
+  camX = x; camY = y; // snap the camera instead of a long swoop back
+  const fl = document.getElementById('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
 }
 
 // one hit: a shield absorbs it, otherwise back to the checkpoint. Invincibility ignores traps too.
@@ -414,7 +426,7 @@ const trapHit = () => traps.hits(body);
 
 const DT = 1 / 120;
 let acc = 0, last = performance.now(), squash = 1, camX = body.x, camY = body.y, lookAhead = 0;
-let prevVy = 0, stepT = 0, camShake = 0; // player-interaction VFX state
+let prevVy = 0, stepT = 0, camShake = 0, coinPop = 0; // player-interaction VFX state
 function fixedStep() {
   time += DT; if (!finished) runT += DT;
   for (const m of movers) {
@@ -431,13 +443,12 @@ function fixedStep() {
   if (body.grounded && Math.sign(prevVx) !== Math.sign(body.vx) && Math.abs(prevVx) > 5) fx.dust(body.x + body.w / 2, body.y + 0.05, 7, 3);
   if (!body.grounded && body.wall && body.vy < -1 && stepT <= 0) { stepT = 0.06; fx.dust(body.x + (body.wall > 0 ? body.w : 0), body.y + 1, 1, 0.8, 0xffffff); }
   for (const ev of pc.events) {
-    if (ev === 'jump') { sfx('jump'); squash = 1.35; puff(body.x + body.w / 2, body.y, 6); }
+    if (ev === 'jump') { sfx('jump'); squash = 1.35; fx.takeoff(body.x + body.w / 2, body.y); }
     if (ev === 'walljump') { sfx('walljump'); squash = 1.3; puff(body.x + (pc.lastWall > 0 ? body.w : 0), body.y + 0.6, 8); }
     if (ev === 'land') { // impact scales with how hard you came down
       const k = THREE.MathUtils.clamp(-prevVy / 30, 0.2, 0.7);
-      sfx('land'); squash = 1 - 0.3 * k; puff(body.x + body.w / 2, body.y, Math.round(4 + 6 * k), 1.5 + 2 * k);
-      fx.ring(body.x + body.w / 2, body.y + 0.1, 0xffffff, 1 + k);
-      if (k >= 0.7) camShake = 0.05;
+      sfx('land'); squash = 1 - 0.3 * k; fx.impact(body.x + body.w / 2, body.y, (k - 0.2) / 0.5);
+      if (k >= 0.7) camShake = 0.08;
     }
     if (ev === 'dash') { sfx('dash'); puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
   }
@@ -487,7 +498,22 @@ scene.traverse(o => [].concat(o.material || []).forEach(m => {
 }));
 [scene.background, scene.fog.color].forEach(c => c.convertSRGBToLinear());
 
-function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitSky(); }
+// camera distance adapts to the screen: keep ~25 units of level visible across, within sane height limits,
+// so phones in landscape aren't zoomed way out (tiny hero) and portrait isn't a narrow keyhole
+let camDist = 19;
+function resize() {
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitSky();
+  const viewH = THREE.MathUtils.clamp(25 / camera.aspect, 11.5, 19);
+  camDist = viewH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  document.body.classList.toggle('portrait', innerHeight > innerWidth * 1.1);
+}
+// iOS ignores user-scalable=no: block pinch / double-tap zoom ourselves (menus can still scroll)
+['gesturestart', 'gesturechange', 'dblclick'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.card')) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 300 && !e.target.closest('button')) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
+addEventListener('orientationchange', () => setTimeout(resize, 200));
+visualViewport?.addEventListener('resize', resize);
 addEventListener('resize', resize); resize();
 
 function frame(now) {
@@ -544,8 +570,10 @@ function frame(now) {
   camY = THREE.MathUtils.clamp(camY, body.y - 3, body.y + 5);
   // low, side-on framing: ground fills the bottom third, world reads like a diorama
   camShake = Math.max(0, camShake - dt); const sh = camShake * 1.2;
-  camera.position.set(camX + (Math.random() - 0.5) * sh, camY + 1.6 + (Math.random() - 0.5) * sh, 19);
-  camera.lookAt(camX, camY + 0.9, 0);
+  // with on-screen buttons covering the bottom, frame the hero a bit higher
+  const drop = document.body.classList.contains('touchui') ? 1.1 : 0;
+  camera.position.set(camX + (Math.random() - 0.5) * sh, camY + 1.6 - drop + (Math.random() - 0.5) * sh, camDist);
+  camera.lookAt(camX, camY + 0.9 - drop, 0);
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
   skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
@@ -562,7 +590,6 @@ function frame(now) {
 
   const got = coins.update(dt, body, power.type === 'magnet');
   if (got) { sfx('coin'); coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); coinPop = 0.25; }
-  coinPop = Math.max(0, coinPop - dt);
   fx.update(dt);
   const pw = [];
   const hex = c => '#' + c.toString(16).padStart(6, '0');
@@ -575,10 +602,12 @@ function frame(now) {
   if (hudPower.innerHTML !== pwHtml) hudPower.innerHTML = pwHtml;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const hudHtml = `<div class="hp lv"><b>${levelIdx + 1}</b>${LV.name}</div>` +
-    `<div class="hp coin${coinPop > 0 ? ' pop' : ''}"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
+    `<div class="hp coin"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
     `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${ICONS.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
     `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
+  coinPop = Math.max(0, coinPop - dt); const ce = hud.children[1];
+  if (ce) ce.style.transform = coinPop > 0 ? `scale(${1 + coinPop * 0.8})` : '';
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +
     `grounded ${body.grounded}  wall ${body.wall}\ncoyote ${pc.coyote.toFixed(3)}  buffer ${pc.buffer.toFixed(3)}\n` +
