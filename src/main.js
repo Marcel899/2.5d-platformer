@@ -91,6 +91,10 @@ if (TH.hazard) {
   const lavaish = TH.hazard === 'lava';
   const [cTop, cMid, cDeep] = { lava: [0xffb02e, 0xff5212, 0x8a1400], water: [0x7fe3ff, 0x2fb0f0, 0x0a4a9a], bog: [0x8aa640, 0x4e6a24, 0x1e2a10] }[TH.hazard];
   const lin = h => new THREE.Color(h).convertSRGBToLinear();
+  // painted liquid texture (lava cracks / water caustics); vertex colours then only darken it with depth
+  const texFile = { lava: 'lava-tex.webp', water: 'water-tex.png' }[TH.hazard];
+  const loadTex = (rx, ry) => { const t = new THREE.TextureLoader().load('assets/' + texFile); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
+  const shade = k => new THREE.Color(k, k, k);
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
   const geo = new THREE.PlaneGeometry(400, 26, 320, 6);
@@ -100,12 +104,13 @@ if (TH.hazard) {
   const sc = [], gp = geo.attributes.position;
   for (let i = 0; i < gp.count; i++) {
     const back = THREE.MathUtils.clamp((gp.getY(i) - 0) / 8, 0, 1); // plane y = depth into the scene
-    const c = lin(cTop).lerp(lin(cMid), Math.min(1, back * 1.5)).lerp(lin(cDeep), Math.max(0, back - 0.5));
+    const c = texFile ? shade(1 - back * 0.55) : lin(cTop).lerp(lin(cMid), Math.min(1, back * 1.5)).lerp(lin(cDeep), Math.max(0, back - 0.5));
     sc.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
   // unlit like the body below, so surface and front face meet in exactly the same colour (no seam)
-  hazard = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  const surfTex = texFile ? loadTex(400 / 7, 26 / 7) : null;
+  hazard = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, map: surfTex }));
   hazard.userData.skipConvert = true;
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
   // the liquid body below fills every pit to the bottom of the world, with a top-to-bottom colour gradient
@@ -114,11 +119,13 @@ if (TH.hazard) {
   const H = HAZARD_Y - GROUND_BOTTOM;
   for (let i = 0; i < pos.count; i++) {
     const k = (pos.getY(i) + H / 2) / H; // 0 bottom .. 1 top
-    const c = k > 0.85 ? lin(cMid).lerp(lin(cTop), (k - 0.85) / 0.15) : lin(cDeep).lerp(lin(cMid), Math.pow(k / 0.85, 2));
+    const c = texFile ? shade(0.3 + 0.7 * Math.pow(k, 1.5)) : k > 0.85 ? lin(cMid).lerp(lin(cTop), (k - 0.85) / 0.15) : lin(cDeep).lerp(lin(cMid), Math.pow(k / 0.85, 2));
     cols.push(c.r, c.g, c.b);
   }
   bodyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  const bodyTex = texFile ? loadTex(400 / 7, H / 7) : null;
+  const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, map: bodyTex }));
+  hazard.userData.texs = [surfTex, bodyTex];
   depthBody.userData.skipConvert = true;
   // top sits just below the lowest wave trough
   depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 + 0.02, 0); scene.add(depthBody);
@@ -133,6 +140,10 @@ function updateHazard(t, dt) {
     p.array[i * 3 + 2] = 0.12 + Math.sin(x * 0.9 + t * 1.8) * 0.08 + Math.sin(x * 2.3 - t * 2.6) * 0.04;
   }
   p.needsUpdate = true; // normals stay straight up: even shading everywhere
+  // slow drift: surface slides sideways, the falling front face scrolls downward
+  const [st, bt] = hazard.userData.texs || []; const sp = TH.hazard === 'lava' ? 0.015 : 0.04;
+  if (st) { st.offset.x = t * sp; st.offset.y = Math.sin(t * 0.3) * 0.05; }
+  if (bt) bt.offset.y = t * sp * 2;
   if (TH.hazard === 'lava') {
     hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
     // embers drifting up out of the pits that are on screen
