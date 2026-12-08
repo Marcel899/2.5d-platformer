@@ -110,7 +110,7 @@ if (TH.hazard) {
   const [cTop, cMid, cDeep] = { lava: [0xffb02e, 0xff5212, 0x8a1400], water: [0x7fe3ff, 0x2fb0f0, 0x0a4a9a], bog: [0x8aa640, 0x4e6a24, 0x1e2a10] }[TH.hazard];
   const lin = h => new THREE.Color(h).convertSRGBToLinear();
   // painted liquid texture (lava cracks / water caustics); vertex colours then only darken it with depth
-  const texFile = { lava: 'lava-tex.webp', water: 'water-tex.webp', bog: 'bog' }[TH.hazard];
+  const texFile = { lava: 'lava2.jpg', water: 'water-tex.webp', bog: 'bog' }[TH.hazard];
   // swamp: painted on a canvas (murky green, light scum swirls, bubbles, little lily pads); tiles seamlessly
   const bogCanvas = TH.hazard === 'bog' && (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
