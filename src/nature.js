@@ -41,21 +41,25 @@ const BUSHES = L('Bush_1_A_Color1 Bush_1_B_Color1 Bush_1_C_Color1 Bush_2_A_Color
 const ROCKS = L('Rock_1_A_Color1 Rock_1_C_Color1 Rock_1_E_Color1 Rock_2_A_Color1 Rock_2_C_Color1 Rock_3_A_Color1 Rock_3_D_Color1 Rock_3_G_Color1');
 const GRASS = L('Grass_1_A_Color1 Grass_1_B_Color1 Grass_1_C_Color1 Grass_2_A_Color1 Grass_2_B_Color1 Grass_2_C_Color1');
 
-export function buildNature(scene, solids, depth) {
-  // trees rooted along the back edge of wide ground-level platforms (no shadow casting: perf)
-  for (const s of solids) {
-    if (s.oneWay || s.dx !== undefined || s.w < 6 || s.y + s.h > 0.5) continue;
-    for (let x = s.x + 1 + rnd() * 2; x < s.x + s.w - 1; x += 4 + rnd() * 3)
-      place(scene, pick(TREES), x, s.y + s.h, -depth / 2 + 0.5, 3.5 + rnd() * 2.5, true);
+const BARE = L('Tree_Bare_1_A_Color1 Tree_Bare_1_B_Color1 Tree_Bare_1_C_Color1 Tree_Bare_2_A_Color1 Tree_Bare_2_B_Color1 Tree_Bare_2_C_Color1');
+
+export function buildNature(scene, solids, depth, theme, terraces) {
+  const treeSet = { green: TREES, bare: BARE, mixed: TREES.concat(BARE), none: [] }[theme.trees] || TREES;
+  // forest on the terraces behind the stage: big trees at the back, bushes in front (no shadows: perf)
+  for (const t of terraces) {
+    for (let x = t.x + 0.8 + rnd() * 1.5; x < t.x + t.w - 0.8; x += 1.8 + rnd() * 2) {
+      if (treeSet.length) place(scene, pick(treeSet), x, t.top, t.z0 + 1.2 + rnd() * 5, 3.5 + rnd() * 3, true);
+      if (rnd() < 0.6) place(scene, pick(rnd() < 0.7 ? BUSHES : ROCKS), x + rnd(), t.top, t.z1 - 1.5 - rnd() * 2.5, 0.9 + rnd() * 0.8, true);
+    }
   }
-  // dress the top of static platforms
+  // dress the top of static platforms (small stuff only, so the play lane stays readable)
   for (const s of solids) {
     if (s.oneWay || s.dx !== undefined || s.w < 1.5) continue;
-    const top = s.y + s.h, n = Math.max(1, Math.round(s.w * 0.45));
+    const top = s.y + s.h, n = Math.max(1, Math.round(s.w * 0.25));
     for (let i = 0; i < n; i++) {
       const big = rnd() < 0.6;
       place(scene, pick(big ? BUSHES : ROCKS), s.x + 0.4 + rnd() * (s.w - 0.8), top,
-        -depth / 2 + 0.4 + rnd() * 0.7, big ? 0.9 + rnd() * 0.6 : 0.5 + rnd() * 0.4);
+        -depth / 2 + 0.4 + rnd() * 0.4, big ? 0.6 + rnd() * 0.4 : 0.4 + rnd() * 0.3);
     }
     for (let i = 0; i < n + 1; i++)
       place(scene, pick(GRASS), s.x + 0.2 + rnd() * (s.w - 0.4), top, depth / 2 - 0.3 - rnd() * 0.7, 0.35 + rnd() * 0.2, true);

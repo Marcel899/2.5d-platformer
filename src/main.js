@@ -2,28 +2,21 @@ import { Body, PlayerController } from './physics.js';
 import { buildNature, buildCoins } from './nature.js';
 import { createFX } from './fx.js';
 import { createEnemies } from './enemies.js';
+import { buildPlatforms } from './platforms.js';
+import { LEVELS } from './levels.js';
+import { initMenu } from './menu.js';
 const THREE = window.THREE;
 
-// ---------- level (x, y = bottom-left; w, h). Depth is purely visual.
-const L = [
-  [-10, -2, 30, 2], [24, -2, 14, 2], [42, -2, 22, 2], [70, -2, 40, 2],
-  [-12, -2, 2, 20],                       // left boundary wall
-  [6, 2, 4, 1, 'oneway'], [12, 4, 4, 1, 'oneway'], [18, 6.5, 5, 1],
-  [28, 0, 2, 7], [34, 0, 2, 9],           // wall-jump chimney
-  [36, 9, 6, 1],
-  [48, 0, 3, 3], [54, 0, 3, 5],
-  [104, 0, 2, 14], [98, 3, 2, 14],        // tall wall-jump shaft
-  [100, 15, 8, 1],
-];
-const MOVERS = [ // x,y,w,h, axis, range, speed
-  [64, 2, 4, 0.6, 'x', 4, 1.2],
-  [80, 1, 3, 0.6, 'y', 4, 1.0],
-  [88, 5, 3, 0.6, 'x', 3, 1.6],
-];
-const CHECKPOINTS = [[0, 0], [37, 10], [72, 0], [102, 16]];
+// ---------- level select: ?level=N (1-based); no param = open the level menu over level 1
+const params = new URLSearchParams(location.search);
+const levelIdx = Math.min(LEVELS.length - 1, Math.max(0, (parseInt(params.get('level'), 10) || 1) - 1));
+const LV = LEVELS[levelIdx], TH = LV.theme;
+const menu = initMenu(LEVELS, levelIdx, !params.has('level'));
 
-const solids = L.map(([x, y, w, h, k]) => ({ x, y, w, h, oneWay: k === 'oneway' }));
-const movers = MOVERS.map(([x, y, w, h, axis, range, speed]) => {
+// solids: x, y = bottom-left; w, h. Depth is purely visual.
+const CHECKPOINTS = LV.checkpoints;
+const solids = LV.solids.map(([x, y, w, h, k]) => ({ x, y, w, h, oneWay: k === 'oneway' }));
+const movers = LV.movers.map(([x, y, w, h, axis, range, speed]) => {
   const s = { x, y, w, h, oneWay: false, dx: 0, dy: 0, ox: x, oy: y, axis, range, speed };
   solids.push(s); return s;
 });
@@ -36,19 +29,19 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x66d23e);
-scene.fog = new THREE.Fog(0xa8dcf5, 30, 75);
+scene.background = new THREE.Color(TH.bg);
+scene.fog = new THREE.Fog(TH.fog, 30, 75);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 
-// painted sky backdrop: follows the camera with slight parallax, ignores fog/lights
+// painted sky backdrop (tinted per theme): follows the camera with slight parallax, ignores fog/lights
 const skyTex = new THREE.TextureLoader().load('assets/sky.webp');
 skyTex.encoding = THREE.sRGBEncoding;
-const sky = new THREE.Mesh(new THREE.PlaneGeometry(150, 50), new THREE.MeshBasicMaterial({ map: skyTex, fog: false, depthWrite: false }));
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(150, 50), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false }));
 sky.renderOrder = -1; scene.add(sky);
 
-// lighting: bright midday key, sky/grass bounce, cool front fill, soft shadows
-scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x5a8a2a, 0.75));
-const sun = new THREE.DirectionalLight(0xfff1d6, 1.45);
+// lighting: key sun, sky/ground bounce, cool front fill, soft shadows
+scene.add(new THREE.HemisphereLight(TH.hemiS, TH.hemiG, TH.hemiI));
+const sun = new THREE.DirectionalLight(TH.sun, TH.sunI);
 sun.position.set(-8, 18, 12); sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
@@ -59,88 +52,27 @@ scene.add(fill, fill.target);
 scene.add(sun, sun.target);
 
 const DEPTH = 4;
-// cartoon grass-and-dirt blocks: rounded dirt body, puffy grass cap with scalloped drips,
-// pebbles on the face, and a tapered rocky underside on floating pieces
-const matDirt = new THREE.MeshStandardMaterial({ color: 0xd98a4a, roughness: 0.9 });
-const matDirtDark = new THREE.MeshStandardMaterial({ color: 0xb8693a, roughness: 1, flatShading: true });
-const matGrass = new THREE.MeshStandardMaterial({ color: 0x4fd41a, roughness: 0.7 });
-const matDrip = new THREE.MeshStandardMaterial({ color: 0x3cb814, roughness: 0.7 });
-const matPebble = new THREE.MeshStandardMaterial({ color: 0xa7704a, roughness: 0.9 });
-let bseed = 7;
-const brnd = () => ((bseed = (bseed * 16807) % 2147483647) - 1) / 2147483646;
-function roundBox(w, h, d, r) {
-  r = Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01);
-  const sh = new THREE.Shape(), x = r, y = r, W = w - 2 * r, H = h - 2 * r, c = Math.min(r, W / 2, H / 2);
-  sh.moveTo(x + c, y); sh.lineTo(x + W - c, y); sh.quadraticCurveTo(x + W, y, x + W, y + c);
-  sh.lineTo(x + W, y + H - c); sh.quadraticCurveTo(x + W, y + H, x + W - c, y + H);
-  sh.lineTo(x + c, y + H); sh.quadraticCurveTo(x, y + H, x, y + H - c);
-  sh.lineTo(x, y + c); sh.quadraticCurveTo(x, y, x + c, y);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: d - 2 * r, bevelEnabled: true, bevelSize: r, bevelThickness: r, bevelSegments: 3, curveSegments: 3 });
-  g.translate(0, 0, -d / 2 + r); return g;
-}
-const dripGeo = new THREE.SphereGeometry(1, 10, 6);
-function instanced(geo, mat, list, shadow) {
-  const im = new THREE.InstancedMesh(geo, mat, list.length);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  list.forEach(([p, s], i) => im.setMatrixAt(i, m.compose(p, q, s)));
-  im.castShadow = shadow; im.receiveShadow = true; return im;
-}
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-function blockMesh(s) {
-  const g = new THREE.Group();
-  const d = s.oneWay ? 2.2 : s.dx !== undefined ? 2.4 : DEPTH;
-  const body = new THREE.Mesh(roundBox(s.w, s.h, d, 0.3), matDirt);
-  body.castShadow = body.receiveShadow = true; g.add(body);
-  const capH = Math.min(0.5, s.h * 0.45);
-  const cap = new THREE.Mesh(roundBox(s.w + 0.24, capH, d + 0.24, 0.22), matGrass);
-  cap.position.set(-0.12, s.h - capH + 0.05, 0); cap.castShadow = cap.receiveShadow = true; g.add(cap);
-  // scalloped grass drips on front and both ends
-  const drips = [], yb = s.h - capH + 0.08;
-  for (let x = 0.12; x < s.w - 0.05; x += 0.3 + brnd() * 0.12) {
-    const r = 0.22 + brnd() * 0.1;
-    drips.push([V(x, yb - r * 0.55, d / 2 + 0.02), V(r, r * 1.5, r * 0.55)]);
-  }
-  for (const ex of [-0.02, s.w + 0.02]) for (let z = -d / 2 + 0.25; z < d / 2 - 0.05; z += 0.35) {
-    const r = 0.22 + brnd() * 0.1;
-    drips.push([V(ex, yb - r * 0.55, z), V(r * 0.55, r * 1.5, r)]);
-  }
-  g.add(instanced(dripGeo, matDrip, drips, false));
-  // pebbles on the dirt face
-  const peb = [], np = Math.floor(s.w * s.h * 0.25 + brnd() * 2);
-  for (let i = 0; i < np && s.h > 0.9; i++) {
-    const r = 0.08 + brnd() * 0.08;
-    peb.push([V(0.3 + brnd() * (s.w - 0.6), 0.25 + brnd() * Math.max(0.1, s.h - capH - 0.5), d / 2 + 0.01), V(r * 1.3, r, r * 0.4)]);
-  }
-  if (peb.length) g.add(instanced(dripGeo, matPebble, peb, false));
-  // floating pieces get a rocky tapered underside
-  const supported = solids.some(t => t !== s && Math.abs(t.y + t.h - s.y) < 0.01 && t.x < s.x + s.w && t.x + t.w > s.x);
-  if (!supported && s.h <= 3) {
-    const hh = Math.min(2.6, 0.6 + s.w * 0.35);
-    const ug = new THREE.CylinderGeometry(1, 0.12, 1, 8, 3);
-    const p = ug.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i); if (y > 0.45) continue;
-      p.setXYZ(i, p.getX(i) * (0.85 + brnd() * 0.3), y + (brnd() - 0.5) * 0.15, p.getZ(i) * (0.85 + brnd() * 0.3));
-    }
-    ug.computeVertexNormals();
-    const u = new THREE.Mesh(ug, matDirtDark);
-    u.scale.set(s.w / 2 - 0.05, hh, d / 2 - 0.1); u.position.set(s.w / 2, -hh / 2 + 0.15, 0);
-    u.castShadow = true; g.add(u);
-  }
-  g.position.set(s.x, s.y, 0); scene.add(g); return g;
-}
-solids.forEach(s => { s.mesh = blockMesh(s); });
-
-// sky, hills, trees + platform dressing (KayKit Forest Nature Pack models)
-buildNature(scene, solids, DEPTH);
-const coins = buildCoins(scene, [[3, 1], [4.5, 1], [6, 1], [8, 4], [14, 6], [20.5, 8.5], [25, 1], [27, 1],
-  [32, 3], [32, 6], [39, 11], [45, 1], [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [101, 8], [101, 12], [104, 17]]);
-let coinCount = 0;
+const terraces = buildPlatforms(scene, solids, TH, DEPTH);
+buildNature(scene, solids, DEPTH, TH, terraces);
+const coins = buildCoins(scene, LV.coins);
+let coinCount = 0, finished = false;
 const flags = CHECKPOINTS.map(([x, y]) => {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
   const f = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0x888888, emissive: 0 }));
   f.position.set(0.4, 0.7, 0); m.add(f); m.position.set(x + 0.4, y + 1, -1); scene.add(m); return f;
 });
+// goal: tall pole with a big gold flag
+const goal = new THREE.Group();
+{
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.5), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+  pole.position.y = 2.25; goal.add(pole);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshStandardMaterial({ color: 0xffd23a, metalness: 0.5, roughness: 0.3 }));
+  ball.position.y = 4.6; goal.add(ball);
+  const gf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.06), new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0x553300 }));
+  gf.position.set(0.75, 3.9, 0); goal.add(gf); goal.userData.flag = gf;
+  goal.position.set(LV.goal[0], LV.goal[1], -0.5); goal.traverse(o => { o.castShadow = true; }); scene.add(goal);
+}
+
 
 // player visuals
 const body = new Body(CHECKPOINTS[0][0], CHECKPOINTS[0][1]);
@@ -157,7 +89,7 @@ pGroup.add(pMesh); scene.add(pGroup);
 // particles + enemies
 const fx = createFX(scene);
 const puff = (x, y, n, spread = 3) => fx.dust(x, y, n, spread);
-const enemies = createEnemies(scene, fx);
+const enemies = createEnemies(scene, fx, LV.enemies);
 let hurtCool = 0;
 
 // ---------- input
@@ -239,6 +171,13 @@ function fixedStep() {
       fx.sparkle(x + 0.8, y + 1.7, 16, 0x7cf5d0); fx.ring(x + 0.8, y + 1.7, 0x7cf5d0, 4);
     }
   });
+  const [gx, gy] = LV.goal;
+  if (!finished && Math.abs(body.x + body.w / 2 - gx) < 1 && body.y > gy - 0.5 && body.y < gy + 4.5) {
+    finished = true;
+    for (let i = 0; i < 5; i++) fx.sparkle(gx + (Math.random() - 0.5) * 2, gy + 1 + Math.random() * 3, 14, 0xffe066);
+    fx.ring(gx, gy + 2, 0xffe066, 6);
+    setTimeout(() => menu.complete(coinCount, coins.total, deaths), 700);
+  }
 }
 flags[0].material.color.set(0x3fc7a8);
 
@@ -256,7 +195,9 @@ addEventListener('resize', resize); resize();
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   acc += dt; let steps = 0;
+  if (menu.isOpen()) { acc = 0; readInput(); }
   while (acc >= DT && steps++ < 12) { fixedStep(); acc -= DT; }
+  goal.userData.flag.rotation.y = Math.sin(now / 250) * 0.25;
 
   // visuals: squash/stretch, lean, facing
   squash += (1 - squash) * Math.min(1, dt * 14);
@@ -286,7 +227,7 @@ function frame(now) {
   const got = coins.update(dt, body);
   if (got) { coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); }
   fx.update(dt);
-  hud.textContent = `● ${coinCount}/${coins.total} · Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
+  hud.textContent = `${levelIdx + 1}. ${LV.name} · ● ${coinCount}/${coins.total} · Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +
     `grounded ${body.grounded}  wall ${body.wall}\ncoyote ${pc.coyote.toFixed(3)}  buffer ${pc.buffer.toFixed(3)}\n` +

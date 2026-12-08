@@ -2,12 +2,6 @@
 // Jump on them from above to stomp; touching them otherwise sends you to the checkpoint.
 const THREE = window.THREE;
 
-const DEFS = [ // kind, x, y, minX, maxX
-  ['walker', 14, 0, 10, 19], ['flyer', 22, 3.5], ['walker', 45, 0, 42, 47.3],
-  ['walker', 60, 0, 57.2, 63.5], ['walker', 76, 0, 71, 80], ['flyer', 84.5, 4],
-  ['walker', 90, 0, 84, 96.5],
-];
-
 function makeMesh(kind) {
   const g = new THREE.Group();
   const col = kind === 'walker' ? 0xd23c5a : 0x8a4ee0;
@@ -39,8 +33,9 @@ function makeMesh(kind) {
   return g;
 }
 
-export function createEnemies(scene, fx) {
-  const list = DEFS.map(([kind, x, y, a, b]) => {
+// defs: ['walker', x, y, minX, maxX] | ['flyer', x, y]
+export function createEnemies(scene, fx, defs) {
+  const list = defs.map(([kind, x, y, a, b]) => {
     const m = makeMesh(kind); scene.add(m);
     return { kind, x, y, x0: x, y0: y, a, b, dir: -1, w: 0.9, h: kind === 'walker' ? 0.75 : 0.85, alive: true, m, t: Math.random() * 6, squish: 0 };
   });

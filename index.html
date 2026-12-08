@@ -19,11 +19,41 @@ canvas{display:block}
 #touch div{display:flex;gap:12px;pointer-events:auto}
 #touch button{width:64px;height:64px;border-radius:50%;border:2px solid #fff6;background:#fff2;color:#fff;font:700 20px Fredoka,sans-serif;touch-action:none}
 @media (pointer:coarse){#touch{display:flex}#help{display:none}}
+#dbg{top:60px}
+#menuBtn{position:fixed;top:10px;right:12px;width:44px;height:44px;border-radius:14px;border:0;background:#fff;color:#2a5a1a;font:700 22px Fredoka,sans-serif;box-shadow:0 4px 0 #0003;cursor:pointer}
+.panel{position:fixed;inset:0;display:grid;place-items:center;background:#0a2a4a88;backdrop-filter:blur(3px);z-index:10}
+.panel[hidden]{display:none}
+.card{background:#fffdf5;color:#2b2b3a;border-radius:24px;padding:22px 26px 26px;box-shadow:0 10px 0 #0002,0 20px 60px #0004;max-width:min(860px,94vw);max-height:92vh;overflow:auto;text-align:center}
+.card h1{margin:0 0 4px;font-size:34px;color:#ff8a2a;text-shadow:0 3px 0 #b8501044}
+.card p{margin:0 0 16px;color:#6a6a80}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+@media (max-width:640px){.grid{grid-template-columns:repeat(2,1fr)}}
+.lvl{position:relative;border:0;border-radius:16px;padding:0 0 10px;cursor:pointer;background:var(--b);color:#fff;font:inherit;overflow:hidden;box-shadow:0 5px 0 #0003;transition:transform .12s}
+.lvl::before{content:"";display:block;height:16px;background:var(--c);border-bottom:4px solid #0001;margin-bottom:6px}
+.lvl:hover{transform:translateY(-3px)}
+.lvl.cur{outline:4px solid #ff8a2a;outline-offset:2px}
+.lvl .n{display:block;font-size:30px;font-weight:700;text-shadow:0 2px 0 #0003}
+.lvl .t{display:block;font-weight:700;font-size:15px;text-shadow:0 1px 0 #0003}
+.lvl .th{display:block;font-size:12px;opacity:.85}
+.lvl .s{display:block;font-size:12px;min-height:16px;margin-top:2px}
+.btns{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.btns button{border:0;border-radius:14px;padding:10px 20px;font:700 17px Fredoka,sans-serif;cursor:pointer;box-shadow:0 4px 0 #0003;background:#e8e4f0;color:#2b2b3a}
+.btns .primary{background:#ff8a2a;color:#fff}
 </style>
 </head>
 <body>
 <div id="hud">Lantern Run</div>
 <div id="dbg"></div>
+<button id="menuBtn" title="Levels (Esc)">☰</button>
+<div id="menu" class="panel" hidden><div class="card">
+  <h1>Lantern Run</h1><p>Pick a level · Esc / M opens this anytime</p>
+  <div class="grid"></div>
+  <div class="btns"><button class="close">Keep playing</button></div>
+</div></div>
+<div id="done" class="panel" hidden><div class="card">
+  <h1>Level complete!</h1><p class="stats"></p>
+  <div class="btns"><button class="levels">Levels</button><button class="retry">Replay</button><button class="next primary">Next level ▶</button></div>
+</div></div>
 <div id="help">← → / A D move · Space / W / ↑ jump (hold = higher) · Shift / X dash · S+jump drop · R respawn · F1 / ` debug</div>
 <div id="touch"><div><button data-k="left">◀</button><button data-k="right">▶</button></div><div><button data-k="dash">⇢</button><button data-k="jump">▲</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
