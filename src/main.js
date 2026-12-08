@@ -46,6 +46,10 @@ skyTex.encoding = THREE.sRGBEncoding;
 const SKY_DIST = 120;
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
+if (TH.haze) { // milky white veil over the painting (airy sky levels)
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: TH.haze, fog: false, depthWrite: false, depthTest: false }));
+  veil.renderOrder = -9; veil.position.z = -SKY_DIST + 1; sky.add(veil); veil.position.z = 0.01; veil.scale.set(1, 1, 1);
+}
 function fitSky() {
   const h = 2 * SKY_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02, w = h * camera.aspect;
   sky.scale.set(w, h, 1);
@@ -83,8 +87,16 @@ if (TH.hazard) {
   const geo = new THREE.PlaneGeometry(400, 26, 320, 6);
   geo.translate(0, 11, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
   geo.userData.base = Float32Array.from(geo.attributes.position.array);
+  // bright only along the front edge, fading to the deep colour further back (no flat glowing sheet behind the terrain)
+  const sc = [], gp = geo.attributes.position;
+  for (let i = 0; i < gp.count; i++) {
+    const back = THREE.MathUtils.clamp((gp.getY(i) - 0) / 8, 0, 1); // plane y = depth into the scene
+    const c = lin(cTop).lerp(lin(cMid), Math.min(1, back * 1.5)).lerp(lin(cDeep), Math.max(0, back - 0.5));
+    sc.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
   hazard = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    color: cTop, emissive: lavaish ? 0xff7a1a : 0x0a3a5a, emissiveIntensity: lavaish ? 0.9 : 0.25, roughness: lavaish ? 0.55 : 0.12, metalness: 0 }));
+    color: 0xffffff, vertexColors: true, emissive: lavaish ? 0xff5a10 : 0x0a3a5a, emissiveIntensity: lavaish ? 0.35 : 0.2, roughness: lavaish ? 0.6 : 0.12, metalness: 0 }));
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
   // the liquid body below fills every pit to the bottom of the world, with a top-to-bottom colour gradient
   const bodyGeo = new THREE.BoxGeometry(400, HAZARD_Y - GROUND_BOTTOM, 3.9, 1, 8, 1);
@@ -110,7 +122,7 @@ function updateHazard(t, dt) {
   }
   p.needsUpdate = true; // normals stay straight up: even shading everywhere
   if (TH.hazard === 'lava') {
-    hazard.material.emissiveIntensity = 0.85 + Math.sin(t * 2.2) * 0.15;
+    hazard.material.emissiveIntensity = 0.35 + Math.sin(t * 2.2) * 0.08;
     hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
     // embers drifting up out of the pits that are on screen
     if (Math.random() < dt * 14) {
