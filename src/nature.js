@@ -3,11 +3,16 @@ const THREE = window.THREE;
 const BASE = 'assets/kaykit/';
 const loader = new THREE.GLTFLoader();
 const cache = new Map();
+let TINT = null; // per-theme colour multiplier for every prop
 
 function load(name) {
   if (!cache.has(name)) {
     cache.set(name, new Promise((res, rej) => loader.load(BASE + name + '.gltf', g => {
-      g.scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+      g.scene.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        if (TINT) { o.material = o.material.clone(); o.material.color.multiply(TINT); }
+      });
       const box = new THREE.Box3().setFromObject(g.scene);
       const c = box.getCenter(new THREE.Vector3());
       g.scene.position.set(-c.x, -box.min.y, -c.z);
@@ -45,7 +50,11 @@ const BARE = L('Tree_Bare_1_A_Color1 Tree_Bare_1_B_Color1 Tree_Bare_1_C_Color1 T
 
 export function buildNature(scene, solids, depth, theme, terraces) {
   const treeSet = { green: TREES, bare: BARE, mixed: TREES.concat(BARE), none: [] }[theme.trees] || TREES;
+  TINT = theme.tint ? new THREE.Color(theme.tint) : null;
   const blockers = solids.filter(s => !s.hidden && !s.moving);
+  const tall = blockers.filter(s => s.h > 2.5 || s.y > 1); // walls, pillars, high ledges
+  const bushSet = (theme.bushes ? BUSHES : []).concat(theme.rocks ? ROCKS : []);
+  const rockSet = theme.rocks ? ROCKS : bushSet;
   const taken = []; // {x, z, r} footprints already used
   // free if no other prop overlaps and no solid occupies this spot at this height
   function free(x, z, r, y, h) {
@@ -61,28 +70,30 @@ export function buildNature(scene, solids, depth, theme, terraces) {
   for (const t of terraces) {
     for (let x = t.x + 1.5 + rnd() * 2; x < t.x + t.w - 1.5; x += 3.2 + rnd() * 2.5) {
       const h = 4 + rnd() * 2.5;
-      if (treeSet.length) put(pick(treeSet), x, t.top, t.z0 + 2 + rnd() * 2.5, h, h * 0.32, true);
+      // keep trees clear of walls / pillars / high platforms so canopies never poke through them
+      if (tall.some(s => x + h * 0.4 > s.x - 0.5 && x - h * 0.4 < s.x + s.w + 0.5 && s.y + s.h > t.top + 1)) continue;
+      if (treeSet.length) put(pick(treeSet), x, t.top, t.z0 + 1.5 + rnd() * 2, h, h * 0.35, true);
     }
     for (let x = t.x + 1 + rnd(); x < t.x + t.w - 1; x += 1.6 + rnd() * 1.6) {
       const h = 0.9 + rnd() * 0.7;
-      put(pick(rnd() < 0.8 ? BUSHES : ROCKS), x, t.top, t.z1 - 1 - rnd() * 2, h, h * 0.6, true);
+      if (bushSet.length) put(pick(rnd() < 0.8 ? bushSet : rockSet), x, t.top, t.z1 - 1 - rnd() * 2, h, h * 0.6, true);
     }
-    flowers(scene, t, rnd, theme);
+    if (theme.flower != null) flowers(scene, t, rnd, theme);
   }
   // small dressing on walkable tops (grass tufts in front, a few low bushes/rocks at the back edge)
   for (const s of solids) {
-    if (s.hidden || s.oneWay || s.moving || s.w < 1.5) continue;
+    if (s.hidden || s.oneWay || s.moving || s.spring || s.w < 1.5) continue;
     const top = s.y + s.h, n = Math.max(1, Math.round(s.w * 0.2));
     for (let i = 0; i < n; i++) {
       const big = rnd() < 0.6, h = big ? 0.6 + rnd() * 0.3 : 0.4 + rnd() * 0.25;
-      put(pick(big ? BUSHES : ROCKS), s.x + 0.6 + rnd() * (s.w - 1.2), top, -depth / 2 + 0.6, h, h * 0.6);
+      if (bushSet.length) put(pick(big ? bushSet : rockSet), s.x + 0.6 + rnd() * (s.w - 1.2), top, -depth / 2 + 0.6, h, h * 0.6);
     }
-    for (let i = 0; i < n + 1; i++)
+    if (theme.grassTufts) for (let i = 0; i < n + 1; i++)
       put(pick(GRASS), s.x + 0.3 + rnd() * (s.w - 0.6), top, depth / 2 - 0.5 - rnd() * 0.5, 0.35 + rnd() * 0.2, 0.25, true);
   }
   // start: little wooden fence + arrow sign
   const start = terraces[0];
-  if (start) startProps(scene, start.top + 0.9);
+  if (start && theme.trees !== 'none') startProps(scene, start.top + 0.9);
 }
 
 // procedural daisies (instanced): white petals + yellow centre on a stem

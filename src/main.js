@@ -2,7 +2,7 @@ import { Body, PlayerController } from './physics.js';
 import { buildNature, buildCoins } from './nature.js';
 import { createFX } from './fx.js';
 import { createEnemies } from './enemies.js';
-import { buildPlatforms } from './platforms.js';
+import { buildPlatforms, roundBox } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
 const THREE = window.THREE;
@@ -15,7 +15,7 @@ const menu = initMenu(LEVELS, levelIdx, !params.has('level'));
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
 const CHECKPOINTS = LV.checkpoints;
-const solids = LV.solids.map(([x, y, w, h, k]) => ({ x, y, w, h, oneWay: k === 'oneway', hidden: k === 'invisible' }));
+const solids = LV.solids.map(([x, y, w, h, k]) => ({ x, y, w, h, oneWay: k === 'oneway' || k === 'spring', hidden: k === 'invisible', spring: k === 'spring' }));
 // moving platforms are one-way (jump up through, ride on top) so they can never shove or crush the player
 const movers = LV.movers.map(([x, y, w, h, axis, range, speed]) => {
   const s = { x, y, w, h, oneWay: true, moving: true, dx: 0, dy: 0, ox: x, oy: y, axis, range, speed };
@@ -54,6 +54,15 @@ scene.add(sun, sun.target);
 
 const DEPTH = 4;
 const terraces = buildPlatforms(scene, solids, TH, DEPTH);
+// liquid hazard filling the pits (lava / sea / bog): touching it sends you back
+const HAZARD_Y = -1.3;
+let hazard = null;
+if (TH.hazard) {
+  const col = { lava: 0xff5a14, water: 0x3cc4ff, bog: 0x5c7a2a }[TH.hazard];
+  hazard = new THREE.Mesh(new THREE.PlaneGeometry(400, 3.6), new THREE.MeshStandardMaterial({
+    color: col, emissive: TH.hazard === 'lava' ? 0xc02800 : 0x000000, roughness: 0.25, metalness: 0.1, transparent: TH.hazard !== 'lava', opacity: 0.85 }));
+  hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
+}
 buildNature(scene, solids, DEPTH, TH, terraces);
 const coins = buildCoins(scene, LV.coins);
 let coinCount = 0, finished = false;
@@ -80,12 +89,30 @@ const body = new Body(CHECKPOINTS[0][0], CHECKPOINTS[0][1]);
 const pc = new PlayerController(body);
 const pGroup = new THREE.Group();
 const pMat = new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0x2a1000, roughness: 0.45 });
-const pMesh = new THREE.Mesh(new THREE.BoxGeometry(body.w, body.h, body.w), pMat);
-pMesh.castShadow = true; pMesh.position.y = body.h / 2;
-const eye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.1), new THREE.MeshBasicMaterial({ color: 0x1a1330 }));
-eye.position.set(0.2, 0.35, body.w / 2 + 0.01); pMesh.add(eye);
-const eye2 = eye.clone(); eye2.position.x = -0.05; pMesh.add(eye2);
+// same orange block character, now with soft rounded edges, expressive eyes, blush and little feet
+const pMesh = new THREE.Group(); pMesh.position.y = body.h / 2;
+const pBody = new THREE.Mesh(roundBox(body.w, body.h, body.w, 0.14), pMat);
+pBody.position.set(-body.w / 2, -body.h / 2, 0); pBody.castShadow = true; pMesh.add(pBody);
+const darkMat = new THREE.MeshBasicMaterial({ color: 0x1a1330 });
+const eyes = [0.2, -0.05].map(ex => {
+  const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.08), darkMat);
+  e.position.set(ex, 0.35, body.w / 2 + 0.005);
+  const shine = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.02), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  shine.position.set(0.03, 0.07, 0.04); e.add(shine);
+  pMesh.add(e); return e;
+});
+const blushMat = new THREE.MeshBasicMaterial({ color: 0xff6a6a, transparent: true, opacity: 0.55 });
+for (const bx of [0.3, -0.17]) {
+  const b = new THREE.Mesh(new THREE.CircleGeometry(0.07, 12), blushMat);
+  b.scale.x = 1.4; b.position.set(bx, 0.15, body.w / 2 + 0.006); pMesh.add(b);
+}
+const footMat = new THREE.MeshStandardMaterial({ color: 0xc8561c, roughness: 0.6 });
+const feet = [-0.2, 0.2].map(fz => {
+  const f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), footMat);
+  f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); f.castShadow = true; pGroup.add(f); return f;
+});
 pGroup.add(pMesh); scene.add(pGroup);
+let blinkT = 2, runPhase = 0;
 
 // particles + enemies
 const fx = createFX(scene);
@@ -165,6 +192,14 @@ function fixedStep() {
   const hit = enemies.update(DT, body);
   if (hit === 'stomp') { body.vy = 13; squash = 1.4; pc.canDash = true; }
   else if (hit === 'hit' && hurtCool <= 0) { fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
+  // bounce pads
+  if (body.grounded && body.ground?.spring) {
+    body.vy = 24; body.grounded = false; pc.jumping = false; pc.canDash = true; squash = 1.5;
+    body.ground.squish = 0.25; fx.ring(body.x + body.w / 2, body.y + 0.2, 0xff4f6e, 2.5); fx.dust(body.x + body.w / 2, body.y, 8, 3);
+  }
+  if (hazard && body.y < HAZARD_Y + 0.2) {
+    fx.dust(body.x + body.w / 2, HAZARD_Y + 0.2, 16, 5, TH.hazard === 'lava' ? 0xff8a3a : 0xdff6ff); respawn();
+  }
   if (body.y < -15) respawn();
   CHECKPOINTS.forEach(([x, y], i) => {
     if (i > checkpoint && Math.abs(body.x - x) < 1.5 && Math.abs(body.y - y) < 2.5) {
@@ -204,7 +239,19 @@ function frame(now) {
   squash += (1 - squash) * Math.min(1, dt * 14);
   const stretch = pc.dashT > 0 ? 0.7 : squash;
   pMesh.scale.set(1 / Math.sqrt(stretch) * (pc.dashT > 0 ? 1.4 : 1), stretch, 1 / Math.sqrt(stretch));
-  pMesh.position.y = body.h / 2 * stretch;
+  pMesh.position.y = body.h / 2 * stretch + 0.08;
+  // blink, look where you're going, walk cycle / tucked feet in the air
+  blinkT -= dt; if (blinkT < -0.12) blinkT = 2 + Math.random() * 3;
+  const lookY = THREE.MathUtils.clamp(body.vy * 0.006, -0.06, 0.06);
+  eyes.forEach(e => { e.scale.y = blinkT < 0 ? 0.15 : 1; e.position.y = 0.35 + lookY; });
+  const speed = Math.abs(body.vx);
+  runPhase += dt * speed * 2.2;
+  feet.forEach((f, i) => {
+    const ph = runPhase + i * Math.PI;
+    if (body.grounded) { f.position.x = speed > 0.5 ? Math.sin(ph) * 0.18 : 0; f.position.y = 0.08 + (speed > 0.5 ? Math.max(0, Math.cos(ph)) * 0.12 : 0); }
+    else { f.position.x += (-0.05 - f.position.x) * Math.min(1, dt * 12); f.position.y += (0.02 - f.position.y) * Math.min(1, dt * 12); }
+    f.visible = pMesh.visible;
+  });
   pGroup.position.set(body.x + body.w / 2, body.y, 0);
   pGroup.rotation.y += ((pc.facing > 0 ? 0.35 : Math.PI - 0.35) - pGroup.rotation.y) * Math.min(1, dt * 16);
   pMesh.rotation.z = -body.vx * 0.012;
@@ -220,7 +267,12 @@ function frame(now) {
   camera.lookAt(camX, camY + 0.9, 0);
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
-  sky.position.set(camX * 0.85, camY * 0.6 + 15, -70);
+  sky.position.set(camX * 0.85, camY * 0.6 + 11, -70);
+  for (const s of solids) if (s.spring) {
+    s.squish = Math.max(0, (s.squish || 0) - dt);
+    s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
+  }
+  if (hazard) hazard.position.y = HAZARD_Y + Math.sin(now / 600) * 0.05;
 
   // dash afterimages + blink while invulnerable
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }

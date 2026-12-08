@@ -11,7 +11,7 @@ const hash = (x, y, z) => {
   return h - Math.floor(h);
 };
 
-function roundBox(w, h, d, r) {
+export function roundBox(w, h, d, r) {
   r = Math.min(r, w / 2 - 0.01, h / 2 - 0.01, d / 2 - 0.01);
   const sh = new THREE.Shape(), x = r, y = r, W = w - 2 * r, H = h - 2 * r, c = Math.min(r, W / 2, H / 2);
   sh.moveTo(x + c, y); sh.lineTo(x + W - c, y); sh.quadraticCurveTo(x + W, y, x + W, y + c);
@@ -37,7 +37,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   const matStrata = new THREE.MeshStandardMaterial({ color: shade(th.dirt, 0.82), roughness: 0.95 });
   const matUnder = new THREE.MeshStandardMaterial({ color: th.under, roughness: 1, emissive: th.underGlow || 0 });
   const matGrass = new THREE.MeshStandardMaterial({ color: th.grass, roughness: 0.7 });
-  const matDrip = new THREE.MeshStandardMaterial({ color: th.drip, roughness: 0.7 });
+  const matDrip = new THREE.MeshStandardMaterial({ color: th.drip, roughness: 0.6, emissive: th.dripGlow || 0 });
   const matPebble = new THREE.MeshStandardMaterial({ color: th.under, roughness: 0.9 });
 
   function block(s, d, z, opts = {}) {
@@ -62,12 +62,12 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     if (drips.length) g.add(instanced(matDrip, drips));
 
     // wavy strata bands across the front face (and pebbles between them)
-    if (opts.front !== false && H > 1.4) {
+    if (opts.front !== false && H > 1.4 && s.w >= 3) {
       const bands = [], peb = [];
       for (let y = top - capH - 0.9; y > bottom + 0.4; y -= 1.3 + brnd() * 0.4) {
         const ph = brnd() * 6;
-        for (let x = 0.2; x < s.w - 0.1; x += 0.45) {
-          bands.push([V(x, y + Math.sin(x * 1.3 + ph) * 0.12, d / 2 - 0.02), V(0.42, 0.09, 0.06)]);
+        for (let x = 0.55; x < s.w - 0.5; x += 0.4) {
+          bands.push([V(x, y + Math.sin(x * 1.3 + ph) * 0.12, d / 2 - 0.02), V(0.3, 0.07, 0.05)]);
         }
         if (brnd() < 0.8) {
           const r = 0.09 + brnd() * 0.07;
@@ -97,9 +97,23 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     g.position.set(s.x, s.y, z); scene.add(g); return g;
   }
 
-  const isGround = s => !s.oneWay && !s.moving && s.y <= -1.9;
+  function springPad(s) {
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(s.w * 0.42, s.w * 0.5, 0.2, 20), new THREE.MeshStandardMaterial({ color: 0x5a5f6a, metalness: 0.4, roughness: 0.4 }));
+    base.position.y = 0.1; g.add(base);
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(s.w * 0.3, 0.05, 8, 20), new THREE.MeshStandardMaterial({ color: 0xc8ccd6, metalness: 0.7, roughness: 0.3 }));
+    coil.rotation.x = Math.PI / 2; coil.position.y = 0.27; g.add(coil);
+    const pad = new THREE.Group(); pad.position.y = 0.38;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(s.w * 0.5, s.w * 0.5, 0.16, 24), new THREE.MeshStandardMaterial({ color: 0xff4f6e, roughness: 0.4 }));
+    pad.add(top); g.add(pad); g.userData.pad = pad;
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.position.set(s.x + s.w / 2, s.y, 0); scene.add(g); return g;
+  }
+
+  const isGround = s => !s.oneWay && !s.moving && !s.spring && s.y <= -1.9;
   for (const s of solids) {
     if (s.hidden) continue;
+    if (s.spring) { s.mesh = springPad(s); continue; }
     const d = s.oneWay ? 2.2 : s.moving ? 2.4 : DEPTH;
     const supported = solids.some(t => t !== s && !t.hidden && Math.abs(t.y + t.h - s.y) < 0.01 && t.x < s.x + s.w && t.x + t.w > s.x);
     s.mesh = block(s, d, 0, { deep: isGround(s), under: !isGround(s) && !supported && s.h <= 3 });
