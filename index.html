@@ -33,9 +33,9 @@ canvas{display:block}
 html,body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #touch{position:fixed;inset:auto 0 calc(24px + env(safe-area-inset-bottom)) 0;display:none;justify-content:space-between;padding:0 calc(20px + env(safe-area-inset-left));pointer-events:none;z-index:5}
 #touch div{display:flex;gap:16px;align-items:flex-end;pointer-events:auto}
-#touch button{width:78px;height:78px;border-radius:50%;border:3px solid #fffa;background:#0004;color:#fff;font:700 26px Fredoka,sans-serif;touch-action:none;box-shadow:0 4px 0 #0003;-webkit-tap-highlight-color:transparent}
+#touch button{width:92px;height:92px;border-radius:50%;border:3px solid #fffa;background:#0004;color:#fff;font:700 26px Fredoka,sans-serif;touch-action:none;box-shadow:0 4px 0 #0003;-webkit-tap-highlight-color:transparent}
 #touch button.on{background:#fff6;transform:translateY(3px)}
-#touch button[data-k=jump]{width:92px;height:92px;background:#ff8a2a99}
+#touch button[data-k=jump]{width:108px;height:108px;background:#ff8a2a99}
 body.touchui #touch{display:flex}body.touchui #help{display:none}
 #dbg{top:60px}
 #power{position:fixed;top:44px;left:12px;pointer-events:none;display:flex;flex-direction:column;gap:6px}
@@ -111,7 +111,7 @@ body.touchui.portrait #rotate{display:block}
   #musicBtn{right:calc(56px + env(safe-area-inset-right))}#menuBtn{right:calc(10px + env(safe-area-inset-right))}
   #power{top:40px}.pw{font-size:12px}.pw i{width:20px;height:20px}
   #touch{bottom:calc(12px + env(safe-area-inset-bottom));padding:0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left))}
-  #touch button{width:64px;height:64px;font-size:22px}#touch button[data-k=jump]{width:76px;height:76px}
+  #touch button{width:76px;height:76px;font-size:22px}#touch button[data-k=jump]{width:90px;height:90px}
   #banner{font-size:22px;top:18%}
   .card{padding:14px 16px 18px;border-radius:18px}.card h1,#menu h1{font-size:26px}.card p{margin-bottom:10px;font-size:13px}
   .grid{gap:10px}.art{height:64px}.bigstars{font-size:40px}.bigstars span:nth-child(2){font-size:50px}
@@ -120,13 +120,13 @@ body.touchui.portrait #rotate{display:block}
 body.portrait #power{top:calc(76px + env(safe-area-inset-top))}
 /* touch controls v2: custom SVG icons, slide between arrows, labelled action buttons */
 #touch button{display:grid;place-items:center;align-content:center;gap:0;background:radial-gradient(circle at 50% 35%,#ffffff40,#00000038);border:3px solid #ffffffcc;opacity:1;box-shadow:0 5px 0 #0003,0 8px 18px #0002;transition:transform .06s,background .06s}
-#touch svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 0 #0003)}
+#touch svg{width:40px;height:40px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 0 #0003)}
 #touch button span{font:700 10px Fredoka,sans-serif;letter-spacing:1px;color:#fffd;margin-top:-2px}
 #touch button[data-k=jump]{background:radial-gradient(circle at 50% 35%,#ffb066,#ff7a1a);border-color:#fff}
 #touch button[data-k=dash]{background:radial-gradient(circle at 50% 35%,#7fd8ff,#2a9ad8cc)}
 #touch button.on{transform:translateY(3px) scale(.94);box-shadow:0 2px 0 #0003;filter:brightness(1.15)}
 #movepad{gap:6px!important;background:#00000022;border-radius:999px;padding:6px}
-@media (max-height:500px),(max-width:600px){#touch svg{width:28px;height:28px}}
+@media (max-height:500px),(max-width:600px){#touch svg{width:32px;height:32px}}
 </style>
 </head>
 <body>
