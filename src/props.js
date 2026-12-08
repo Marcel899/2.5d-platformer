@@ -72,11 +72,11 @@ export function createCheckpoints(scene, list, fx) {
 
 // ---------- power-ups
 export const POWERS = {
-  double: { name: 'Double Jump', icon: 'Ã¢Â¤Å ', color: 0x4fc3ff, time: 15 },
-  speed:  { name: 'Speed Boots', icon: 'Ã‚Â»', color: 0xffd23a, time: 10 },
-  shield: { name: 'Shield',      icon: 'Ã¢â€”Ë†', color: 0x7cf5d0, time: 0 },  // lasts until it blocks a hit
+  double: { name: 'Double Jump', icon: '⤊', color: 0x4fc3ff, time: 15 },
+  speed:  { name: 'Speed Boots', icon: '»', color: 0xffd23a, time: 10 },
+  shield: { name: 'Shield',      icon: '◈', color: 0x7cf5d0, time: 0 },  // lasts until it blocks a hit
   magnet: { name: 'Coin Magnet', icon: 'U', color: 0xff5a7a, time: 15 },
-  star:   { name: 'Invincible',  icon: 'Ã¢Ëœâ€¦', color: 0xff9a3c, time: 8 },
+  star:   { name: 'Invincible',  icon: '★', color: 0xff9a3c, time: 8 },
 };
 const ORDER = Object.keys(POWERS);
 

@@ -1,4 +1,4 @@
-﻿import { Body, PlayerController, TUNING } from './physics.js';
+import { Body, PlayerController, TUNING } from './physics.js';
 import { createCheckpoints, createPowerBoxes, POWERS } from './props.js';
 import { createTraps } from './traps.js';
 import { buildNature, buildCoins } from './nature.js';
@@ -12,7 +12,12 @@ import { sfx, toggleMusic, isMusicOn, whenAudioReady } from './audio.js';
 whenAudioReady(() => sfx('start'));
 document.addEventListener('click', e => { if (e.target.closest('button')) sfx('ui'); });
 const musicBtn = document.getElementById('musicBtn');
-const paintMusic = () => { musicBtn.textContent = isMusicOn() ? 'â™ª' : 'â™ªÌ¸'; musicBtn.classList.toggle('off', !isMusicOn()); };
+const NOTE = '<path d="M9 17V5l10-2v12" fill="none" stroke-width="2.4"/><circle cx="6.5" cy="17" r="3"/><circle cx="16.5" cy="15" r="3"/>';
+const paintMusic = () => {
+  const on = isMusicOn();
+  musicBtn.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-linecap="round">${NOTE}${on ? '' : '<path d="M3 3l18 18" stroke-width="2.6"/>'}</svg>`;
+  musicBtn.classList.toggle('off', !on); musicBtn.title = on ? 'Music on (N)' : 'Music off (N)';
+};
 musicBtn.addEventListener('click', () => { toggleMusic(); paintMusic(); musicBtn.blur(); }); paintMusic();
 addEventListener('keydown', e => { if (e.code === 'KeyN') { toggleMusic(); paintMusic(); } });
 const THREE = window.THREE;
@@ -109,7 +114,7 @@ if (TH.hazard) {
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
   const geo = new THREE.PlaneGeometry(400, 26, 320, 6);
-  geo.translate(0, 11, 0); // plane y â†’ world -z after the rotation: spans z = +1.8 .. -24
+  geo.translate(0, 11, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
   geo.userData.base = Float32Array.from(geo.attributes.position.array);
   // bright only along the front edge, fading to the deep colour further back (no flat glowing sheet behind the terrain)
   const sc = [], gp = geo.attributes.position;
@@ -124,6 +129,15 @@ if (TH.hazard) {
   hazard = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, map: surfTex }));
   hazard.userData.skipConvert = true;
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
+  // second caustic layer at another scale, drifting the other way and added on top: the pattern
+  // shifts and shimmers like real moving liquid instead of sliding as one flat picture
+  if (texFile) {
+    const tex2 = loadTex(400 / 4.3, 26 / 4.3);
+    const shimmer = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex2, vertexColors: true, transparent: true,
+      opacity: TH.hazard === 'lava' ? 0.35 : 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    shimmer.rotation.x = -Math.PI / 2; shimmer.position.set(150, HAZARD_Y + 0.02, 0); shimmer.renderOrder = 1; scene.add(shimmer);
+    hazard.userData.tex2 = tex2;
+  }
   // the liquid body below fills every pit to the bottom of the world, with a top-to-bottom colour gradient
   const bodyGeo = new THREE.BoxGeometry(400, HAZARD_Y - GROUND_BOTTOM, 3.9, 1, 8, 1);
   const pos = bodyGeo.attributes.position, cols = [];
@@ -155,6 +169,7 @@ function updateHazard(t, dt) {
   const [st, bt] = hazard.userData.texs || []; const sp = TH.hazard === 'lava' ? 0.015 : 0.04;
   if (st) { st.offset.x = t * sp; st.offset.y = Math.sin(t * 0.3) * 0.05; }
   if (bt) bt.offset.y = t * sp * 2;
+  const t2 = hazard.userData.tex2; if (t2) { t2.offset.x = -t * sp * 1.3; t2.offset.y = t * sp * 0.7; }
   if (TH.hazard === 'lava') {
     hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
     // embers drifting up out of the pits that are on screen
@@ -508,7 +523,7 @@ function frame(now) {
   const hudHtml = `<div class="hp lv"><b>${levelIdx + 1}</b>${LV.name}</div>` +
     `<div class="hp coin"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
     `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${ICONS.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
-    `<div class="hp cp">âš‘ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;
+    `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +
