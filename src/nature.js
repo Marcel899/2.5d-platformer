@@ -133,11 +133,26 @@ function startProps(scene, groundY) {
 
 // spinning gold coins; returns an updater(dt, body) -> number collected this frame
 export function buildCoins(scene, spots) {
-  const geo = new THREE.CylinderGeometry(0.35, 0.35, 0.08, 20);
-  geo.rotateX(Math.PI / 2);
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffd23a, metalness: 0.6, roughness: 0.25, emissive: 0x6a4a00 });
+  // chunky coin: thick bevelled rim, recessed face, raised star emblem on both sides, soft glow
+  const R = 0.38;
+  const rimGeo = new THREE.TorusGeometry(R - 0.05, 0.07, 10, 28);
+  const faceGeo = new THREE.CylinderGeometry(R - 0.06, R - 0.06, 0.09, 28); faceGeo.rotateX(Math.PI / 2);
+  const star = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + i * Math.PI / 5, l = i % 2 ? 0.09 : 0.2;
+    i ? star.lineTo(Math.cos(a) * l, Math.sin(a) * l) : star.moveTo(Math.cos(a) * l, Math.sin(a) * l);
+  }
+  const starGeo = new THREE.ExtrudeGeometry(star, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 });
+  starGeo.translate(0, 0, 0.04);
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 0.75, roughness: 0.22, emissive: 0x7a4c00 });
+  const goldDark = new THREE.MeshStandardMaterial({ color: 0xf0a818, metalness: 0.7, roughness: 0.3, emissive: 0x5a3400 });
+  const shine = new THREE.MeshStandardMaterial({ color: 0xfff3a8, metalness: 0.5, roughness: 0.15, emissive: 0x8a6a10 });
   const coins = spots.map(([x, y]) => {
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true;
+    const m = new THREE.Group();
+    const rim = new THREE.Mesh(rimGeo, gold); rim.castShadow = true; m.add(rim);
+    m.add(new THREE.Mesh(faceGeo, goldDark));
+    const s1 = new THREE.Mesh(starGeo, shine); m.add(s1);
+    const s2 = new THREE.Mesh(starGeo, shine); s2.rotation.y = Math.PI; m.add(s2);
     m.position.set(x, y, 0); scene.add(m);
     return { m, x, y, got: false };
   });
@@ -151,7 +166,7 @@ export function buildCoins(scene, spots) {
           if (c.m.visible) { c.m.position.y += dt * 6; c.m.scale.multiplyScalar(0.9); if (c.m.scale.x < 0.05) c.m.visible = false; }
           continue;
         }
-        c.m.rotation.y = t * 3 + c.x;
+        c.m.rotation.y = t * 2.4 + c.x * 0.7;
         c.m.position.y = c.y + Math.sin(t * 3 + c.x) * 0.1;
         if (Math.abs(b.x + b.w / 2 - c.x) < b.w / 2 + 0.35 && c.y > b.y - 0.35 && c.y < b.y + b.h + 0.35) { c.got = true; n++; }
       }

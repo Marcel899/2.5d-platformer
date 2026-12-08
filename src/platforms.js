@@ -21,6 +21,24 @@ export function roundBox(w, h, d, r) {
   const g = new THREE.ExtrudeGeometry(sh, { depth: d - 2 * r, bevelEnabled: true, bevelSize: r, bevelThickness: r, bevelSegments: 3, curveSegments: 3 });
   g.translate(0, 0, -d / 2 + r); return g;
 }
+// a thin slab, flat on top, whose bottom edge is a row of rounded drips of varying length
+function dripSkirt(len, long) {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0.12); sh.lineTo(len, 0.12); sh.lineTo(len, -0.05);
+  let x = len;
+  while (x > 0.05) {
+    const w = Math.min(x, 0.32 + brnd() * 0.22);
+    const deep = brnd() < 0.18 ? 0.32 + brnd() * long * 0.6 : 0.14 + brnd() * 0.12;
+    const nx = x - w, mid = x - w / 2;
+    // rounded drip: down the right side, round bottom, back up the left side
+    sh.bezierCurveTo(x - w * 0.05, -deep * 0.9, mid + w * 0.35, -deep * 1.25, mid, -deep * 1.25);
+    sh.bezierCurveTo(mid - w * 0.35, -deep * 1.25, nx + w * 0.05, -deep * 0.9, nx, -0.05);
+    x = nx;
+  }
+  sh.lineTo(0, 0.12);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 3, curveSegments: 6 });
+  g.translate(0, 0, -0.05); return g;
+}
 const sph = new THREE.SphereGeometry(1, 12, 8);
 function instanced(mat, list) {
   const im = new THREE.InstancedMesh(sph, mat, list.length);
@@ -49,17 +67,16 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     const cap = new THREE.Mesh(roundBox(s.w + 0.24, capH, d + 0.24, 0.22), matGrass);
     cap.position.set(-0.12, top - capH + 0.05, 0); cap.castShadow = cap.receiveShadow = true; g.add(cap);
 
-    // scalloped grass lip on the front and both ends
-    const drips = [], yb = top - capH + 0.08;
-    if (opts.front !== false) for (let x = 0.12; x < s.w - 0.05; x += 0.3 + brnd() * 0.12) {
-      const r = 0.22 + brnd() * 0.1;
-      drips.push([V(x, yb - r * 0.55, d / 2 + 0.02), V(r, r * 1.5, r * 0.55)]);
+    // one continuous overhanging lip whose lower edge scallops into soft drips (front + both ends)
+    const yb = top - capH + 0.12, long = th.dripGlow ? 0.9 : 0.5;
+    if (opts.front !== false) {
+      const m = new THREE.Mesh(dripSkirt(s.w + 0.24, long), matDrip);
+      m.position.set(-0.12, yb, d / 2 + 0.07); m.castShadow = true; g.add(m);
     }
-    if (opts.sides !== false) for (const ex of [-0.02, s.w + 0.02]) for (let zz = -d / 2 + 0.25; zz < d / 2 - 0.05; zz += 0.35) {
-      const r = 0.22 + brnd() * 0.1;
-      drips.push([V(ex, yb - r * 0.55, zz), V(r * 0.55, r * 1.5, r)]);
+    if (opts.sides !== false) for (const [ex, ry] of [[-0.13, -Math.PI / 2], [s.w + 0.13, Math.PI / 2]]) {
+      const m = new THREE.Mesh(dripSkirt(d + 0.24, long), matDrip);
+      m.rotation.y = ry; m.position.set(ex, yb, ry < 0 ? -(d + 0.24) / 2 : (d + 0.24) / 2); g.add(m);
     }
-    if (drips.length) g.add(instanced(matDrip, drips));
 
     // wavy strata bands across the front face (and pebbles between them)
     if (opts.front !== false && H > 1.4 && s.w >= 3) {

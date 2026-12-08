@@ -5,21 +5,21 @@ export const TUNING = {
   // Jump is defined by height & time-to-apex; gravity/velocity are derived.
   jumpHeight: 3.4,        // units
   timeToApex: 0.36,       // seconds
-  fallGravityMult: 1.9,   // heavier fall = snappier arcs
+  fallGravityMult: 1.75,   // heavier fall = snappier arcs
   jumpCutMult: 0.45,      // vy multiplier when jump released while rising
   apexHangThreshold: 2.0, // |vy| under this near apex...
   apexGravityMult: 0.6,   // ...gets reduced gravity (floaty apex)
-  maxFall: 26,
+  maxFall: 24,
 
-  maxRun: 9,
-  groundAccel: 90,
-  groundDecel: 80,
-  turnAccel: 160,         // accelerating against current velocity
-  airAccel: 55,
-  airDecel: 25,
+  maxRun: 9.5,
+  groundAccel: 120,       // snappier start
+  groundDecel: 110,       // stops without sliding
+  turnAccel: 230,         // accelerating against current velocity
+  airAccel: 75,           // more air control
+  airDecel: 30,
 
-  coyoteTime: 0.10,
-  jumpBuffer: 0.12,
+  coyoteTime: 0.12,
+  jumpBuffer: 0.15,
 
   wallSlideMax: 3.5,
   wallJumpX: 10.5,
@@ -177,7 +177,14 @@ export function moveAndCollide(b, dt, solids, ignoreOneWay = false) {
       continue;
     }
     if (b.vy <= 0) { b.y = s.y + s.h; b.grounded = true; b.ground = s; }
-    else b.y = s.y - b.h - EPS;
+    else {
+      // corner correction: clipping a ceiling edge by a little slides you past instead of bonking
+      const inL = b.x + b.w - s.x, inR = s.x + s.w - b.x, NUDGE = 0.32;
+      const clear = nx => !solids.some(o => o !== s && !o.oneWay && overlaps({ x: nx, y: b.y, w: b.w, h: b.h }, o));
+      if (inL < NUDGE && clear(s.x - b.w - EPS)) { b.x = s.x - b.w - EPS; continue; }
+      if (inR < NUDGE && clear(s.x + s.w + EPS)) { b.x = s.x + s.w + EPS; continue; }
+      b.y = s.y - b.h - EPS;
+    }
     b.vy = 0;
   }
   // ground probe (keeps grounded true while standing still / on descending platform)

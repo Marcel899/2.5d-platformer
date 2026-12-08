@@ -140,4 +140,54 @@ const ORDER = [
   ['Green Hills', 'meadow'], ['Leafy Lane', 'autumn'], ['Dune Dash', 'desert'], ['Sunny Shore', 'beach'], ['Bog Hop', 'swamp'],
   ['Frost Peaks', 'snow'], ['Sugar Rush', 'candy'], ['Moonlit Run', 'night'], ['Cloud Climb', 'clouds'], ['Magma Core', 'lava'],
 ];
-export const LEVELS = ORDER.map(([name, t], i) => ({ name, theme: THEMES[t], ...(i === 0 ? level1 : generate(i + 1, STYLES[t])) }));
+// Cleanup pass: nothing may spawn inside anything else.
+function sanitize(lv) {
+  const box = ([x, y, w, h, k]) => ({ x, y, w, h, k });
+  const hit = (a, b, pad = 0) => a.x < b.x + b.w + pad && a.x + a.w > b.x - pad && a.y < b.y + b.h + pad && a.y + a.h > b.y - pad;
+  let solids = lv.solids.map(box);
+  const real = () => solids.filter(s => s.k !== 'invisible');
+  // movers sweep their whole range
+  const moverZones = lv.movers.map(([x, y, w, h, axis, range]) => axis === 'x'
+    ? { x: x - range, y, w: w + range * 2, h } : { x, y: y - range, w, h: h + range * 2 });
+  // drop springs / ledges / blocks that intersect another solid or a mover's path
+  solids = solids.filter((s, i) => {
+    if (s.k === 'invisible' || s.y <= -1.9) return true;
+    const others = solids.filter((o, j) => j !== i && o.k !== 'invisible');
+    const pad = s.k === 'oneway' ? 0.3 : 0;
+    return !others.some(o => hit(s, o, pad)) && !moverZones.some(z => hit(s, z, 0.2));
+  });
+  // coins: lift out of any solid, and out of a mover path's body
+  const coins = lv.coins.map(([cx, cy]) => {
+    for (let n = 0; n < 8; n++) {
+      const c = { x: cx - 0.35, y: cy - 0.35, w: 0.7, h: 0.7 };
+      const s = real().find(o => hit(c, o));
+      if (!s) break;
+      cy = s.y + s.h + 1;
+    }
+    return [cx, cy];
+  });
+  // checkpoints: slide along until the flag pole has clear air
+  const checkpoints = lv.checkpoints.map(([x, y]) => {
+    for (let n = 0; n < 24; n++) {
+      const f = { x, y: y + 0.05, w: 1.2, h: 2.2 };
+      if (!real().some(o => hit(f, o))) break;
+      x += 0.5;
+    }
+    return [x, y];
+  });
+  // walkers: clip patrol so they never walk into a block
+  const enemies = lv.enemies.map(e => {
+    if (e[0] !== 'walker') return e;
+    let [, x, y, a, b] = e;
+    for (const o of real()) {
+      if (o.y >= y + 0.9 || o.y + o.h <= y + 0.05) continue;
+      if (o.x + o.w <= x) a = Math.max(a, o.x + o.w + 0.6);
+      else if (o.x >= x) b = Math.min(b, o.x - 0.6);
+    }
+    return b - a < 1.5 ? null : ['walker', THREE_clamp(x, a, b), y, a, b];
+  }).filter(Boolean);
+  return { ...lv, solids: solids.map(s => [s.x, s.y, s.w, s.h, s.k].filter(v => v !== undefined)), coins, checkpoints, enemies };
+}
+const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export const LEVELS = ORDER.map(([name, t], i) => ({ name, theme: THEMES[t], ...sanitize(i === 0 ? level1 : generate(i + 1, STYLES[t])) }));

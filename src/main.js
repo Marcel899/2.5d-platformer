@@ -5,6 +5,7 @@ import { createEnemies } from './enemies.js';
 import { buildPlatforms, roundBox } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
+import { sfx } from './audio.js';
 const THREE = window.THREE;
 
 // ---------- level select: ?level=N (1-based); no param = open the level menu over level 1
@@ -59,9 +60,35 @@ const HAZARD_Y = -1.3;
 let hazard = null;
 if (TH.hazard) {
   const col = { lava: 0xff5a14, water: 0x3cc4ff, bog: 0x5c7a2a }[TH.hazard];
-  hazard = new THREE.Mesh(new THREE.PlaneGeometry(400, 3.6), new THREE.MeshStandardMaterial({
-    color: col, emissive: TH.hazard === 'lava' ? 0xc02800 : 0x000000, roughness: 0.25, metalness: 0.1, transparent: TH.hazard !== 'lava', opacity: 0.85 }));
+  // rolling surface: a strip of vertices displaced by travelling waves every frame
+  const geo = new THREE.PlaneGeometry(400, 3.6, 320, 3);
+  geo.userData.base = Float32Array.from(geo.attributes.position.array);
+  hazard = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: col, emissive: TH.hazard === 'lava' ? 0xd03000 : 0x000000, roughness: TH.hazard === 'lava' ? 0.6 : 0.15,
+    metalness: 0.05, transparent: TH.hazard !== 'lava', opacity: 0.88, flatShading: false }));
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
+  if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
+}
+function updateHazard(t, dt) {
+  if (!hazard) return;
+  const p = hazard.geometry.attributes.position, b = hazard.geometry.userData.base;
+  for (let i = 0; i < p.count; i++) {
+    const x = b[i * 3];
+    p.array[i * 3 + 2] = Math.sin(x * 0.9 + t * 1.8) * 0.08 + Math.sin(x * 2.3 - t * 2.6) * 0.04;
+  }
+  p.needsUpdate = true; hazard.geometry.computeVertexNormals();
+  if (TH.hazard === 'lava') {
+    hazard.material.emissiveIntensity = 0.85 + Math.sin(t * 2.2) * 0.15;
+    hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
+    // embers drifting up out of the pits that are on screen
+    if (Math.random() < dt * 14) {
+      const ex = camX + (Math.random() - 0.5) * 30;
+      const inPit = !solids.some(s => !s.hidden && !s.oneWay && ex > s.x && ex < s.x + s.w && s.y < HAZARD_Y);
+      if (inPit) fx.ember(ex, HAZARD_Y + 0.1);
+    }
+  } else if (Math.random() < dt * 3) {
+    fx.sparkle(camX + (Math.random() - 0.5) * 24, HAZARD_Y + 0.15, 1, 0xffffff);
+  }
 }
 buildNature(scene, solids, DEPTH, TH, terraces);
 const coins = buildCoins(scene, LV.coins);
@@ -183,33 +210,34 @@ function fixedStep() {
   }
   pc.step(DT, readInput(), solids);
   for (const ev of pc.events) {
-    if (ev === 'jump') { squash = 1.35; puff(body.x + body.w / 2, body.y, 6); }
-    if (ev === 'walljump') { squash = 1.3; puff(body.x + (pc.lastWall > 0 ? body.w : 0), body.y + 0.6, 8); }
-    if (ev === 'land') { squash = 0.65; puff(body.x + body.w / 2, body.y, 8); fx.ring(body.x + body.w / 2, body.y + 0.1, 0xffffff, 1.6); }
-    if (ev === 'dash') { puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
+    if (ev === 'jump') { sfx('jump'); squash = 1.35; puff(body.x + body.w / 2, body.y, 6); }
+    if (ev === 'walljump') { sfx('walljump'); squash = 1.3; puff(body.x + (pc.lastWall > 0 ? body.w : 0), body.y + 0.6, 8); }
+    if (ev === 'land') { sfx('land'); squash = 0.65; puff(body.x + body.w / 2, body.y, 8); fx.ring(body.x + body.w / 2, body.y + 0.1, 0xffffff, 1.6); }
+    if (ev === 'dash') { sfx('dash'); puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
   }
   hurtCool -= DT;
   const hit = enemies.update(DT, body);
-  if (hit === 'stomp') { body.vy = 13; squash = 1.4; pc.canDash = true; }
-  else if (hit === 'hit' && hurtCool <= 0) { fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
+  if (hit === 'stomp') { sfx('stomp'); body.vy = 13; squash = 1.4; pc.canDash = true; }
+  else if (hit === 'hit' && hurtCool <= 0) { sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
   // bounce pads
   if (body.grounded && body.ground?.spring) {
-    body.vy = 24; body.grounded = false; pc.jumping = false; pc.canDash = true; squash = 1.5;
+    sfx('spring'); body.vy = 24; body.grounded = false; pc.jumping = false; pc.canDash = true; squash = 1.5;
     body.ground.squish = 0.25; fx.ring(body.x + body.w / 2, body.y + 0.2, 0xff4f6e, 2.5); fx.dust(body.x + body.w / 2, body.y, 8, 3);
   }
   if (hazard && body.y < HAZARD_Y + 0.2) {
+    sfx('splash');
     fx.dust(body.x + body.w / 2, HAZARD_Y + 0.2, 16, 5, TH.hazard === 'lava' ? 0xff8a3a : 0xdff6ff); respawn();
   }
   if (body.y < -15) respawn();
   CHECKPOINTS.forEach(([x, y], i) => {
     if (i > checkpoint && Math.abs(body.x - x) < 1.5 && Math.abs(body.y - y) < 2.5) {
-      checkpoint = i; flags[i].material.color.set(0x3fc7a8); flags[i].material.emissive.set(0x1a6050);
+      sfx('checkpoint'); checkpoint = i; flags[i].material.color.set(0x3fc7a8); flags[i].material.emissive.set(0x1a6050);
       fx.sparkle(x + 0.8, y + 1.7, 16, 0x7cf5d0); fx.ring(x + 0.8, y + 1.7, 0x7cf5d0, 4);
     }
   });
   const [gx, gy] = LV.goal;
   if (!finished && Math.abs(body.x + body.w / 2 - gx) < 1 && body.y > gy - 0.5 && body.y < gy + 4.5) {
-    finished = true;
+    finished = true; sfx('goal');
     for (let i = 0; i < 5; i++) fx.sparkle(gx + (Math.random() - 0.5) * 2, gy + 1 + Math.random() * 3, 14, 0xffe066);
     fx.ring(gx, gy + 2, 0xffe066, 6);
     setTimeout(() => menu.complete(coinCount, coins.total, deaths), 700);
@@ -272,14 +300,14 @@ function frame(now) {
     s.squish = Math.max(0, (s.squish || 0) - dt);
     s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
   }
-  if (hazard) hazard.position.y = HAZARD_Y + Math.sin(now / 600) * 0.05;
+  updateHazard(now / 1000, dt);
 
   // dash afterimages + blink while invulnerable
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
   pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
   const got = coins.update(dt, body);
-  if (got) { coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); }
+  if (got) { sfx('coin'); coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); }
   fx.update(dt);
   hud.textContent = `${levelIdx + 1}. ${LV.name} · ● ${coinCount}/${coins.total} · Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
   if (dbg.style.display === 'block') dbg.textContent =

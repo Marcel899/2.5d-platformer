@@ -58,6 +58,10 @@ export function createFX(scene) {
     poof(x, y, color = 0xffffff) {
       fx.dust(x, y, 14, 4, color); fx.ring(x, y + 0.3, 0xffffff, 3); fx.sparkle(x, y + 0.4, 6, 0xffffff);
     },
+    ember(x, y) {
+      spawn({ tex: SOFT, add: true, x, y, z: R(-1.2, 1.2), vx: R(-0.3, 0.3), vy: R(1.2, 2.6), g: -0.4, drag: 0.3,
+        life: R(1.2, 2.2), size: R(0.12, 0.22), size1: 0.04, color: Math.random() < 0.5 ? 0xffb030 : 0xff5a10 });
+    },
     ghost(x, y, color = 0xff9a3c) {
       spawn({ tex: SOFT, add: true, x, y, z: 0.1, life: 0.25, size: 1.3, size1: 0.6, color, alpha: 0.55, drag: 0 });
     },
