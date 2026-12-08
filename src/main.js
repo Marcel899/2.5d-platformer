@@ -7,7 +7,14 @@ import { createEnemies } from './enemies.js';
 import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
-import { sfx } from './audio.js';
+import { sfx, toggleMusic, isMusicOn, whenAudioReady } from './audio.js';
+// jingle when the level starts (as soon as the browser allows sound), clicks on every button, music toggle (N)
+whenAudioReady(() => sfx('start'));
+document.addEventListener('click', e => { if (e.target.closest('button')) sfx('ui'); });
+const musicBtn = document.getElementById('musicBtn');
+const paintMusic = () => { musicBtn.textContent = isMusicOn() ? '♪' : '♪̸'; musicBtn.classList.toggle('off', !isMusicOn()); };
+musicBtn.addEventListener('click', () => { toggleMusic(); paintMusic(); musicBtn.blur(); }); paintMusic();
+addEventListener('keydown', e => { if (e.code === 'KeyN') { toggleMusic(); paintMusic(); } });
 const THREE = window.THREE;
 
 // ---------- level select: ?level=N (1-based); no param = open the level menu over level 1
@@ -97,8 +104,9 @@ if (TH.hazard) {
     sc.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
-  hazard = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    color: 0xffffff, vertexColors: true, emissive: lavaish ? 0xff5a10 : 0x0a3a5a, emissiveIntensity: lavaish ? 0.35 : 0.2, roughness: lavaish ? 0.6 : 0.12, metalness: 0 }));
+  // unlit like the body below, so surface and front face meet in exactly the same colour (no seam)
+  hazard = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  hazard.userData.skipConvert = true;
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
   // the liquid body below fills every pit to the bottom of the world, with a top-to-bottom colour gradient
   const bodyGeo = new THREE.BoxGeometry(400, HAZARD_Y - GROUND_BOTTOM, 3.9, 1, 8, 1);
@@ -113,7 +121,7 @@ if (TH.hazard) {
   const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
   depthBody.userData.skipConvert = true;
   // top sits just below the lowest wave trough
-  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 - 0.15, 0); scene.add(depthBody);
+  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 + 0.02, 0); scene.add(depthBody);
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -121,11 +129,11 @@ function updateHazard(t, dt) {
   const p = hazard.geometry.attributes.position, b = hazard.geometry.userData.base;
   for (let i = 0; i < p.count; i++) {
     const x = b[i * 3];
-    p.array[i * 3 + 2] = Math.sin(x * 0.9 + t * 1.8) * 0.08 + Math.sin(x * 2.3 - t * 2.6) * 0.04;
+    // waves only rise above the waterline, so the body's top edge never peeks out between them
+    p.array[i * 3 + 2] = 0.12 + Math.sin(x * 0.9 + t * 1.8) * 0.08 + Math.sin(x * 2.3 - t * 2.6) * 0.04;
   }
   p.needsUpdate = true; // normals stay straight up: even shading everywhere
   if (TH.hazard === 'lava') {
-    hazard.material.emissiveIntensity = 0.35 + Math.sin(t * 2.2) * 0.08;
     hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
     // embers drifting up out of the pits that are on screen
     if (Math.random() < dt * 14) {
@@ -224,7 +232,7 @@ const ICONS = {
 };
 function givePower(type) {
   if (type === 'coins') { // coin burst instead of a power-up
-    coinCount += 5; sfx('coin'); setTimeout(() => sfx('coin'), 90); setTimeout(() => sfx('coin'), 180);
+    coinCount += 5; sfx('bonus');
     for (let i = 0; i < 5; i++) fx.sparkle(body.x + body.w / 2 + (Math.random() - 0.5) * 2, body.y + 1.5 + Math.random(), 6, 0xffd23a);
     showBanner(`${ICONS.coins} +5 Coins!`, 0xf0a800); return;
   }
@@ -462,7 +470,7 @@ function frame(now) {
   const pwHtml = pw.join(' ');
   if (hudPower.innerHTML !== pwHtml) hudPower.innerHTML = pwHtml;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const hudHtml = `<div class="hp lvl"><b>${levelIdx + 1}</b>${LV.name}</div>` +
+  const hudHtml = `<div class="hp lv"><b>${levelIdx + 1}</b>${LV.name}</div>` +
     `<div class="hp coin"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
     `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${ICONS.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
     `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;

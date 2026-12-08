@@ -17,11 +17,16 @@ canvas{display:block}
 .hp{display:flex;align-items:center;gap:7px;background:#fffdf5;color:#2b2b3a;border-radius:999px;padding:4px 14px 4px 5px;font:700 17px Fredoka,sans-serif;box-shadow:0 3px 0 #0002;white-space:nowrap}
 .hp i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:16px}
 .hp small{font-size:12px;color:#8a8aa0;margin-left:2px}
-.hp.lvl{padding-left:5px}.hp.lvl b{background:#ff8a2a;color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
+.hp.lv{padding-left:5px}.hp.lv b{background:#ff8a2a;color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
 .hp.coin i{background:#f5b400;color:#ffd84a}.hp.coin{font-variant-numeric:tabular-nums}
 .hp.time i{background:#4f8cff}.hp.time{font-variant-numeric:tabular-nums}.hp.time.over{color:#d04a2a}
 .hp.cp{padding-left:12px;color:#2fa37f}
 #power{top:52px!important}
+#musicBtn{position:fixed;top:10px;right:64px;width:44px;height:44px;border-radius:14px;border:0;background:#fff;color:#ff8a2a;font:700 22px Fredoka,sans-serif;box-shadow:0 4px 0 #0003;cursor:pointer}
+#musicBtn.off{color:#b8b0c8}
+#hud{right:120px}
+.hp{border:2px solid #fff;background:linear-gradient(#fffdf5,#f4ecd8);box-shadow:0 3px 0 #0002,0 6px 14px #0002}
+.hp.lv{gap:9px;padding-right:16px}
 #banner svg,.pw i svg{vertical-align:-0.12em}
 #dbg{position:fixed;top:12px;right:14px;font:13px/1.4 ui-monospace,monospace;background:#0007;padding:8px 10px;border-radius:8px;display:none;white-space:pre}
 #help{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#0006;padding:6px 14px;border-radius:999px;font-size:14px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
@@ -81,7 +86,7 @@ body.touchui #touch{display:flex}body.touchui #help{display:none}
 <div id="dbg"></div>
 <div id="power"></div>
 <div id="banner"></div>
-<button id="menuBtn" title="Levels (Esc)">☰</button>
+<button id="musicBtn" title="Music (N)">♪</button><button id="menuBtn" title="Levels (Esc)">☰</button>
 <div id="menu" class="panel" hidden><div class="card">
   <h1>Lantern Run</h1><p>Pick a level · Esc / M opens this anytime</p>
   <div class="grid"></div>
