@@ -118,6 +118,15 @@ body.touchui.portrait #rotate{display:block}
 }
 #touch button{opacity:.85;backdrop-filter:blur(2px)}
 body.portrait #power{top:calc(76px + env(safe-area-inset-top))}
+/* touch controls v2: custom SVG icons, slide between arrows, labelled action buttons */
+#touch button{display:grid;place-items:center;align-content:center;gap:0;background:radial-gradient(circle at 50% 35%,#ffffff40,#00000038);border:3px solid #ffffffcc;opacity:1;box-shadow:0 5px 0 #0003,0 8px 18px #0002;transition:transform .06s,background .06s}
+#touch svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 0 #0003)}
+#touch button span{font:700 10px Fredoka,sans-serif;letter-spacing:1px;color:#fffd;margin-top:-2px}
+#touch button[data-k=jump]{background:radial-gradient(circle at 50% 35%,#ffb066,#ff7a1a);border-color:#fff}
+#touch button[data-k=dash]{background:radial-gradient(circle at 50% 35%,#7fd8ff,#2a9ad8cc)}
+#touch button.on{transform:translateY(3px) scale(.94);box-shadow:0 2px 0 #0003;filter:brightness(1.15)}
+#movepad{gap:6px!important;background:#00000022;border-radius:999px;padding:6px}
+@media (max-height:500px),(max-width:600px){#touch svg{width:28px;height:28px}}
 </style>
 </head>
 <body>
@@ -136,7 +145,7 @@ body.portrait #power{top:calc(76px + env(safe-area-inset-top))}
   <div class="btns"><button class="levels">Levels</button><button class="retry">Replay</button><button class="next primary">Next level ▶</button></div>
 </div></div>
 <div id="help"><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> dash</span><span><kbd>S</kbd>+<kbd>Space</kbd> drop</span><span><kbd>R</kbd> respawn</span><span><kbd>N</kbd> music</span><span><kbd>Esc</kbd> levels</span></div>
-<div id="touch"><div><button data-k="left">◀</button><button data-k="right">▶</button></div><div><button data-k="dash">⇢</button><button data-k="jump">▲</button></div></div>
+<div id="touch"><div id="movepad"><button data-k="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div><button data-k="dash" aria-label="Dash"><svg viewBox="0 0 24 24"><path d="M3 9h8M5 15h6"/><path d="M13 6l6 6-6 6"/></svg><span>DASH</span></button><button data-k="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/><path d="M8 20h8" opacity=".55"/></svg><span>JUMP</span></button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script type="module" src="src/main.js"></script>

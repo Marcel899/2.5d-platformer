@@ -353,12 +353,27 @@ const setTouch = on => document.body.classList.toggle('touchui', on);
 if (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) setTouch(true);
 addEventListener('touchstart', () => setTouch(true), { passive: true });
 addEventListener('keydown', e => { if (!e.code.startsWith('F')) setTouch(false); });
-document.querySelectorAll('#touch button').forEach(b => {
+const buzz = ms => navigator.vibrate?.(ms);
+// action buttons: press = trigger, release = let go
+document.querySelectorAll('#touch button[data-k=jump], #touch button[data-k=dash]').forEach(b => {
   const k = 'T_' + b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); keys.add(k); if (k === 'T_jump') jumpPressed = true; if (k === 'T_dash') dashPressed = true; });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); keys.add(k); buzz(8);
+    if (k === 'T_jump') jumpPressed = true; if (k === 'T_dash') dashPressed = true; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { keys.delete(k); b.classList.remove('on'); }));
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
+// move pad: one thumb, slide between left and right without lifting
+{
+  const pad = document.getElementById('movepad'), [bl, br] = pad.querySelectorAll('button');
+  let id = null;
+  const set = dir => { keys.delete('T_left'); keys.delete('T_right'); bl.classList.toggle('on', dir < 0); br.classList.toggle('on', dir > 0);
+    if (dir) keys.add(dir < 0 ? 'T_left' : 'T_right'); };
+  const at = e => { const r = pad.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; pad.setPointerCapture?.(id); set(at(e)); buzz(5); });
+  pad.addEventListener('pointermove', e => { if (e.pointerId === id) { const d = at(e); if (!keys.has(d < 0 ? 'T_left' : 'T_right')) { set(d); buzz(4); } } });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => pad.addEventListener(t, e => { if (e.pointerId === id) { id = null; set(0); } }));
+  pad.addEventListener('contextmenu', e => e.preventDefault());
+}
 const any = (...c) => c.some(k => keys.has(k));
 function readInput() {
   let pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
