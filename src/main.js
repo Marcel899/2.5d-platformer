@@ -110,7 +110,8 @@ if (TH.hazard) {
   const [cTop, cMid, cDeep] = { lava: [0xffb02e, 0xff5212, 0x8a1400], water: [0x7fe3ff, 0x2fb0f0, 0x0a4a9a], bog: [0x8aa640, 0x4e6a24, 0x1e2a10] }[TH.hazard];
   const lin = h => new THREE.Color(h).convertSRGBToLinear();
   // painted liquid texture (lava cracks / water caustics); vertex colours then only darken it with depth
-  const texFile = { lava: 'lava2.jpg', water: 'water-tex.webp', bog: 'bog' }[TH.hazard];
+  const TILE = TH.hazard === 'lava' ? 3.5 : 7; // world units per texture tile
+const texFile = { lava: 'lava2.jpg', water: 'water-tex.webp', bog: 'bog' }[TH.hazard];
   // swamp: painted on a canvas (murky green, light scum swirls, bubbles, little lily pads); tiles seamlessly
   const bogCanvas = TH.hazard === 'bog' && (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
@@ -145,7 +146,7 @@ if (TH.hazard) {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
   // unlit like the body below, so surface and front face meet in exactly the same colour (no seam)
-  const surfTex = texFile ? loadTex(400 / 7, 26 / 7) : null;
+  const surfTex = texFile ? loadTex(400 / TILE, 26 / TILE) : null;
   hazard = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, map: surfTex }));
   hazard.userData.skipConvert = true;
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
@@ -168,7 +169,7 @@ if (TH.hazard) {
     cols.push(c.r, c.g, c.b);
   }
   bodyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  const bodyTex = texFile ? loadTex(400 / 7, H / 7) : null;
+  const bodyTex = texFile ? loadTex(400 / TILE, H / TILE) : null;
   const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, map: bodyTex }));
   hazard.userData.texs = [surfTex, bodyTex];
   depthBody.userData.skipConvert = true;
