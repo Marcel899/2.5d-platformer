@@ -4,7 +4,9 @@ const THREE = window.THREE;
 function canvasTex(draw) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c);
-  t.encoding = THREE.sRGBEncoding; return t;
+  t.encoding = THREE.sRGBEncoding;
+  // no mipmaps: some mobile GPUs produced rainbow static from the generated levels of these tiny alpha textures
+  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.premultiplyAlpha = true; return t;
 }
 const SOFT = canvasTex(g => {
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -37,8 +39,8 @@ export function createFX(scene) {
     let s = (flat ? flatPool : pool).pop();
     if (!s) s = flat ? new THREE.Mesh(FLAT_GEO, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }))
       : new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
-    s.material.map = tex; s.material.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
-    s.material.needsUpdate = true; s.material.rotation = 0; s.visible = true; scene.add(s); return s;
+    const bl = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    if (s.material.map !== tex || s.material.blending !== bl) { s.material.map = tex; s.material.blending = bl; s.material.needsUpdate = true; } s.material.rotation = 0; s.visible = true; scene.add(s); return s;
   }
   function spawn(o) {
     const s = get(o.tex || SOFT, o.add, o.flat);
@@ -67,7 +69,7 @@ export function createFX(scene) {
     // landing: flat shockwave hugging the ground + low dust rolling out to both sides
     impact(x, y, k = 0.5, color = 0xf3ead8) {
       spawn({ tex: SHOCK, flat: true, x, y: y + 0.04, z: 0, life: 0.28 + 0.12 * k, size: 0.4, size1: 1.6 + 2.2 * k, alpha: 0.35 + 0.4 * k, drag: 0 });
-      const n = Math.round(3 + 6 * k);
+      const n = Math.round(2 + 4 * k);
       for (let i = 0; i < n; i++) {
         const side = i % 2 ? 1 : -1, v = R(1.5, 3) + 3 * k;
         spawn({ x: x + side * R(0.15, 0.4), y: y + R(0.05, 0.15), z: R(-0.5, 0.5), vx: side * v, vy: R(0.2, 0.9), g: 1.5,
