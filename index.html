@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lantern Run</title>
+<meta name="claude:search" content="A browser-playable 2.5D platformer rendered in 3D with side-on gameplay. Run, jump, wall-jump and dash across floating stone platforms at dusk, with moving and one-way platforms and checkpoints. Tight, responsive movement with coyote time and jump buffering, like classic precision platformers.">
+<style>
+/* VOICE playful, precise. IDEA a dusk diorama stage. PICTURE the 3D stage itself.
+   COLOUR deep violet night, warm lantern orange player, teal accents. TYPE Fredoka.
+   LAYOUT full-screen canvas, small HUD corner, help strip bottom. */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap');
+html,body{margin:0;height:100%;background:#1a1330;overflow:hidden;font:16px/1.4 Fredoka,system-ui,sans-serif;color:#f5ecff}
+canvas{display:block}
+#hud{position:fixed;top:12px;left:14px;font-weight:700;font-size:20px;text-shadow:0 2px 0 #0008;pointer-events:none}
+#dbg{position:fixed;top:12px;right:14px;font:13px/1.4 ui-monospace,monospace;background:#0007;padding:8px 10px;border-radius:8px;display:none;white-space:pre}
+#help{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#0006;padding:6px 14px;border-radius:999px;font-size:14px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+#touch{position:fixed;inset:auto 0 48px 0;display:none;justify-content:space-between;padding:0 16px;pointer-events:none}
+#touch div{display:flex;gap:12px;pointer-events:auto}
+#touch button{width:64px;height:64px;border-radius:50%;border:2px solid #fff6;background:#fff2;color:#fff;font:700 20px Fredoka,sans-serif;touch-action:none}
+@media (pointer:coarse){#touch{display:flex}#help{display:none}}
+</style>
+</head>
+<body>
+<div id="hud">Lantern Run</div>
+<div id="dbg"></div>
+<div id="help">← → / A D move · Space / W / ↑ jump (hold = higher) · Shift / X dash · S+jump drop · R respawn · F1 / ` debug</div>
+<div id="touch"><div><button data-k="left">◀</button><button data-k="right">▶</button></div><div><button data-k="dash">⇢</button><button data-k="jump">▲</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
