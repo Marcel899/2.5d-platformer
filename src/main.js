@@ -1,4 +1,4 @@
-import { Body, PlayerController, TUNING } from './physics.js';
+﻿import { Body, PlayerController, TUNING } from './physics.js';
 import { createCheckpoints, createPowerBoxes, POWERS } from './props.js';
 import { createTraps } from './traps.js';
 import { buildNature, buildCoins } from './nature.js';
@@ -12,7 +12,7 @@ import { sfx, toggleMusic, isMusicOn, whenAudioReady } from './audio.js';
 whenAudioReady(() => sfx('start'));
 document.addEventListener('click', e => { if (e.target.closest('button')) sfx('ui'); });
 const musicBtn = document.getElementById('musicBtn');
-const paintMusic = () => { musicBtn.textContent = isMusicOn() ? '♪' : '♪̸'; musicBtn.classList.toggle('off', !isMusicOn()); };
+const paintMusic = () => { musicBtn.textContent = isMusicOn() ? 'â™ª' : 'â™ªÌ¸'; musicBtn.classList.toggle('off', !isMusicOn()); };
 musicBtn.addEventListener('click', () => { toggleMusic(); paintMusic(); musicBtn.blur(); }); paintMusic();
 addEventListener('keydown', e => { if (e.code === 'KeyN') { toggleMusic(); paintMusic(); } });
 const THREE = window.THREE;
@@ -103,13 +103,13 @@ if (TH.hazard) {
   const [cTop, cMid, cDeep] = { lava: [0xffb02e, 0xff5212, 0x8a1400], water: [0x7fe3ff, 0x2fb0f0, 0x0a4a9a], bog: [0x8aa640, 0x4e6a24, 0x1e2a10] }[TH.hazard];
   const lin = h => new THREE.Color(h).convertSRGBToLinear();
   // painted liquid texture (lava cracks / water caustics); vertex colours then only darken it with depth
-  const texFile = { lava: 'lava-tex.webp', water: 'water-tex.png' }[TH.hazard];
+  const texFile = { lava: 'lava-tex.webp', water: 'water-tex.webp' }[TH.hazard];
   const loadTex = (rx, ry) => { const t = new THREE.TextureLoader().load('assets/' + texFile); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
   const shade = k => new THREE.Color(k, k, k);
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
   const geo = new THREE.PlaneGeometry(400, 26, 320, 6);
-  geo.translate(0, 11, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
+  geo.translate(0, 11, 0); // plane y â†’ world -z after the rotation: spans z = +1.8 .. -24
   geo.userData.base = Float32Array.from(geo.attributes.position.array);
   // bright only along the front edge, fading to the deep colour further back (no flat glowing sheet behind the terrain)
   const sc = [], gp = geo.attributes.position;
@@ -140,11 +140,6 @@ if (TH.hazard) {
   depthBody.userData.skipConvert = true;
   // top sits just below the lowest wave trough
   depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 + 0.02, 0); scene.add(depthBody);
-  // bright rim along the front edge where the surface turns down (foam on water, hot crust glow on lava)
-  if (TH.hazard !== 'bog') {
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(400, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: TH.hazard === 'lava' ? 0xffe27a : 0xf2fdff }));
-    rim.position.set(150, HAZARD_Y + 0.08, 1.97); scene.add(rim); hazard.userData.rim = rim;
-  }
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -160,7 +155,6 @@ function updateHazard(t, dt) {
   const [st, bt] = hazard.userData.texs || []; const sp = TH.hazard === 'lava' ? 0.015 : 0.04;
   if (st) { st.offset.x = t * sp; st.offset.y = Math.sin(t * 0.3) * 0.05; }
   if (bt) bt.offset.y = t * sp * 2;
-  if (hazard.userData.rim) hazard.userData.rim.position.y = HAZARD_Y + 0.12 + Math.sin(t * 1.8) * 0.03;
   if (TH.hazard === 'lava') {
     hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
     // embers drifting up out of the pits that are on screen
@@ -514,7 +508,7 @@ function frame(now) {
   const hudHtml = `<div class="hp lv"><b>${levelIdx + 1}</b>${LV.name}</div>` +
     `<div class="hp coin"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
     `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${ICONS.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
-    `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;
+    `<div class="hp cp">âš‘ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +

@@ -1,4 +1,5 @@
 // Checkpoint lantern-posts and power-up boxes.
+import { roundBox } from './platforms.js';
 const THREE = window.THREE;
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o });
 
@@ -71,40 +72,43 @@ export function createCheckpoints(scene, list, fx) {
 
 // ---------- power-ups
 export const POWERS = {
-  double: { name: 'Double Jump', icon: 'â¤Š', color: 0x4fc3ff, time: 15 },
-  speed:  { name: 'Speed Boots', icon: 'Â»', color: 0xffd23a, time: 10 },
-  shield: { name: 'Shield',      icon: 'â—ˆ', color: 0x7cf5d0, time: 0 },  // lasts until it blocks a hit
+  double: { name: 'Double Jump', icon: 'Ã¢Â¤Å ', color: 0x4fc3ff, time: 15 },
+  speed:  { name: 'Speed Boots', icon: 'Ã‚Â»', color: 0xffd23a, time: 10 },
+  shield: { name: 'Shield',      icon: 'Ã¢â€”Ë†', color: 0x7cf5d0, time: 0 },  // lasts until it blocks a hit
   magnet: { name: 'Coin Magnet', icon: 'U', color: 0xff5a7a, time: 15 },
-  star:   { name: 'Invincible',  icon: 'â˜…', color: 0xff9a3c, time: 8 },
+  star:   { name: 'Invincible',  icon: 'Ã¢Ëœâ€¦', color: 0xff9a3c, time: 8 },
 };
 const ORDER = Object.keys(POWERS);
 
 // Floating gift boxes. Touch one to open it and get its power-up.
 export function createPowerBoxes(scene, list, fx) {
-  // mystery block: gold cube, dark outline, corner rivets and a big white "?" on every side
-  const S = 0.86;
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(S + 0.06, S + 0.06, S + 0.06), new THREE.MeshBasicMaterial({ color: 0x1a1208, side: THREE.BackSide }));
-  const face = (() => {
+  // mystery block, built like the terrain: soft rounded gold block (lit, casts shadows) with a raised
+  // white "?" and four rivets on each side as painted decals, so it sits in the scene instead of on top of it
+  const S = 0.9;
+  const decal = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-    const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#ffe24a'); gr.addColorStop(1, '#ffb81c');
-    x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
-    x.strokeStyle = '#fff07a'; x.lineWidth = 10; x.strokeRect(12, 12, 232, 232); // bevel highlight
-    x.fillStyle = '#c47a10'; x.strokeStyle = '#1a1208'; x.lineWidth = 4;
-    for (const [px, py] of [[40, 40], [216, 40], [40, 216], [216, 216]]) { x.beginPath(); x.arc(px, py, 13, 0, 7); x.fill(); x.stroke(); }
-    x.font = '900 190px "Arial Black", Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineJoin = 'round'; x.lineWidth = 22; x.strokeStyle = '#1a1208'; x.strokeText('?', 130, 140);
-    x.fillStyle = '#c8c8dc'; x.fillText('?', 137, 147); x.fillStyle = '#ffffff'; x.fillText('?', 130, 140);
+    x.fillStyle = 'rgba(160,90,0,0.55)';
+    for (const [px, py] of [[34, 34], [222, 34], [34, 222], [222, 222]]) { x.beginPath(); x.arc(px, py, 12, 0, 7); x.fill(); }
+    x.fillStyle = 'rgba(255,240,180,0.9)';
+    for (const [px, py] of [[31, 31], [219, 31], [31, 219], [219, 219]]) { x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); }
+    x.font = '900 180px "Arial Black", Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(150,80,0,0.6)'; x.fillText('?', 136, 150);   // soft drop shadow
+    x.fillStyle = '#fffdf2'; x.fillText('?', 128, 140);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
   })();
-  const faceMat = std(0xffffff, { map: face, roughness: 0.35, emissive: 0x332200, emissiveIntensity: 0.4 });
-  const topMat = std(0xffd23a, { roughness: 0.35, emissive: 0x332200, emissiveIntensity: 0.4 });
-  const boxGeo = new THREE.BoxGeometry(S, S, S);
+  const goldMat = std(0xffc22a, { roughness: 0.35, metalness: 0.05, emissive: 0x3a2200, emissiveIntensity: 0.35 });
+  const decalMat = new THREE.MeshStandardMaterial({ map: decal, transparent: true, roughness: 0.4, depthWrite: false });
+  const boxGeo = roundBox(S, S, S, 0.12); boxGeo.translate(-S / 2, -S / 2, 0);
+  const plane = new THREE.PlaneGeometry(S * 0.92, S * 0.92);
   const boxes = list.map(([x, y, kind], i) => {
     // about a third of the blocks hold a coin burst instead of a power-up
     const type = kind || (Math.random() < 0.35 ? 'coins' : ORDER[i % ORDER.length]);
     const g = new THREE.Group();
-    const body = new THREE.Mesh(boxGeo, [faceMat, faceMat, topMat, topMat, faceMat, faceMat]); body.castShadow = true; g.add(body);
-    g.add(shell.clone());
+    const body = new THREE.Mesh(boxGeo, goldMat); body.castShadow = body.receiveShadow = true; g.add(body);
+    for (let k = 0; k < 4; k++) { // one decal per side
+      const d = new THREE.Mesh(plane, decalMat), a = k * Math.PI / 2;
+      d.position.set(Math.sin(a) * (S / 2 + 0.005), 0, Math.cos(a) * (S / 2 + 0.005)); d.rotation.y = a; g.add(d);
+    }
     const halo = new THREE.Object3D(); g.add(halo);
     g.position.set(x, y, 0); scene.add(g);
     return { g, x, y, type, open: false, t: Math.random() * 6, pop: 0, halo };

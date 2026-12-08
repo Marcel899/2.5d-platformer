@@ -7,7 +7,7 @@
 export const THEMES = {
   meadow: { label: 'Meadow',  bg: 0x66d23e, fog: 0xa8dcf5, sky: 0xffffff, grass: 0x4fd41a, drip: 0x3cb814, dirt: 0xd98a4a, under: 0xb8693a, sun: 0xfff1d6, sunI: 1.45, hemiS: 0xbfe3ff, hemiG: 0x5a8a2a, hemiI: 0.75,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffffff },
-  autumn: { label: 'Autumn',  bg: 0xd98a3a, fog: 0xf3c99a, sky: 0xffa860, grass: 0xe8902a, drip: 0xc8661c, dirt: 0x9a5a34, under: 0x7a4428, sun: 0xffd9a8, sunI: 1.4, hemiS: 0xffe0b8, hemiG: 0x804020, hemiI: 0.7,
+  autumn: { label: 'Autumn', skyImg: 'sky-autumn.webp',  bg: 0xd98a3a, fog: 0xf3c99a, sky: 0xffa860, grass: 0xe8902a, drip: 0xc8661c, dirt: 0x9a5a34, under: 0x7a4428, sun: 0xffd9a8, sunI: 1.4, hemiS: 0xffe0b8, hemiG: 0x804020, hemiI: 0.7,
     trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: 0xffd040, tint: 0xffa860 },
   desert: { label: 'Desert', skyImg: 'sky-desert.webp',  bg: 0xe8c27a, fog: 0xf5ddb0, sky: 0xffc080, grass: 0xf0cf78, drip: 0xd9b056, dirt: 0xc9773e, under: 0xa85a30, sun: 0xfff0c8, sunI: 1.6, hemiS: 0xfff0d0, hemiG: 0xa07040, hemiI: 0.7,
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0xffd8a8 },
@@ -19,7 +19,7 @@ export const THEMES = {
     trees: 'bare', bushes: true, grassTufts: false, rocks: true, flower: null, tint: 0xe6f2ff },
   candy:  { label: 'Candy', skyImg: 'sky-candy.webp',   bg: 0xffc6e6, fog: 0xffe0f0, sky: 0xffa8dc, grass: 0xff8ac8, drip: 0xff62b0, dirt: 0xfff0e0, under: 0xe8c0a8, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f0, hemiG: 0xc08aa0, hemiI: 0.8,
     trees: 'green', bushes: true, grassTufts: false, rocks: false, flower: 0xff62b0, tint: 0xffb8e0 },
-  night:  { label: 'Night',   bg: 0x1c2448, fog: 0x27305a, sky: 0x3040a0, grass: 0x3a9a5a, drip: 0x2c7a48, dirt: 0x6a4a5a, under: 0x4a3448, sun: 0x9fb4ff, sunI: 0.9, hemiS: 0x6070c0, hemiG: 0x202040, hemiI: 0.65,
+  night:  { label: 'Night', skyImg: 'sky-night.webp',   bg: 0x1c2448, fog: 0x27305a, sky: 0x3040a0, grass: 0x3a9a5a, drip: 0x2c7a48, dirt: 0x6a4a5a, under: 0x4a3448, sun: 0x9fb4ff, sunI: 0.9, hemiS: 0x6070c0, hemiG: 0x202040, hemiI: 0.65,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xbfd0ff, tint: 0x8898d8 },
   clouds: { label: 'Sky',     bg: 0xbfe2ff, fog: 0xd8edff, sky: 0xffffff, haze: 0.1, grass: 0xffffff, drip: 0xe8f2ff, dirt: 0xd8e6f5, under: 0xb8cce0, sun: 0xffffff, sunI: 1.4, hemiS: 0xe0f4ff, hemiG: 0x9ab0d0, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: 0xfff4a0 },
@@ -73,7 +73,7 @@ function generate(n, style) {
   let x = 10, top = 0, enemyCount = 0;
   const sections = 10 + Math.floor(n / 2);
   const boxes = [], spikes = [], fires = [], ice = !!style.ice;
-  const spd = 1 + diff * 0.5; // movers get faster in later levels
+  const spd = 1 + diff * 0.8; // movers get faster in later levels
   const introduced = new Set(); let sinceCp = 0, shooters = 0;
   // Introduce -> teach -> challenge: a trap mechanic is rare early in the level and common late,
   // and its very first appearance is built over a safe floor.
@@ -138,11 +138,11 @@ function generate(n, style) {
       coins.push([x + gap * 0.3, top + 5], [x + gap * 0.5, top + 5.8], [x + gap * 0.7, top + 5]);
       x += gap;
     } else { // jumpable gap (shorter when climbing)
-      const gap = (next > top ? 2 + r() : 2 + r() * (1.4 + diff * 1.4)) * (style.gapMul || 1);
+      const gap = (next > top ? 2 + r() : 2 + r() * (1.4 + diff * 2.0)) * (style.gapMul || 1);
       const yb = Math.max(top, next); // coins trace the jump arc: they show where to go
       if (k % 3 === 0) coins.push([x + gap * 0.2, yb + 1.7], [x + gap * 0.5, yb + 2.5], [x + gap * 0.8, yb + 1.7]);
       else coins.push([x + gap / 2, yb + 2.4]);
-      if (k > 1 && enemyCount < 3 && r() < diff * 0.15) { enemies.push(['flyer', x + gap / 2, Math.max(top, next) + 3]); enemyCount++; }
+      if (k > 1 && enemyCount < 3 + Math.round(diff * 2) && r() < diff * 0.3) { enemies.push(['flyer', x + gap / 2, Math.max(top, next) + 3]); enemyCount++; }
       x += gap;
     }
 
@@ -174,7 +174,7 @@ function generate(n, style) {
     } else if (f === 'spring') {
       solids.push([x + w / 2, next, 1.3, 0.45, 'spring']); coins.push([x + w / 2 + 0.6, next + 6.5]); blocked = true;
     }
-    if (!blocked && w >= 7 && k > 0 && enemyCount < 3 + Math.round(diff * 3) && r() < 0.2 + diff * 0.3) {
+    if (!blocked && w >= 7 && k > 0 && enemyCount < 3 + Math.round(diff * 3) && r() < 0.2 + diff * 0.45) {
       enemies.push(['walker', x + w / 2, next, x + 1, x + w - 1]); enemyCount++;
     }
     if (blocked !== true && blocked !== 'trap' && w >= 7 && k > 1 && shooters < 3 && r() < 0.35 + diff * 0.3) { shooters++;
