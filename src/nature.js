@@ -144,12 +144,13 @@ export function buildCoins(scene, spots) {
   }
   const starGeo = new THREE.ExtrudeGeometry(star, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 });
   starGeo.translate(0, 0, 0.04);
-  const gold = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 0.75, roughness: 0.22, emissive: 0x7a4c00 });
-  const goldDark = new THREE.MeshStandardMaterial({ color: 0xf0a818, metalness: 0.7, roughness: 0.3, emissive: 0x5a3400 });
-  const shine = new THREE.MeshStandardMaterial({ color: 0xfff3a8, metalness: 0.5, roughness: 0.15, emissive: 0x8a6a10 });
+  // low metalness + strong emissive: without an environment map, metal reads dark, so keep it glowing gold
+  const gold = new THREE.MeshStandardMaterial({ color: 0xffd23a, metalness: 0.15, roughness: 0.3, emissive: 0xd99a00, emissiveIntensity: 0.55 });
+  const goldDark = new THREE.MeshStandardMaterial({ color: 0xffb81c, metalness: 0.1, roughness: 0.4, emissive: 0xc07800, emissiveIntensity: 0.5 });
+  const shine = new THREE.MeshStandardMaterial({ color: 0xfff6c8, metalness: 0.1, roughness: 0.2, emissive: 0xffe070, emissiveIntensity: 0.6 });
   const coins = spots.map(([x, y]) => {
     const m = new THREE.Group();
-    const rim = new THREE.Mesh(rimGeo, gold); rim.castShadow = true; m.add(rim);
+    const rim = new THREE.Mesh(rimGeo, gold); m.add(rim); // no shadows: they read as dark blobs on the ground
     m.add(new THREE.Mesh(faceGeo, goldDark));
     const s1 = new THREE.Mesh(starGeo, shine); m.add(s1);
     const s2 = new THREE.Mesh(starGeo, shine); s2.rotation.y = Math.PI; m.add(s2);

@@ -133,7 +133,8 @@ function generate(n, style) {
   if (style.islands) solids.push([x + 2.5, top, 8, 1]); else solids.push([x + 2.5, -2, 8, 3 + top]);
   solids.push([x + 10.5, -2, 2, 40, 'invisible']);
   coins.push([x + 1.25, top + 2.6]);
-  return { solids, movers, checkpoints, coins, enemies, goal: [x + 8, top + 1] };
+  // keep coins sparse: every other one, so each feels like a small reward
+  return { solids, movers, checkpoints, coins: coins.filter((_, i) => i % 2 === 0), enemies, goal: [x + 8, top + 1] };
 }
 
 const ORDER = [

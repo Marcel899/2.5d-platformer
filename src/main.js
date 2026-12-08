@@ -2,7 +2,7 @@ import { Body, PlayerController } from './physics.js';
 import { buildNature, buildCoins } from './nature.js';
 import { createFX } from './fx.js';
 import { createEnemies } from './enemies.js';
-import { buildPlatforms, roundBox } from './platforms.js';
+import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
 import { sfx } from './audio.js';
@@ -35,11 +35,21 @@ scene.background = new THREE.Color(TH.bg);
 scene.fog = new THREE.Fog(TH.fog, 30, 75);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 
-// painted sky backdrop (tinted per theme): follows the camera with slight parallax, ignores fog/lights
+// painted sky backdrop (tinted per theme). It is attached to the camera and always exactly fills the
+// view, so its edges can never show; it scrolls by sliding the texture window as you progress.
 const skyTex = new THREE.TextureLoader().load('assets/sky.webp');
 skyTex.encoding = THREE.sRGBEncoding;
-const sky = new THREE.Mesh(new THREE.PlaneGeometry(150, 50), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false }));
-sky.renderOrder = -1; scene.add(sky);
+const SKY_DIST = 120;
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
+sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
+function fitSky() {
+  const h = 2 * SKY_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02, w = h * camera.aspect;
+  sky.scale.set(w, h, 1);
+  // show the image's landscape band just above the stage; below it the clamped bottom row (grass)
+  // continues seamlessly, hidden behind the ground anyway
+  skyTex.repeat.set(Math.min(1, camera.aspect / 3), 1);
+  skyTex.offset.y = -0.2;
+}
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
 scene.add(new THREE.HemisphereLight(TH.hemiS, TH.hemiG, TH.hemiI));
@@ -67,6 +77,12 @@ if (TH.hazard) {
     color: col, emissive: TH.hazard === 'lava' ? 0xd03000 : 0x000000, roughness: TH.hazard === 'lava' ? 0.6 : 0.15,
     metalness: 0.05, transparent: TH.hazard !== 'lava', opacity: 0.88, flatShading: false }));
   hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
+  // the liquid body below the surface fills every pit down to the bottom of the world
+  const lavaish = TH.hazard === 'lava';
+  const depthBody = new THREE.Mesh(new THREE.BoxGeometry(400, HAZARD_Y - GROUND_BOTTOM, 3.9), new THREE.MeshStandardMaterial({
+    color: { lava: 0xff4a10, water: 0x1f8fd8, bog: 0x3e5a1c }[TH.hazard], emissive: lavaish ? 0xa01e00 : 0x000000,
+    roughness: 0.5, transparent: !lavaish, opacity: 0.92 }));
+  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 - 0.02, 0); scene.add(depthBody);
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -253,7 +269,7 @@ scene.traverse(o => [].concat(o.material || []).forEach(m => {
 }));
 [scene.background, scene.fog.color].forEach(c => c.convertSRGBToLinear());
 
-function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitSky(); }
 addEventListener('resize', resize); resize();
 
 function frame(now) {
@@ -295,7 +311,7 @@ function frame(now) {
   camera.lookAt(camX, camY + 0.9, 0);
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
-  sky.position.set(camX * 0.85, camY * 0.6 + 11, -70);
+  skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
   for (const s of solids) if (s.spring) {
     s.squish = Math.max(0, (s.squish || 0) - dt);
     s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
