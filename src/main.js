@@ -77,7 +77,7 @@ scene.add(sun, sun.target);
 const DEPTH = 4;
 const terraces = buildPlatforms(scene, solids, TH, DEPTH);
 // liquid hazard filling the pits (lava / sea / bog): touching it sends you back
-const HAZARD_Y = -0.5; // pits are filled nearly to the brim
+const HAZARD_Y = -1.1; // liquid line a little below the ground tops
 let hazard = null;
 if (TH.hazard) {
   // [surface, shallow, deep] colours; everything opaque so there are no see-through sorting artefacts
@@ -112,7 +112,8 @@ if (TH.hazard) {
   bodyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
   depthBody.userData.skipConvert = true;
-  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 - 0.3, 0) // top sits below the lowest wave trough; scene.add(depthBody);
+  // top sits just below the lowest wave trough
+  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 - 0.15, 0); scene.add(depthBody);
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -199,7 +200,7 @@ posts.activate(0, true);
 const groundedBoxes = (LV.boxes || []).map(([x, y, k]) => {
   let top = -Infinity;
   for (const s of solids) if (!s.hidden && !s.moving && x > s.x + 0.2 && x < s.x + s.w - 0.2 && s.y + s.h <= y + 0.5) top = Math.max(top, s.y + s.h);
-  return top > -Infinity ? [x, top + 0.43, k] : null;
+  return top > -Infinity ? [x, top + 1.5, k] : null; // hovers about head height: jump into it
 }).filter(Boolean);
 const powerBoxes = createPowerBoxes(scene, groundedBoxes, fx);
 const traps = createTraps(scene, solids, LV, fx, TH, sfx);
@@ -210,14 +211,30 @@ const hudPower = document.getElementById('power');
 const shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.05, 24, 16),
   new THREE.MeshBasicMaterial({ color: 0x7cf5d0, transparent: true, opacity: 0.22, depthWrite: false }));
 shieldMesh.visible = false; scene.add(shieldMesh);
+// small white SVG icons for the HUD and banner
+const svg = d => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+const ICONS = {
+  double: svg('<path d="M5 13l7-6 7 6M5 19l7-6 7 6" fill="none" stroke-width="3"/>'),
+  speed: svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z" stroke-width="1"/>'),
+  shield: svg('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" stroke-width="1"/>'),
+  magnet: svg('<path d="M6 3v9a6 6 0 0012 0V3" fill="none" stroke-width="4.5"/><path d="M4 3h4M16 3h4" stroke="#0005" stroke-width="3"/>'),
+  star: svg('<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21l1.5-7L2 9.3l7-.8z" stroke-width="1"/>'),
+  coins: svg('<circle cx="12" cy="12" r="9" stroke-width="0"/><path d="M12 7v10" stroke="#0004" stroke-width="2.5"/>'),
+  clock: svg('<circle cx="12" cy="12" r="9" fill="none" stroke-width="2.5"/><path d="M12 7v5l3 2" fill="none" stroke-width="2.5"/>'),
+};
 function givePower(type) {
+  if (type === 'coins') { // coin burst instead of a power-up
+    coinCount += 5; sfx('coin'); setTimeout(() => sfx('coin'), 90); setTimeout(() => sfx('coin'), 180);
+    for (let i = 0; i < 5; i++) fx.sparkle(body.x + body.w / 2 + (Math.random() - 0.5) * 2, body.y + 1.5 + Math.random(), 6, 0xffd23a);
+    showBanner(`${ICONS.coins} +5 Coins!`, 0xf0a800); return;
+  }
   const P = POWERS[type];
   sfx('power');
   if (type === 'shield') { power.shield = true; }
   else { clearPower(); power.type = type; power.t = P.time; }
   if (type === 'double') pc.maxAirJumps = pc.airJumps = 1;
   if (type === 'speed') { pc.t.maxRun = 14; pc.t.groundAccel = 170; pc.t.airAccel = 100; }
-  showBanner(`${P.icon} ${P.name}!`, P.color);
+  showBanner(`${ICONS[type]} ${P.name}!`, P.color);
 }
 function clearPower() {
   if (power.type === 'double') pc.maxAirJumps = pc.airJumps = 0;
@@ -226,7 +243,7 @@ function clearPower() {
 }
 function showBanner(text, color) {
   const el = document.getElementById('banner');
-  el.textContent = text; el.style.color = '#fff'; el.style.textShadow = '0 2px 0 #0004';
+  el.innerHTML = text; el.style.color = '#fff'; el.style.textShadow = '0 2px 0 #0004';
   el.style.background = '#' + color.toString(16).padStart(6, '0');
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
@@ -282,6 +299,9 @@ function readInput() {
 // ---------- game state
 let checkpoint = 0, deaths = 0, time = 0;
 const hud = document.getElementById('hud');
+const PAR = Math.round(LV.goal[0] / 4.5 / 5) * 5 + 10; // target time to beat (seconds)
+let runT = 0; // the level's run clock (stops at the goal)
+const BEST = parseFloat(localStorage.getItem('best_' + levelIdx)) || 0;
 function respawn() {
   const [x, y] = CHECKPOINTS[checkpoint];
   Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++;
@@ -304,7 +324,7 @@ const trapHit = () => traps.hits(body);
 const DT = 1 / 120;
 let acc = 0, last = performance.now(), squash = 1, camX = body.x, camY = body.y, lookAhead = 0;
 function fixedStep() {
-  time += DT;
+  time += DT; if (!finished) runT += DT;
   for (const m of movers) {
     const off = Math.sin(time * m.speed) * m.range;
     const nx = m.axis === 'x' ? m.ox + off : m.ox, ny = m.axis === 'y' ? m.oy + off : m.oy;
@@ -351,6 +371,7 @@ function fixedStep() {
     finished = true; sfx('goal');
     for (let i = 0; i < 5; i++) fx.sparkle(gx + (Math.random() - 0.5) * 2, gy + 1 + Math.random() * 3, 14, 0xffe066);
     fx.ring(gx, gy + 2, 0xffe066, 6);
+    if (!BEST || runT < BEST) localStorage.setItem('best_' + levelIdx, runT.toFixed(2));
     setTimeout(() => menu.complete(coinCount, coins.total, deaths), 700);
   }
 }
@@ -404,8 +425,13 @@ function frame(now) {
 
   // camera: smooth follow + look-ahead
   lookAhead += (pc.facing * 3 + body.vx * 0.15 - lookAhead) * Math.min(1, dt * 2.5);
-  camX += (body.x + lookAhead - camX) * Math.min(1, dt * 5);
-  camY += (body.y + 2 - camY) * Math.min(1, dt * (body.grounded ? 4 : 2));
+  camX += (body.x + lookAhead - camX) * Math.min(1, dt * 8);
+  // vertical: calm while jumping, but catches up fast when you fall or climb far from centre
+  const dy = body.y + 2 - camY, far = Math.abs(dy) > 3;
+  camY += dy * Math.min(1, dt * (far ? 9 : body.grounded ? 6 : 2.5));
+  // hard limits: the player never leaves the middle band of the screen
+  camX = THREE.MathUtils.clamp(camX, body.x - 6, body.x + 6);
+  camY = THREE.MathUtils.clamp(camY, body.y - 3, body.y + 5);
   // low, side-on framing: ground fills the bottom third, world reads like a diorama
   camera.position.set(camX, camY + 1.6, 19);
   camera.lookAt(camX, camY + 0.9, 0);
@@ -430,12 +456,17 @@ function frame(now) {
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   if (power.type) {
     const P = POWERS[power.type], pct = Math.round(Math.max(0, power.t / P.time) * 50) * 2;
-    pw.push(`<div class="pw" style="--c:${hex(P.color)}"><i>${P.icon}</i><span>${P.name}</span><em>${Math.ceil(power.t)}s</em><u style="width:${pct}%"></u></div>`);
+    pw.push(`<div class="pw" style="--c:${hex(P.color)}"><i>${ICONS[power.type]}</i><span>${P.name}</span><em>${Math.ceil(power.t)}s</em><u style="width:${pct}%"></u></div>`);
   }
-  if (power.shield) pw.push(`<div class="pw" style="--c:#2fbf98"><i>◈</i><span>Shield</span></div>`);
+  if (power.shield) pw.push(`<div class="pw" style="--c:#2fbf98"><i>${ICONS.shield}</i><span>Shield</span></div>`);
   const pwHtml = pw.join(' ');
   if (hudPower.innerHTML !== pwHtml) hudPower.innerHTML = pwHtml;
-  hud.textContent = `${levelIdx + 1}. ${LV.name} · ● ${coinCount}/${coins.total} · Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
+  const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const hudHtml = `<div class="hp lvl"><b>${levelIdx + 1}</b>${LV.name}</div>` +
+    `<div class="hp coin"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
+    `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${ICONS.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
+    `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;
+  if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +
     `grounded ${body.grounded}  wall ${body.wall}\ncoyote ${pc.coyote.toFixed(3)}  buffer ${pc.buffer.toFixed(3)}\n` +

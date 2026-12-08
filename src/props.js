@@ -100,7 +100,8 @@ export function createPowerBoxes(scene, list, fx) {
   const topMat = std(0xffd23a, { roughness: 0.35, emissive: 0x332200, emissiveIntensity: 0.4 });
   const boxGeo = new THREE.BoxGeometry(S, S, S);
   const boxes = list.map(([x, y, kind], i) => {
-    const type = kind || ORDER[i % ORDER.length];
+    // about a third of the blocks hold a coin burst instead of a power-up
+    const type = kind || (Math.random() < 0.35 ? 'coins' : ORDER[i % ORDER.length]);
     const g = new THREE.Group();
     const body = new THREE.Mesh(boxGeo, [faceMat, faceMat, topMat, topMat, faceMat, faceMat]); body.castShadow = true; g.add(body);
     g.add(shell.clone());
@@ -126,7 +127,7 @@ export function createPowerBoxes(scene, list, fx) {
         const cx = p.x + p.w / 2;
         if (Math.abs(cx - b.x) < p.w / 2 + 0.45 && p.y < b.y + 0.45 && p.y + p.h > b.y - 0.45) {
           b.open = true; got = b.type;
-          fx.ring(b.x, b.y, POWERS[b.type].color, 4); fx.sparkle(b.x, b.y, 20, POWERS[b.type].color); fx.poof(b.x, b.y, 0xffffff);
+          const col = b.type === 'coins' ? 0xffd23a : POWERS[b.type].color; fx.ring(b.x, b.y, col, 4); fx.sparkle(b.x, b.y, 20, col); fx.poof(b.x, b.y, 0xffffff);
         }
       }
       return got;

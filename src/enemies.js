@@ -27,14 +27,24 @@ function eyes(g, y, z, spread, size, browTilt) {
 
 function makeWalker() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const skin = std(0xc8452e), belly = std(0xf0a070);
-  const b = new THREE.Mesh(sphere(0.52, 20, 14), skin); b.scale.set(1, 0.85, 0.95); b.position.y = 0.48; b.castShadow = true; body.add(b);
-  const bl = new THREE.Mesh(sphere(0.38, 16, 10), belly); bl.scale.set(1, 0.7, 0.6); bl.position.set(0, 0.32, 0.25); body.add(bl);
-  const pupils = eyes(body, 0.62, 0.38, 0.17, 0.13, 0.35);
+  // chubby little boar: round body, big pink snout, floppy ears, tusks, tufted crest, curly tail
+  const skin = std(0xc8452e, { roughness: 0.7 }), belly = std(0xf3b07a), snoutM = std(0xff9a8a, { roughness: 0.4 }), dark = std(0x3a1810);
+  const b = new THREE.Mesh(sphere(0.52, 24, 16), skin); b.scale.set(1.05, 0.88, 0.95); b.position.y = 0.48; b.castShadow = true; body.add(b);
+  const bl = new THREE.Mesh(sphere(0.38, 16, 10), belly); bl.scale.set(1, 0.75, 0.6); bl.position.set(0, 0.3, 0.24); body.add(bl);
+  const pupils = eyes(body, 0.66, 0.36, 0.17, 0.12, 0.35);
+  const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.14, 18), snoutM); snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.45, 0.5); body.add(snout);
   for (const s of [-1, 1]) {
-    const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 8), std(0xfff6e0));
-    tusk.rotation.x = Math.PI; tusk.position.set(s * 0.12, 0.33, 0.46); body.add(tusk);
+    const nos = new THREE.Mesh(sphere(0.035, 8, 6), dark); nos.scale.z = 0.4; nos.position.set(s * 0.055, 0.46, 0.575); body.add(nos);
+    const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 8), std(0xfff6e0, { roughness: 0.3 }));
+    tusk.position.set(s * 0.2, 0.42, 0.46); tusk.rotation.z = -s * 0.35; body.add(tusk);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.26, 10), skin); ear.scale.z = 0.45;
+    ear.position.set(s * 0.32, 0.9, 0.02); ear.rotation.z = -s * 0.7; body.add(ear);
+    const cheek = new THREE.Mesh(sphere(0.07, 10, 8), std(0xff7a6a)); cheek.scale.z = 0.3; cheek.position.set(s * 0.33, 0.5, 0.4); body.add(cheek);
   }
+  for (let i = 0; i < 4; i++) { // crest tufts along the back
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 7), dark); t.position.set(0, 0.92 - i * 0.04, -0.08 - i * 0.12); t.rotation.x = -0.4 - i * 0.25; body.add(t);
+  }
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 12, Math.PI * 1.6), skin); tail.position.set(0, 0.55, -0.5); body.add(tail);
   const feet = [-1, 1].map(s => {
     const f = new THREE.Mesh(sphere(0.17, 12, 8), std(0x4a2418)); f.scale.set(1.2, 0.6, 1.5);
     f.position.set(s * 0.24, 0.08, 0.05); f.castShadow = true; g.add(f); return f;
