@@ -69,12 +69,12 @@ function generate(n, style) {
   const weighted = obj => { const e = Object.entries(obj), t = e.reduce((a, [, w]) => a + w, 0); let v = r() * t; for (const [k, w] of e) if ((v -= w) < 0) return k; return e[0][0]; };
   const diff = n / 10;
   const solids = [[-10, -2, 20, 2], [-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
-  const coins = [[3, 1], [5, 1], [7, 1]];
+  const coins = [[5, 1]];
   let x = 10, top = 0, enemyCount = 0;
   const sections = 10 + Math.floor(n / 2);
   const boxes = [], spikes = [], fires = [], ice = !!style.ice;
   const spd = 1 + diff * 0.5; // movers get faster in later levels
-  const introduced = new Set();
+  const introduced = new Set(); let sinceCp = 0;
   // Introduce -> teach -> challenge: a trap mechanic is rare early in the level and common late,
   // and its very first appearance is built over a safe floor.
   const allowTrap = (k, kind) => k >= 2 && r() < 0.3 + (k / sections) * 0.7 + diff * 0.2;
@@ -139,7 +139,9 @@ function generate(n, style) {
       x += gap;
     } else { // jumpable gap (shorter when climbing)
       const gap = (next > top ? 2 + r() : 2 + r() * (1.4 + diff * 1.4)) * (style.gapMul || 1);
-      coins.push([x + gap / 2, Math.max(top, next) + 2.4]);
+      const yb = Math.max(top, next); // coins trace the jump arc: they show where to go
+      if (k % 3 === 0) coins.push([x + gap * 0.2, yb + 1.7], [x + gap * 0.5, yb + 2.5], [x + gap * 0.8, yb + 1.7]);
+      else coins.push([x + gap / 2, yb + 2.4]);
       if (k > 1 && enemyCount < 3 && r() < diff * 0.15) { enemies.push(['flyer', x + gap / 2, Math.max(top, next) + 3]); enemyCount++; }
       x += gap;
     }
@@ -175,9 +177,11 @@ function generate(n, style) {
     if (!blocked && w >= 7 && k > 0 && enemyCount < 3 + Math.round(diff * 3) && r() < 0.2 + diff * 0.3) {
       enemies.push(['walker', x + w / 2, next, x + 1, x + w - 1]); enemyCount++;
     }
-    coins.push([x + 1.2, next + 1]);
+    if (!blocked && w >= 8 && k % 4 === 2) for (let i = -1; i <= 1; i++) coins.push([x + w / 2 + i * 0.9, next + 1]); // short row on open ground
     const cpEvery = diff > 0.6 ? 4 : 3; // fewer checkpoints in hard levels
-    if (k % cpEvery === cpEvery - 1) checkpoints.push([x + 0.8, next]);
+    // checkpoints only on calm, solid ground (never on a trap section), roughly every few sections
+    sinceCp++;
+    if ((sinceCp >= cpEvery || x - checkpoints[checkpoints.length - 1][0] > 55) && (blocked !== 'trap' || x - checkpoints[checkpoints.length - 1][0] > 70) && w >= 6 && k < sections - 1) { checkpoints.push([x + 1.2, next]); sinceCp = 0; }
     if (blocked === 'trap') { /* no gift box on a trap section */ }
     else if (k % 3 === 1 && !style.islands) boxes.push([x + w * 0.6, next + 3.3]);
     else if (k % 3 === 1) boxes.push([x + w / 2, next + 3.3]);
@@ -188,7 +192,7 @@ function generate(n, style) {
   solids.push([x + 10.5, -2, 2, 40, 'invisible']);
   coins.push([x + 1.25, top + 2.6]);
   // keep coins sparse: every other one, so each feels like a small reward
-  return { solids, movers, checkpoints, coins: coins.filter((_, i) => i % 3 === 0), enemies, boxes, spikes, fires, goal: [x + 8, top + 1] };
+  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, goal: [x + 8, top + 1] };
 }
 
 const ORDER = [

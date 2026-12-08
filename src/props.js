@@ -71,29 +71,40 @@ export function createCheckpoints(scene, list, fx) {
 
 // ---------- power-ups
 export const POWERS = {
-  double: { name: 'Double Jump', icon: '⤊', color: 0x4fc3ff, time: 15 },
-  speed:  { name: 'Speed Boots', icon: '»', color: 0xffd23a, time: 10 },
-  shield: { name: 'Shield',      icon: '◈', color: 0x7cf5d0, time: 0 },  // lasts until it blocks a hit
+  double: { name: 'Double Jump', icon: 'â¤Š', color: 0x4fc3ff, time: 15 },
+  speed:  { name: 'Speed Boots', icon: 'Â»', color: 0xffd23a, time: 10 },
+  shield: { name: 'Shield',      icon: 'â—ˆ', color: 0x7cf5d0, time: 0 },  // lasts until it blocks a hit
   magnet: { name: 'Coin Magnet', icon: 'U', color: 0xff5a7a, time: 15 },
-  star:   { name: 'Invincible',  icon: '★', color: 0xff9a3c, time: 8 },
+  star:   { name: 'Invincible',  icon: 'â˜…', color: 0xff9a3c, time: 8 },
 };
 const ORDER = Object.keys(POWERS);
 
 // Floating gift boxes. Touch one to open it and get its power-up.
 export function createPowerBoxes(scene, list, fx) {
-  const boxGeo = new THREE.BoxGeometry(0.85, 0.85, 0.85);
-  const ribbonA = new THREE.BoxGeometry(0.9, 0.86, 0.18), ribbonB = new THREE.BoxGeometry(0.18, 0.86, 0.9), ribbonC = new THREE.BoxGeometry(0.9, 0.18, 0.9);
-  const bowGeo = new THREE.TorusGeometry(0.13, 0.05, 8, 16);
+  // mystery block: gold cube, dark outline, corner rivets and a big white "?" on every side
+  const S = 0.86;
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(S + 0.06, S + 0.06, S + 0.06), new THREE.MeshBasicMaterial({ color: 0x1a1208, side: THREE.BackSide }));
+  const face = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#ffe24a'); gr.addColorStop(1, '#ffb81c');
+    x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = '#fff07a'; x.lineWidth = 10; x.strokeRect(12, 12, 232, 232); // bevel highlight
+    x.fillStyle = '#c47a10'; x.strokeStyle = '#1a1208'; x.lineWidth = 4;
+    for (const [px, py] of [[40, 40], [216, 40], [40, 216], [216, 216]]) { x.beginPath(); x.arc(px, py, 13, 0, 7); x.fill(); x.stroke(); }
+    x.font = '900 190px "Arial Black", Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.lineJoin = 'round'; x.lineWidth = 22; x.strokeStyle = '#1a1208'; x.strokeText('?', 130, 140);
+    x.fillStyle = '#c8c8dc'; x.fillText('?', 137, 147); x.fillStyle = '#ffffff'; x.fillText('?', 130, 140);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  })();
+  const faceMat = std(0xffffff, { map: face, roughness: 0.35, emissive: 0x332200, emissiveIntensity: 0.4 });
+  const topMat = std(0xffd23a, { roughness: 0.35, emissive: 0x332200, emissiveIntensity: 0.4 });
+  const boxGeo = new THREE.BoxGeometry(S, S, S);
   const boxes = list.map(([x, y, kind], i) => {
-    const type = kind || ORDER[i % ORDER.length], P = POWERS[type];
+    const type = kind || ORDER[i % ORDER.length];
     const g = new THREE.Group();
-    const body = new THREE.Mesh(boxGeo, std(P.color, { emissive: P.color, emissiveIntensity: 0.15, roughness: 0.35 })); body.castShadow = true; g.add(body);
-    const rib = std(0xffffff, { roughness: 0.3, emissive: 0x333333 });
-    for (const geo of [ribbonA, ribbonB]) g.add(new THREE.Mesh(geo, rib));
-    const band = new THREE.Mesh(ribbonC, rib); band.scale.set(0.01, 1, 0.01); g.add(band); band.visible = false;
-    for (const s of [-1, 1]) { const bw = new THREE.Mesh(bowGeo, rib); bw.position.set(s * 0.12, 0.5, 0); bw.rotation.y = Math.PI / 2; bw.rotation.x = s * 0.5; g.add(bw); }
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.03, 6, 32), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.6 }));
-    halo.rotation.x = Math.PI / 2; halo.position.y = -0.41; g.add(halo);
+    const body = new THREE.Mesh(boxGeo, [faceMat, faceMat, topMat, topMat, faceMat, faceMat]); body.castShadow = true; g.add(body);
+    g.add(shell.clone());
+    const halo = new THREE.Object3D(); g.add(halo);
     g.position.set(x, y, 0); scene.add(g);
     return { g, x, y, type, open: false, t: Math.random() * 6, pop: 0, halo };
   });
@@ -111,7 +122,7 @@ export function createPowerBoxes(scene, list, fx) {
         b.g.rotation.y = Math.sin(b.t * 0.9) * 0.25;
         b.g.rotation.z = Math.sin(b.t * 7) * (Math.sin(b.t * 0.8) > 0.85 ? 0.08 : 0);
         b.halo.scale.setScalar(1 + Math.sin(b.t * 3) * 0.08);
-        if (Math.random() < dt * 2) fx.sparkle(b.x + (Math.random() - 0.5), b.g.position.y + (Math.random() - 0.3), 1, POWERS[b.type].color);
+        if (Math.random() < dt * 2) fx.sparkle(b.x + (Math.random() - 0.5), b.g.position.y + (Math.random() - 0.3), 1, 0xffe066);
         const cx = p.x + p.w / 2;
         if (Math.abs(cx - b.x) < p.w / 2 + 0.45 && p.y < b.y + 0.45 && p.y + p.h > b.y - 0.45) {
           b.open = true; got = b.type;
