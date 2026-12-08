@@ -41,7 +41,8 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 
 // painted sky backdrop (tinted per theme). It is attached to the camera and always exactly fills the
 // view, so its edges can never show; it scrolls by sliding the texture window as you progress.
-const skyTex = new THREE.TextureLoader().load('assets/sky.webp');
+const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp');
+if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
 skyTex.encoding = THREE.sRGBEncoding;
 const SKY_DIST = 120;
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
