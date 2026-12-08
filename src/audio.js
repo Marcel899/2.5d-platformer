@@ -1,7 +1,7 @@
 // Tiny WebAudio synth for game SFX (no audio files). Starts on the first key/tap (browser autoplay rule).
 let ctx = null, master = null, musicGain = null;
 const samples = {}; // name -> AudioBuffer (assets/sfx/*.mp3)
-const SAMPLE_FILES = { ui: 'ui.mp3', gameover: 'gameover.mp3', bonus: 'bonus.mp3', start: 'start.mp3' };
+const SAMPLE_FILES = { ui: 'ui.mp3', gameover: 'gameover.mp3', bonus: 'bonus.mp3', start: 'start.mp3', monster: 'monster.mp3' };
 let onReady = [];
 function init() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -114,6 +114,7 @@ export function sfx(name) {
     if (name === 'goal' && sample('bonus', { vol: 0.8 })) return;
     if (name === 'ui' && sample('ui', { vol: 0.7 })) return;
     if (name === 'start' && sample('start', { vol: 0.6, maxDur: 2.5 })) return;
+    if (name === 'monster' && sample('monster', { vol: 0.45, maxDur: 0.9 })) return;
     if (name === 'checkpoint') sample('ui', { vol: 0.5, rate: 1.2 });
     SFX[name]?.();
   } catch { /* ignore audio errors */ }

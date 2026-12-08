@@ -55,7 +55,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 // view, so its edges can never show; it scrolls by sliding the texture window as you progress.
 const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp');
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
-skyTex.encoding = THREE.sRGBEncoding;
+skyTex.encoding = THREE.sRGBEncoding; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 const SKY_DIST = 120;
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
@@ -108,8 +108,26 @@ if (TH.hazard) {
   const [cTop, cMid, cDeep] = { lava: [0xffb02e, 0xff5212, 0x8a1400], water: [0x7fe3ff, 0x2fb0f0, 0x0a4a9a], bog: [0x8aa640, 0x4e6a24, 0x1e2a10] }[TH.hazard];
   const lin = h => new THREE.Color(h).convertSRGBToLinear();
   // painted liquid texture (lava cracks / water caustics); vertex colours then only darken it with depth
-  const texFile = { lava: 'lava-tex.webp', water: 'water-tex.webp' }[TH.hazard];
-  const loadTex = (rx, ry) => { const t = new THREE.TextureLoader().load('assets/' + texFile); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
+  const texFile = { lava: 'lava-tex.webp', water: 'water-tex.webp', bog: 'bog' }[TH.hazard];
+  // swamp: painted on a canvas (murky green, light scum swirls, bubbles, little lily pads); tiles seamlessly
+  const bogCanvas = TH.hazard === 'bog' && (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#5f7f2c'; x.fillRect(0, 0, 256, 256);
+    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const wrap = fn => { for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) fn(dx, dy); };
+    for (let i = 0; i < 40; i++) { const px = r() * 256, py = r() * 256, rr = 12 + r() * 30, rot = r() * 3, col = r() < 0.5 ? 'rgba(130,160,60,0.35)' : 'rgba(40,60,20,0.35)';
+      wrap((dx, dy) => { x.fillStyle = col; x.beginPath(); x.ellipse(px + dx, py + dy, rr * 1.6, rr, rot, 0, 7); x.fill(); }); }
+    x.strokeStyle = 'rgba(190,215,110,0.35)'; x.lineWidth = 3;
+    for (let i = 0; i < 14; i++) { const px = r() * 256, py = r() * 256, rr = 8 + r() * 20, a0 = r() * 6;
+      wrap((dx, dy) => { x.beginPath(); x.arc(px + dx, py + dy, rr, a0, a0 + 2.5); x.stroke(); }); }
+    for (let i = 0; i < 18; i++) { const px = r() * 256, py = r() * 256, rr = 2 + r() * 4;
+      wrap((dx, dy) => { x.fillStyle = 'rgba(220,235,170,0.6)'; x.beginPath(); x.arc(px + dx, py + dy, rr, 0, 7); x.fill(); }); }
+    for (let i = 0; i < 5; i++) { const px = r() * 256, py = r() * 256, rr = 10 + r() * 8, a = r() * 6;
+      wrap((dx, dy) => { x.fillStyle = '#3f8f2a'; x.beginPath(); x.moveTo(px + dx, py + dy); x.arc(px + dx, py + dy, rr, a + 0.5, a + 6.0); x.closePath(); x.fill();
+        x.fillStyle = 'rgba(120,200,80,0.6)'; x.beginPath(); x.arc(px + dx - 2, py + dy - 2, rr * 0.5, 0, 7); x.fill(); }); }
+    return c;
+  })();
+  const loadTex = (rx, ry) => { const t = bogCanvas ? new THREE.CanvasTexture(bogCanvas) : new THREE.TextureLoader().load('assets/' + texFile); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
   const shade = k => new THREE.Color(k, k, k);
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
@@ -134,7 +152,7 @@ if (TH.hazard) {
   if (texFile) {
     const tex2 = loadTex(400 / 4.3, 26 / 4.3);
     const shimmer = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex2, vertexColors: true, transparent: true,
-      opacity: TH.hazard === 'lava' ? 0.35 : 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+      opacity: TH.hazard === 'lava' ? 0.35 : TH.hazard === 'bog' ? 0.15 : 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
     shimmer.rotation.x = -Math.PI / 2; shimmer.position.set(150, HAZARD_Y + 0.02, 0); shimmer.renderOrder = 1; scene.add(shimmer);
     hazard.userData.tex2 = tex2;
   }
@@ -166,7 +184,7 @@ function updateHazard(t, dt) {
   }
   p.needsUpdate = true; // normals stay straight up: even shading everywhere
   // slow drift: surface slides sideways, the falling front face scrolls downward
-  const [st, bt] = hazard.userData.texs || []; const sp = TH.hazard === 'lava' ? 0.015 : 0.04;
+  const [st, bt] = hazard.userData.texs || []; const sp = TH.hazard === 'water' ? 0.04 : 0.012;
   if (st) { st.offset.x = t * sp; st.offset.y = Math.sin(t * 0.3) * 0.05; }
   if (bt) bt.offset.y = t * sp * 2;
   const t2 = hazard.userData.tex2; if (t2) { t2.offset.x = -t * sp * 1.3; t2.offset.y = t * sp * 0.7; }
@@ -194,12 +212,33 @@ let coinCount = 0, finished = false;
 // goal: tall pole with a big gold flag
 const goal = new THREE.Group();
 {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4.5), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-  pole.position.y = 2.25; goal.add(pole);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshStandardMaterial({ color: 0xffd23a, metalness: 0.5, roughness: 0.3 }));
-  ball.position.y = 4.6; goal.add(ball);
-  const gf = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.06), new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0x553300 }));
-  gf.position.set(0.75, 3.9, 0); goal.add(gf); goal.userData.flag = gf;
+  // stepped stone pedestal, candy-striped pole, spinning gold star on top, waving cloth flag with a star emblem
+  const stone = new THREE.MeshStandardMaterial({ color: 0xb8b0a4, roughness: 0.85 });
+  [[0.75, 0.25, 0.12], [0.55, 0.2, 0.34]].forEach(([r, h, y]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, h, 16), stone); b.position.y = y; goal.add(b); });
+  const H = 4.6, stripes = 10;
+  for (let i = 0; i < stripes; i++) {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, H / stripes, 12), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xff5a5a : 0xffffff, roughness: 0.4 }));
+    seg.position.y = 0.44 + (i + 0.5) * H / stripes; goal.add(seg);
+  }
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, l = i % 2 ? 0.16 : 0.36; i ? starShape.lineTo(Math.cos(a) * l, Math.sin(a) * l) : starShape.moveTo(Math.cos(a) * l, Math.sin(a) * l); }
+  const star = new THREE.Mesh(new THREE.ExtrudeGeometry(starShape, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 }),
+    new THREE.MeshStandardMaterial({ color: 0xffd23a, emissive: 0xffa000, emissiveIntensity: 0.6, metalness: 0.2, roughness: 0.3 }));
+  star.geometry.center(); star.position.y = 0.44 + H + 0.38; goal.add(star); goal.userData.star = star;
+  // cloth: segmented plane, painted with a white star on gold, rippled every frame
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const x = cv.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, 160); gr.addColorStop(0, '#ffd84a'); gr.addColorStop(1, '#ffad1a'); x.fillStyle = gr; x.fillRect(0, 0, 256, 160);
+  x.fillStyle = '#ff7a2a'; x.fillRect(0, 140, 256, 20);
+  x.fillStyle = '#fff'; x.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, l = i % 2 ? 22 : 52; x.lineTo(128 + Math.cos(a) * l, 74 + Math.sin(a) * l); }
+  x.closePath(); x.fill();
+  const ft = new THREE.CanvasTexture(cv); ft.encoding = THREE.sRGBEncoding;
+  const fg = new THREE.PlaneGeometry(1.8, 1.1, 16, 4); fg.translate(0.9, 0, 0); fg.userData.base = Float32Array.from(fg.attributes.position.array);
+  const gf = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide, roughness: 0.7 }));
+  gf.position.set(0.08, 0.44 + H - 0.65, 0); goal.add(gf); goal.userData.flag = gf;
+  // soft glowing ring on the ground marks the finish
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.55, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; goal.add(ring); goal.userData.ring = ring;
   goal.position.set(LV.goal[0], LV.goal[1], -0.5); goal.traverse(o => { o.castShadow = true; }); scene.add(goal);
 }
 
@@ -449,7 +488,13 @@ function frame(now) {
   acc += dt; let steps = 0;
   if (menu.isOpen()) { acc = 0; readInput(); }
   while (acc >= DT && steps++ < 12) { fixedStep(); acc -= DT; }
-  goal.userData.flag.rotation.y = Math.sin(now / 250) * 0.25;
+  { // goal flag ripples, star spins, ring pulses
+    const fl = goal.userData.flag, fp = fl.geometry.attributes.position, fb = fl.geometry.userData.base, tt = now / 1000;
+    for (let i = 0; i < fp.count; i++) { const fx0 = fb[i * 3]; fp.array[i * 3 + 2] = Math.sin(fx0 * 3.2 - tt * 6) * 0.12 * fx0; fp.array[i * 3 + 1] = fb[i * 3 + 1] - Math.sin(fx0 * 2 - tt * 4) * 0.04 * fx0; }
+    fp.needsUpdate = true; fl.geometry.computeVertexNormals();
+    goal.userData.star.rotation.y = tt * 2; goal.userData.ring.scale.setScalar(1 + Math.sin(tt * 3) * 0.08);
+    if (Math.random() < dt * 3) fx.sparkle(LV.goal[0] + (Math.random() - 0.5) * 1.5, LV.goal[1] + 0.5 + Math.random() * 4, 1, 0xffe066);
+  }
 
   // visuals: squash/stretch, lean, facing
   squash += (1 - squash) * Math.min(1, dt * 14);

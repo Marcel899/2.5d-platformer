@@ -13,7 +13,7 @@ export const THEMES = {
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0xffd8a8 },
   beach:  { label: 'Beach', skyImg: 'sky-jungle.webp',   bg: 0x5cc8e8, fog: 0xbfe8f5, sky: 0xe8fbff, grass: 0xf6e3a8, drip: 0xe6cc86, dirt: 0xe8b878, under: 0xc89858, sun: 0xfff6e0, sunI: 1.5, hemiS: 0xc8f0ff, hemiG: 0xc0a070, hemiI: 0.8,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xff8ab0, hazard: 'water' },
-  swamp:  { label: 'Swamp',   bg: 0x3e5a34, fog: 0x7a9a6a, sky: 0x88b070, grass: 0x7a9a2a, drip: 0x56751a, dirt: 0x5a4a30, under: 0x3a3020, sun: 0xe0f0c0, sunI: 1.1, hemiS: 0xa0c090, hemiG: 0x303820, hemiI: 0.7,
+  swamp:  { label: 'Swamp', skyImg: 'sky-jungle.webp',   bg: 0x3e5a34, fog: 0x7a9a6a, sky: 0x88b070, grass: 0x7a9a2a, drip: 0x56751a, dirt: 0x5a4a30, under: 0x3a3020, sun: 0xe0f0c0, sunI: 1.1, hemiS: 0xa0c090, hemiG: 0x303820, hemiI: 0.7,
     trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: null, tint: 0xa8b880, hazard: 'bog' },
   snow:   { label: 'Snow', skyImg: 'sky-snow.webp',    bg: 0xdbeaf5, fog: 0xe6f0fa, sky: 0xd0e8ff, grass: 0xf4f8ff, drip: 0xd6e6f5, dirt: 0x7d8fa8, under: 0x5f6f88, sun: 0xf0f6ff, sunI: 1.3, hemiS: 0xe0f0ff, hemiG: 0x8090a8, hemiI: 0.85,
     trees: 'bare', bushes: true, grassTufts: false, rocks: true, flower: null, tint: 0xe6f2ff },
@@ -32,17 +32,16 @@ const level1 = {
     [-10, -2, 30, 2], [24, -2, 14, 2], [42, -2, 22, 2], [70, -2, 44, 2],
     [-12, -2, 2, 30, 'invisible'], [114, -2, 2, 40, 'invisible'],
     [6, 2, 4, 1, 'oneway'], [12, 4, 4, 1, 'oneway'], [18, 6.5, 5, 1],
-    [28, 0, 2, 7], [34, 0, 2, 9],
+    [28, 0, 2, 7], [34, 0, 2, 9], [31.3, 0, 1.6, 4], // step block: climb out of the gap without wall jumps
     [36, 9, 6, 1],
     [48, 0, 3, 3], [54, 0, 3, 5],
-    // wall-jump chimney (open at the top) up to the goal ledge
-    [97, 0, 2, 12], [102, 3, 2, 8],
-    [104, 9, 9, 1], // goal ledge, top at 10
+    // staircase up to the goal plateau (each step +2)
+    [96, 0, 3, 2], [99, 0, 3, 4], [102, 0, 3, 6], [105, 0, 9, 8], // goal plateau, top at 8
   ],
   movers: [[64, 2, 4, 0.6, 'x', 4, 1.2], [80, 1, 3, 0.6, 'y', 4, 1.0], [88, 5, 3, 0.6, 'x', 3, 1.6]],
-  checkpoints: [[0, 0], [37, 10], [72, 0]],
-  goal: [110, 10],
-  coins: [[4.5, 1], [8, 4], [20.5, 8.5], [32, 4], [39, 11], [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [100.5, 8], [106, 11.5]],
+  checkpoints: [[0, 0], [72, 0]],
+  goal: [110, 8],
+  coins: [[4.5, 1], [8, 4], [20.5, 8.5], [32, 4], [39, 11], [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [100.5, 6], [106, 10]],
   enemies: [['walker', 14, 0, 10, 19], ['walker', 60, 0, 57.2, 63.5], ['walker', 90, 0, 84, 96], ['shooter', 76, 0]],
   boxes: [[2.5, 3.3, 'double'], [44.5, 3.3, 'speed'], [74, 3.3, 'magnet'], [92, 3.3, 'star'], [26, 3.3, 'shield']],
 };
@@ -181,10 +180,10 @@ function generate(n, style) {
       enemies.push(['shooter', x + w - 1.6, next]); // guards the far end of the section
     }
     if (!blocked && w >= 8 && k % 4 === 2) for (let i = -1; i <= 1; i++) coins.push([x + w / 2 + i * 0.9, next + 1]); // short row on open ground
-    const cpEvery = diff > 0.6 ? 4 : 3; // fewer checkpoints in hard levels
+    const cpEvery = diff > 0.6 ? 6 : 5; // fewer checkpoints in hard levels
     // checkpoints only on calm, solid ground (never on a trap section), roughly every few sections
     sinceCp++;
-    if ((sinceCp >= cpEvery || x - checkpoints[checkpoints.length - 1][0] > 55) && (blocked !== 'trap' || x - checkpoints[checkpoints.length - 1][0] > 70) && w >= 6 && k < sections - 1) { checkpoints.push([x + 1.2, next]); sinceCp = 0; }
+    if ((sinceCp >= cpEvery || x - checkpoints[checkpoints.length - 1][0] > 90) && (blocked !== 'trap' || x - checkpoints[checkpoints.length - 1][0] > 110) && w >= 6 && k < sections - 1) { checkpoints.push([x + 1.2, next]); sinceCp = 0; }
     if (blocked === 'trap') { /* no gift box on a trap section */ }
     else if (k % 3 === 1 && !style.islands) boxes.push([x + w * 0.6, next + 3.3]);
     else if (k % 3 === 1) boxes.push([x + w / 2, next + 3.3]);

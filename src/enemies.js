@@ -147,7 +147,7 @@ export function createEnemies(scene, fx, defs, sfx) {
     const s = seeds.find(q => !q.live); if (!s) return;
     const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 1, v = 6.5;
     Object.assign(s, { live: true, x, y, vx: dx / d * v, vy: dy / d * v, t: 3.5 }); s.m.visible = true;
-    fx.poof(x, y, 0x9be07a); sfx && sfx('dash');
+    fx.poof(x, y, 0x9be07a); sfx && sfx('monster');
   };
   return {
     // p: player body; opts.invincible kills on touch. Returns 'stomp' | 'hit' | 'bonk' | null
@@ -168,7 +168,7 @@ export function createEnemies(scene, fx, defs, sfx) {
         const near = Math.abs(px - e.x) < 6 && Math.abs(p.y - e.y) < 2.5;
         if (e.kind === 'walker') {
           let speed = 1.3;
-          if (e.state === 'patrol' && near && px > e.a && px < e.b) { e.state = 'alert'; e.stateT = 0.45; e.hop = 1; }
+          if (e.state === 'patrol' && near && px > e.a && px < e.b) { e.state = 'alert'; e.stateT = 0.45; e.hop = 1; sfx && sfx('monster'); }
           if (e.state === 'alert') {
             e.stateT -= dt; speed = 0; e.dir = px > e.x ? 1 : -1;
             ud.body.position.x = Math.sin(e.t * 60) * 0.03; // angry shake
