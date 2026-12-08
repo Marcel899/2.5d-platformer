@@ -108,6 +108,7 @@ export class PlayerController {
       if (b.grounded) accel = input.x === 0 ? t.groundDecel
         : Math.sign(input.x) !== Math.sign(b.vx) && b.vx !== 0 ? t.turnAccel : t.groundAccel;
       else accel = input.x === 0 ? t.airDecel : t.airAccel;
+      if (b.grounded && b.ground && b.ground.ice) accel *= 0.12; // slippery: slow to start, slow to stop
       if (this.lock > 0) accel *= 0.25;
       b.vx = approach(b.vx, target, accel * dt);
 

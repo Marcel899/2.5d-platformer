@@ -48,17 +48,20 @@ const level1 = {
 };
 
 // connector weights + terrain style per theme
+// Each theme introduces its own hazard mechanic (crumble pads, blink blocks, spikes, fire jets, ice),
+// first in a safe spot, then more often and in combination as the level goes on.
 const STYLES = {
-  autumn: { conn: { gap: 5, moverX: 2, pads: 2 }, hills: 0.5, feature: { block: 3, ledge: 3 } },
-  desert: { conn: { gap: 6, moverX: 1 }, hills: 0.7, feature: { stairs: 5, block: 2 }, gapMul: 0.9 },
-  beach:  { conn: { gap: 3, moverX: 3, pads: 3 }, hills: 0.2, feature: { ledge: 3, block: 1 } },
-  swamp:  { conn: { pads: 6, gap: 2, moverX: 1 }, hills: 0.3, feature: { ledge: 2, block: 1 } },
-  snow:   { conn: { gap: 3, lift: 3, moverX: 1 }, hills: 0.8, feature: { block: 3, stairs: 2 } },
-  candy:  { conn: { spring: 4, gap: 3, pads: 2 }, hills: 0.6, feature: { ledge: 3, spring: 2 } },
-  night:  { conn: { moverX: 3, lift: 3, gap: 2 }, hills: 0.5, feature: { ledge: 2, block: 2 } },
-  clouds: { conn: { gap: 4, moverX: 2, spring: 2 }, hills: 1, feature: { ledge: 2 }, islands: true },
-  lava:   { conn: { moverX: 3, gap: 3, lift: 2, pads: 1 }, hills: 0.6, feature: { block: 2, stairs: 1 }, gapMul: 1.1 },
+  autumn: { conn: { gap: 5, moverX: 2, pads: 2, crumble: 2 }, hills: 0.5, feature: { block: 3, ledge: 3 } },
+  desert: { conn: { gap: 6, moverX: 1, crumble: 2 }, hills: 0.7, feature: { stairs: 4, block: 2, spikes: 3 }, gapMul: 0.9 },
+  beach:  { conn: { gap: 3, moverX: 3, pads: 2, crumble: 2 }, hills: 0.2, feature: { ledge: 3, block: 1 } },
+  swamp:  { conn: { pads: 4, gap: 2, moverX: 1, crumble: 3 }, hills: 0.3, feature: { ledge: 2, block: 1, spikes: 1 } },
+  snow:   { conn: { gap: 3, lift: 3, moverX: 1 }, hills: 0.8, feature: { block: 3, stairs: 2, spikes: 2 }, ice: true },
+  candy:  { conn: { spring: 4, gap: 3, pads: 1, blink: 3 }, hills: 0.6, feature: { ledge: 3, spring: 2 } },
+  night:  { conn: { moverX: 3, lift: 2, gap: 2, blink: 3 }, hills: 0.5, feature: { ledge: 2, block: 2, spikes: 2 } },
+  clouds: { conn: { gap: 3, moverX: 2, spring: 2, blink: 2, crumble: 2 }, hills: 1, feature: { ledge: 2 }, islands: true },
+  lava:   { conn: { moverX: 3, gap: 2, lift: 2, crumble: 2, blink: 1 }, hills: 0.6, feature: { block: 1, fire: 4, spikes: 2 }, gapMul: 1.1 },
 };
+const TRAPS = new Set(['crumble', 'blink', 'spikes', 'fire']);
 
 function generate(n, style) {
   let s = n * 7919 + 13;
@@ -69,13 +72,37 @@ function generate(n, style) {
   const coins = [[3, 1], [5, 1], [7, 1]];
   let x = 10, top = 0, enemyCount = 0;
   const sections = 10 + Math.floor(n / 2);
-  const boxes = [];
+  const boxes = [], spikes = [], fires = [], ice = !!style.ice;
+  const spd = 1 + diff * 0.5; // movers get faster in later levels
+  const introduced = new Set();
+  // Introduce -> teach -> challenge: a trap mechanic is rare early in the level and common late,
+  // and its very first appearance is built over a safe floor.
+  const allowTrap = (k, kind) => k >= 2 && r() < 0.3 + (k / sections) * 0.7 + diff * 0.2;
 
   for (let k = 0; k < sections; k++) {
     // terrain height of the next section (steps up/down keep it lively)
     let next = top;
     if (r() < style.hills) next = Math.max(style.islands ? -1 : 0, Math.min(4, top + [-2, -1, 1, 1, 2][Math.floor(r() * 5)]));
     let conn = k === 0 ? 'gap' : weighted(style.conn);
+    if (TRAPS.has(conn) && !allowTrap(k, conn)) conn = 'gap';
+    if (conn === 'crumble' || conn === 'blink') {
+      const lo = Math.min(top, next), count = conn === 'blink' ? 3 + Math.floor(diff * 2) : 2 + Math.floor(r() * 2);
+      const pw = conn === 'blink' ? 2 : Math.max(1.6, 2.4 - diff * 0.6), step = pw + 1.4;
+      const len = 1.2 + count * step;
+      if (!introduced.has(conn)) { // first time: a floor underneath, so a mistake only costs a climb
+        introduced.add(conn);
+        const f = Math.max(-1, lo - 2);
+        solids.push([x, -2, len, f + 2]);
+      }
+      for (let i = 0; i < count; i++) {
+        const py = lo + 0.3 + (conn === 'blink' ? i * 0.5 : Math.sin(i * 1.7 + n) * 0.5);
+        solids.push(conn === 'blink' ? [x + 1.2 + i * step, py, pw, 0.7, 'blink', i % 2] : [x + 1.2 + i * step, py, pw, 0.6, 'crumble']);
+        if (i % 2) coins.push([x + 1.2 + i * step + pw / 2, py + 1.8]);
+      }
+      x += len + 0.6;
+      if (conn === 'blink') next = Math.min(next, lo + count * 0.5 + 1.2);
+      conn = 'trapDone';
+    }
     // later levels swap some plain gaps for a two-platform moving crossing
     if (k > 1 && conn === 'gap' && r() < 0.1 + diff * 0.4) conn = 'double';
     if (conn === 'double') {
@@ -87,9 +114,9 @@ function generate(n, style) {
       next = Math.min(next, lo + 1);
     }
     const low = Math.min(top, next);
-    if (conn === 'double') { /* built above */ } else if (conn === 'moverX') {
+    if (conn === 'double' || conn === 'trapDone') { /* built above */ } else if (conn === 'moverX') {
       const gap = 7 + r() * 2;
-      movers.push([x + gap / 2 - 1.5, low - 0.4, 3, 0.6, 'x', gap / 2 - 2, 1 + r() * 0.5]);
+      movers.push([x + gap / 2 - 1.5, low - 0.4, 3, 0.6, 'x', gap / 2 - 2, (1 + r() * 0.5) * spd]);
       coins.push([x + gap / 2, low + 1.6]);
       x += gap;
     } else if (conn === 'lift') { // elevator up to a higher section
@@ -117,11 +144,22 @@ function generate(n, style) {
       x += gap;
     }
 
-    const w = style.islands ? 4 + Math.floor(r() * 4) : 7 + Math.floor(r() * 7);
-    if (style.islands) solids.push([x, next - 1, w, 1]); else solids.push([x, -2, w, 2 + next]);
-    const f = w >= 7 ? weighted(style.feature) : 'none';
+    // sections get narrower in later levels
+    const w = style.islands ? Math.max(3, Math.round((4 + r() * 4) * (1 - diff * 0.25)))
+      : Math.max(6, Math.round((7 + r() * 7) * (1 - diff * 0.25)));
+    const sec = style.islands ? [x, next - 1, w, 1] : [x, -2, w, 2 + next];
+    if (ice && k > 1) sec.push('ice'); // first sections stay grippy so you learn the level first
+    solids.push(sec);
+    let f = w >= 6 ? weighted(style.feature) : 'none';
+    if (TRAPS.has(f) && !allowTrap(k, f)) f = 'none';
     let blocked = false;
-    if (f === 'block') {
+    if (f === 'spikes') { // a strip of spikes to hop over; a coin arcs above it as the hint
+      // keep the landing (x..x+2.5, checkpoint spot) and the far edge clear
+      const sw = Math.min(3, 1.2 + r() * (1 + diff * 1.5), w - 3.5), sx = x + Math.max(2.5, (w - sw) / 2);
+      if (sw >= 1) { spikes.push([sx, next, sw]); coins.push([sx + sw / 2, next + 2.6]); blocked = 'trap'; }
+    } else if (f === 'fire') { // flame jet that fires on a timer
+      fires.push([x + Math.max(3, w / 2), next, r() * 3]); blocked = 'trap';
+    } else if (f === 'block') {
       const bw = 2 + Math.floor(r() * 2), bh = 1.5 + Math.round(r() * 3) * 0.5, bx = x + 2 + r() * (w - bw - 3);
       solids.push([bx, next, bw, bh]); coins.push([bx + bw / 2, next + bh + 1]); blocked = true;
     } else if (f === 'stairs') {
@@ -134,12 +172,14 @@ function generate(n, style) {
     } else if (f === 'spring') {
       solids.push([x + w / 2, next, 1.3, 0.45, 'spring']); coins.push([x + w / 2 + 0.6, next + 6.5]); blocked = true;
     }
-    if (!blocked && w >= 9 && k > 0 && enemyCount < 4 && r() < 0.2 + diff * 0.2) {
+    if (!blocked && w >= 7 && k > 0 && enemyCount < 3 + Math.round(diff * 3) && r() < 0.2 + diff * 0.3) {
       enemies.push(['walker', x + w / 2, next, x + 1, x + w - 1]); enemyCount++;
     }
     coins.push([x + 1.2, next + 1]);
-    if (k % 3 === 2) checkpoints.push([x + 0.8, next]);
-    if (k % 3 === 1 && !style.islands) boxes.push([x + w * 0.6, next + 3.3]);
+    const cpEvery = diff > 0.6 ? 4 : 3; // fewer checkpoints in hard levels
+    if (k % cpEvery === cpEvery - 1) checkpoints.push([x + 0.8, next]);
+    if (blocked === 'trap') { /* no gift box on a trap section */ }
+    else if (k % 3 === 1 && !style.islands) boxes.push([x + w * 0.6, next + 3.3]);
     else if (k % 3 === 1) boxes.push([x + w / 2, next + 3.3]);
     x += w; top = next;
   }
@@ -148,7 +188,7 @@ function generate(n, style) {
   solids.push([x + 10.5, -2, 2, 40, 'invisible']);
   coins.push([x + 1.25, top + 2.6]);
   // keep coins sparse: every other one, so each feels like a small reward
-  return { solids, movers, checkpoints, coins: coins.filter((_, i) => i % 3 === 0), enemies, boxes, goal: [x + 8, top + 1] };
+  return { solids, movers, checkpoints, coins: coins.filter((_, i) => i % 3 === 0), enemies, boxes, spikes, fires, goal: [x + 8, top + 1] };
 }
 
 const ORDER = [
@@ -157,7 +197,7 @@ const ORDER = [
 ];
 // Cleanup pass: nothing may spawn inside anything else.
 function sanitize(lv) {
-  const box = ([x, y, w, h, k]) => ({ x, y, w, h, k });
+  const box = ([x, y, w, h, k, p]) => ({ x, y, w, h, k, p });
   const hit = (a, b, pad = 0) => a.x < b.x + b.w + pad && a.x + a.w > b.x - pad && a.y < b.y + b.h + pad && a.y + a.h > b.y - pad;
   let solids = lv.solids.map(box);
   const real = () => solids.filter(s => s.k !== 'invisible');
@@ -206,7 +246,7 @@ function sanitize(lv) {
     const c = { x: bx - 0.5, y: by - 0.5, w: 1, h: 1 };
     return !real().some(o => hit(c, o, 0.3)) && !moverZones.some(z => hit(c, z, 0.3));
   });
-  return { ...lv, boxes, solids: solids.map(s => [s.x, s.y, s.w, s.h, s.k].filter(v => v !== undefined)), coins, checkpoints, enemies };
+  return { ...lv, boxes, solids: solids.map(s => [s.x, s.y, s.w, s.h, s.k, s.p].filter(v => v !== undefined)), coins, checkpoints, enemies };
 }
 const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

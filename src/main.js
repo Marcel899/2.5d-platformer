@@ -1,5 +1,6 @@
 import { Body, PlayerController, TUNING } from './physics.js';
 import { createCheckpoints, createPowerBoxes, POWERS } from './props.js';
+import { createTraps } from './traps.js';
 import { buildNature, buildCoins } from './nature.js';
 import { createFX } from './fx.js';
 import { createEnemies } from './enemies.js';
@@ -17,7 +18,9 @@ const menu = initMenu(LEVELS, levelIdx, !params.has('level'));
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
 const CHECKPOINTS = LV.checkpoints;
-const solids = LV.solids.map(([x, y, w, h, k]) => ({ x, y, w, h, oneWay: k === 'oneway' || k === 'spring', hidden: k === 'invisible', spring: k === 'spring' }));
+const solids = LV.solids.map(([x, y, w, h, k, p]) => ({ x, y, w, h,
+  oneWay: k === 'oneway' || k === 'spring' || k === 'crumble' || k === 'blink', hidden: k === 'invisible', spring: k === 'spring',
+  crumble: k === 'crumble', blink: k === 'blink', phase: p || 0, ice: k === 'ice' }));
 // moving platforms are one-way (jump up through, ride on top) so they can never shove or crush the player
 const movers = LV.movers.map(([x, y, w, h, axis, range, speed]) => {
   const s = { x, y, w, h, oneWay: true, moving: true, dx: 0, dy: 0, ox: x, oy: y, axis, range, speed };
@@ -185,6 +188,7 @@ const groundedBoxes = (LV.boxes || []).map(([x, y, k]) => {
   return top > -Infinity ? [x, top + 0.43, k] : null;
 }).filter(Boolean);
 const powerBoxes = createPowerBoxes(scene, groundedBoxes, fx);
+const traps = createTraps(scene, solids, LV, fx, TH, sfx);
 
 // ---------- power-ups: one active at a time (shield stacks on top until it blocks a hit)
 const power = { type: null, t: 0, shield: false };
@@ -266,9 +270,21 @@ const hud = document.getElementById('hud');
 function respawn() {
   const [x, y] = CHECKPOINTS[checkpoint];
   Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++;
-  enemies.reset(); hurtCool = 0.6; clearPower(); power.shield = false;
+  enemies.reset(); traps.reset(); hurtCool = 0.6; clearPower(); power.shield = false;
   fx.dust(x + 0.4, y + 0.3, 14, 4); fx.ring(x + 0.4, y + 0.6, 0xffe066, 3);
 }
+
+// one hit: a shield absorbs it, otherwise back to the checkpoint. Invincibility ignores traps too.
+function damage(fromTrap) {
+  if (hurtCool > 0 || (fromTrap && power.type === 'star')) return;
+  if (power.shield) { // shield pops instead of you
+    power.shield = false; hurtCool = 1.2; sfx('shieldpop');
+    body.vy = 9; body.vx = -pc.facing * 8;
+    fx.ring(body.x + body.w / 2, body.y + 0.75, 0x7cf5d0, 4); fx.sparkle(body.x + body.w / 2, body.y + 0.75, 14, 0x7cf5d0);
+  } else { sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
+}
+const updateTraps = dt => traps.update(dt, body);
+const trapHit = () => traps.hits(body);
 
 const DT = 1 / 120;
 let acc = 0, last = performance.now(), squash = 1, camX = body.x, camY = body.y, lookAhead = 0;
@@ -279,7 +295,8 @@ function fixedStep() {
     const nx = m.axis === 'x' ? m.ox + off : m.ox, ny = m.axis === 'y' ? m.oy + off : m.oy;
     m.dx = nx - m.x; m.dy = ny - m.y; m.x = nx; m.y = ny;
   }
-  pc.step(DT, readInput(), solids);
+  updateTraps(DT);
+  pc.step(DT, readInput(), solids.filter(s => !s.off));
   for (const ev of pc.events) {
     if (ev === 'jump') { sfx('jump'); squash = 1.35; puff(body.x + body.w / 2, body.y, 6); }
     if (ev === 'walljump') { sfx('walljump'); squash = 1.3; puff(body.x + (pc.lastWall > 0 ? body.w : 0), body.y + 0.6, 8); }
@@ -290,13 +307,8 @@ function fixedStep() {
   const hit = enemies.update(DT, body, { invincible: power.type === 'star' });
   if (hit === 'stomp') { sfx('stomp'); body.vy = 13; squash = 1.4; pc.canDash = true; }
   else if (hit === 'bonk') sfx('stomp');
-  else if (hit === 'hit' && hurtCool <= 0) {
-    if (power.shield) { // shield pops instead of you
-      power.shield = false; hurtCool = 1.2; sfx('shieldpop');
-      body.vy = 9; body.vx = -pc.facing * 8;
-      fx.ring(body.x + body.w / 2, body.y + 0.75, 0x7cf5d0, 4); fx.sparkle(body.x + body.w / 2, body.y + 0.75, 14, 0x7cf5d0);
-    } else { sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
-  }
+  else if (hit === 'hit') damage();
+  if (trapHit()) damage(true);
   for (const ev of pc.events) if (ev === 'doublejump') {
     sfx('jump'); squash = 1.3; fx.ring(body.x + body.w / 2, body.y, 0x4fc3ff, 1.8); fx.sparkle(body.x + body.w / 2, body.y, 6, 0x4fc3ff);
   }
