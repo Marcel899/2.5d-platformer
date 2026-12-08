@@ -84,23 +84,47 @@ function makeFlyer() {
 
 // shooter ("Spitter"): potted bulb plant with a snout. Stays put, swells up, then spits a glowing seed at you.
 function makeShooter() {
+  // glazed clay pot with a rim band, curved stalk, round bulb head with leafy petal collar,
+  // a puckered lipped snout that spits, big eyes with angry brows
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.45, 16), std(0xc8643a, { roughness: 0.8 })); pot.position.y = 0.22; pot.castShadow = true; g.add(pot);
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 20), std(0xa84e2a)); lip.rotation.x = Math.PI / 2; lip.position.y = 0.45; g.add(lip);
-  const skin = std(0x4fbf4a, { roughness: 0.55 });
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.35, 8), std(0x3a9a3a)); stem.position.y = 0.6; g.add(stem);
-  const head = new THREE.Mesh(sphere(0.42, 22, 16), skin); head.position.y = 0.98; head.castShadow = true; body.add(head);
-  for (let i = 0; i < 5; i++) { // pale spots
-    const a = i * 1.3, sp = new THREE.Mesh(sphere(0.07, 8, 6), std(0xc8f0a0));
-    sp.position.set(Math.cos(a) * 0.36, 0.98 + Math.sin(i * 2.1) * 0.2, Math.sin(a) * 0.36 - 0.05); body.add(sp);
+  const clay = std(0xd8743e, { roughness: 0.6 }), clayDark = std(0xa8522a, { roughness: 0.7 });
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 0.42, 20), clay); pot.position.y = 0.21; pot.castShadow = true; g.add(pot);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 20), clayDark); band.position.y = 0.44; band.castShadow = true; g.add(band);
+  const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.04, 16), std(0x4a2c1a, { roughness: 1 })); soil.position.y = 0.5; g.add(soil);
+  for (const s of [-1, 1]) { // two broad leaves flopping over the rim
+    const leaf = new THREE.Mesh(sphere(0.22, 12, 8), std(0x3fae44, { roughness: 0.5 }));
+    leaf.scale.set(1.6, 0.18, 0.75); leaf.position.set(s * 0.38, 0.56, 0.08); leaf.rotation.z = s * -0.45; leaf.castShadow = true; g.add(leaf);
   }
-  const snout = new THREE.Group(); snout.position.set(0.32, 0.95, 0.12); body.add(snout);
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.3, 14, 1, true), std(0x3a9a3a, { side: THREE.DoubleSide })); tube.rotation.z = -Math.PI / 2; tube.position.x = 0.1; snout.add(tube);
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.12, 14), new THREE.MeshBasicMaterial({ color: 0x1a0a10 })); hole.rotation.y = Math.PI / 2; hole.position.x = 0.24; snout.add(hole);
-  for (const s of [-1, 1]) { // leaves on the pot
-    const leaf = new THREE.Mesh(sphere(0.18, 10, 6), std(0x3a9a3a)); leaf.scale.set(1.4, 0.25, 0.7); leaf.position.set(s * 0.3, 0.55, 0.1); leaf.rotation.z = s * 0.5; g.add(leaf);
+  // curved stalk from three tapered segments
+  const stalkM = std(0x3a9a3a, { roughness: 0.5 });
+  [[0, 0.62, 0.11], [0.03, 0.76, 0.1], [0.02, 0.88, 0.1]].forEach(([x, y, r]) => {
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r, 0.16, 10), stalkM); seg.position.set(x, y, 0); body.add(seg);
+  });
+  const skin = std(0x5ccf52, { roughness: 0.45 });
+  const head = new THREE.Mesh(sphere(0.4, 28, 20), skin); head.scale.set(1, 0.92, 0.95); head.position.y = 1.18; head.castShadow = true; body.add(head);
+  // lighter belly patch and a few freckles
+  const belly = new THREE.Mesh(sphere(0.3, 18, 12), std(0xb8f08a, { roughness: 0.5 })); belly.scale.set(0.9, 0.7, 0.45); belly.position.set(0, 1.08, 0.2); body.add(belly);
+  for (let i = 0; i < 6; i++) {
+    const a = -1.2 + i * 0.5, sp = new THREE.Mesh(sphere(0.045, 8, 6), std(0x3a9a3a));
+    sp.position.set(Math.sin(a) * 0.36, 1.36 + Math.cos(i * 1.9) * 0.06, Math.cos(a) * 0.3 - 0.12); body.add(sp);
   }
-  const pupils = eyes(body, 1.12, 0.32, 0.15, 0.11, -0.25);
+  // petal collar where head meets stalk
+  const petalM = std(0xff7a9a, { roughness: 0.5 });
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2, pe = new THREE.Mesh(sphere(0.13, 10, 6), petalM);
+    pe.scale.set(1, 0.3, 1.7); pe.position.set(Math.cos(a) * 0.3, 0.86, Math.sin(a) * 0.3); pe.rotation.y = -a + Math.PI / 2; pe.rotation.x = 0.35; body.add(pe);
+  }
+  // leaf crown on top
+  for (const s of [-1, 0, 1]) {
+    const c = new THREE.Mesh(sphere(0.1, 10, 6), stalkM); c.scale.set(0.6, 1.5, 0.35);
+    c.position.set(s * 0.12, 1.58 - Math.abs(s) * 0.05, -0.02); c.rotation.z = -s * 0.5; body.add(c);
+  }
+  // snout: lipped barrel pointing forward (x+), dark mouth
+  const snout = new THREE.Group(); snout.position.set(0.33, 1.12, 0.1); body.add(snout);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.26, 16), skin); tube.rotation.z = -Math.PI / 2; tube.position.x = 0.08; snout.add(tube);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.05, 10, 20), std(0xff9ab0, { roughness: 0.4 })); lip.rotation.y = Math.PI / 2; lip.position.x = 0.22; snout.add(lip);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: 0x2a0a14 })); hole.rotation.y = Math.PI / 2; hole.position.x = 0.215; snout.add(hole);
+  const pupils = eyes(body, 1.28, 0.3, 0.14, 0.11, -0.3);
   Object.assign(g.userData, { body, pupils, skin, head, snout });
   return g;
 }
@@ -109,7 +133,7 @@ function makeShooter() {
 export function createEnemies(scene, fx, defs, sfx) {
   const list = defs.map(([kind, x, y, a, b]) => {
     const m = kind === 'walker' ? makeWalker() : kind === 'shooter' ? makeShooter() : makeFlyer(); scene.add(m);
-    return { kind, x, y, x0: x, y0: y, a, b, dir: -1, w: 0.9, h: kind === 'shooter' ? 1.35 : 0.85, alive: true, m,
+    return { kind, x, y, x0: x, y0: y, a, b, dir: -1, w: 0.9, h: kind === 'shooter' ? 1.55 : 0.85, alive: true, m,
       t: Math.random() * 6, squish: 0, state: 'patrol', stateT: 0, vy: 0, hop: 0, cool: 1.5 + Math.random() };
   });
   // seed projectiles (pooled)
@@ -174,7 +198,7 @@ export function createEnemies(scene, fx, defs, sfx) {
           ud.head.scale.set(sw, sw * (1 + Math.sin(e.t * 3) * 0.03), sw);
           ud.skin.emissive.setHex(warn && Math.floor(e.t * 16) % 2 ? 0x502000 : 0x000000);
           if (e.cool <= 0) {
-            if (inRange) fire(e.x + face * 0.6, e.y + 0.97, px, p.y + p.h / 2);
+            if (inRange) fire(e.x + face * 0.62, e.y + 1.12, px, p.y + p.h / 2);
             e.cool = 2.4;
           }
           ud.snout.scale.x = 1 + Math.max(0, e.cool - 2.2) * 2; // recoil puff

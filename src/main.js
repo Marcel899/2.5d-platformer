@@ -63,8 +63,8 @@ sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(ca
   // so the backdrop reads as distant scenery instead of a flat picture
   const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d');
   const fc = '#' + new THREE.Color(TH.fog).getHexString(), g = x.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, 'rgba(10,30,80,0.18)'); g.addColorStop(0.35, 'rgba(0,0,0,0)');
-  g.addColorStop(0.62, fc + '00'); g.addColorStop(0.85, fc + '88'); g.addColorStop(1, fc + 'bb');
+  g.addColorStop(0, 'rgba(10,30,80,0.1)'); g.addColorStop(0.35, 'rgba(0,0,0,0)');
+  g.addColorStop(0.7, fc + '00'); g.addColorStop(0.9, fc + '38'); g.addColorStop(1, fc + '55');
   x.fillStyle = g; x.fillRect(0, 0, 4, 256);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   const air = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false, depthTest: false }));
@@ -114,7 +114,7 @@ if (TH.hazard) {
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
   const geo = new THREE.PlaneGeometry(400, 26, 320, 6);
-  geo.translate(0, 11, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
+  geo.translate(0, 11.05, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
   geo.userData.base = Float32Array.from(geo.attributes.position.array);
   // bright only along the front edge, fading to the deep colour further back (no flat glowing sheet behind the terrain)
   const sc = [], gp = geo.attributes.position;
@@ -153,7 +153,7 @@ if (TH.hazard) {
   hazard.userData.texs = [surfTex, bodyTex];
   depthBody.userData.skipConvert = true;
   // top sits just below the lowest wave trough
-  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 + 0.02, 0); scene.add(depthBody);
+  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2, 0); scene.add(depthBody);
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -162,7 +162,7 @@ function updateHazard(t, dt) {
   for (let i = 0; i < p.count; i++) {
     const x = b[i * 3];
     // waves only rise above the waterline, so the body's top edge never peeks out between them
-    p.array[i * 3 + 2] = 0.12 + Math.sin(x * 0.9 + t * 1.8) * 0.08 + Math.sin(x * 2.3 - t * 2.6) * 0.04;
+    p.array[i * 3 + 2] = 0.05 + Math.sin(x * 0.55 + t * 1.2) * 0.028 + Math.sin(x * 1.3 - t * 1.7) * 0.012; // gentle swell
   }
   p.needsUpdate = true; // normals stay straight up: even shading everywhere
   // slow drift: surface slides sideways, the falling front face scrolls downward
