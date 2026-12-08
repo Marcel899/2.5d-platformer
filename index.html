@@ -79,6 +79,21 @@ body.touchui #touch{display:flex}body.touchui #help{display:none}
 .btns{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
 .btns button{border:0;border-radius:14px;padding:10px 20px;font:700 17px Fredoka,sans-serif;cursor:pointer;box-shadow:0 4px 0 #0003;background:#e8e4f0;color:#2b2b3a}
 .btns .primary{background:#ff8a2a;color:#fff}
+#help{display:flex;gap:14px;align-items:center;background:#0005;backdrop-filter:blur(4px);padding:6px 16px;font-size:13px;color:#fff}
+#help span{display:flex;align-items:center;gap:4px;opacity:.95}
+kbd{font:700 11px Fredoka,sans-serif;background:#fff;color:#2b2b3a;border-radius:6px;padding:2px 6px;box-shadow:0 2px 0 #0004;min-width:12px;text-align:center}
+.bt{position:absolute;right:8px;bottom:30px;background:#0007;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;z-index:1}
+.lvl .art{background-size:cover}
+#done .card{min-width:min(420px,90vw);background:linear-gradient(#fffdf5,#fff1d0);border:4px solid #fff}
+.bigstars{display:flex;justify-content:center;gap:6px;font-size:56px;line-height:1;margin:-4px 0 6px}
+.bigstars span{color:#e4ddcc;transform:scale(.4);opacity:0;animation:pop .45s cubic-bezier(.3,1.6,.5,1) forwards}
+.bigstars span.on{color:#ffc928;text-shadow:0 4px 0 #c98a00,0 0 18px #ffd84a}
+.bigstars span:nth-child(2){font-size:70px;margin-top:-10px}
+@keyframes pop{to{transform:scale(1);opacity:1}}
+.stats{display:flex;gap:10px;justify-content:center;margin:12px 0 4px}
+.stats div{background:#fff;border-radius:16px;padding:10px 16px;min-width:80px;box-shadow:0 4px 0 #e6dcc4;color:#8a8aa0;font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center}
+.stats b{font-size:26px;color:#2b2b3a}.stats small{font-size:14px;color:#8a8aa0}.stats em{font-style:normal;color:#ff8a2a}
+.btns button{transition:transform .12s}.btns button:hover{transform:translateY(-2px)}
 </style>
 </head>
 <body>
@@ -93,10 +108,10 @@ body.touchui #touch{display:flex}body.touchui #help{display:none}
   <div class="btns"><button class="close">Keep playing</button></div>
 </div></div>
 <div id="done" class="panel" hidden><div class="card">
-  <h1>Level complete!</h1><p class="stats"></p>
+  <div class="bigstars"></div><h1>Level complete!</h1><div class="stats"></div>
   <div class="btns"><button class="levels">Levels</button><button class="retry">Replay</button><button class="next primary">Next level ▶</button></div>
 </div></div>
-<div id="help">← → / A D move · Space / W / ↑ jump (hold = higher) · Shift / X dash · S+jump drop · R respawn · F1 / ` debug</div>
+<div id="help"><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> dash</span><span><kbd>S</kbd>+<kbd>Space</kbd> drop</span><span><kbd>R</kbd> respawn</span><span><kbd>N</kbd> music</span><span><kbd>Esc</kbd> levels</span></div>
 <div id="touch"><div><button data-k="left">◀</button><button data-k="right">▶</button></div><div><button data-k="dash">⇢</button><button data-k="jump">▲</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>

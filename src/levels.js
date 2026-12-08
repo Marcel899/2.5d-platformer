@@ -21,7 +21,7 @@ export const THEMES = {
     trees: 'green', bushes: true, grassTufts: false, rocks: false, flower: 0xff62b0, tint: 0xffb8e0 },
   night:  { label: 'Night',   bg: 0x1c2448, fog: 0x27305a, sky: 0x3040a0, grass: 0x3a9a5a, drip: 0x2c7a48, dirt: 0x6a4a5a, under: 0x4a3448, sun: 0x9fb4ff, sunI: 0.9, hemiS: 0x6070c0, hemiG: 0x202040, hemiI: 0.65,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xbfd0ff, tint: 0x8898d8 },
-  clouds: { label: 'Sky',     bg: 0xdff0ff, fog: 0xeef7ff, sky: 0xffffff, haze: 0.35, grass: 0xffffff, drip: 0xe8f2ff, dirt: 0xd8e6f5, under: 0xb8cce0, sun: 0xffffff, sunI: 1.4, hemiS: 0xe0f4ff, hemiG: 0x9ab0d0, hemiI: 0.85,
+  clouds: { label: 'Sky',     bg: 0xbfe2ff, fog: 0xd8edff, sky: 0xffffff, haze: 0.1, grass: 0xffffff, drip: 0xe8f2ff, dirt: 0xd8e6f5, under: 0xb8cce0, sun: 0xffffff, sunI: 1.4, hemiS: 0xe0f4ff, hemiG: 0x9ab0d0, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: 0xfff4a0 },
   lava:   { label: 'Volcano', skyImg: 'sky-lava.webp', bg: 0x3a1410, fog: 0x6a2410, sky: 0xff4a1c, grass: 0x3a3236, drip: 0xff6a1a, dripGlow: 0xd03a00, dirt: 0x5a2a22, under: 0x3a1a16, underGlow: 0x401000, sun: 0xffb080, sunI: 1.2, hemiS: 0xff9070, hemiG: 0x401010, hemiI: 0.7,
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x5a4446, hazard: 'lava' },

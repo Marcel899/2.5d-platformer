@@ -84,7 +84,7 @@ scene.add(sun, sun.target);
 const DEPTH = 4;
 const terraces = buildPlatforms(scene, solids, TH, DEPTH);
 // liquid hazard filling the pits (lava / sea / bog): touching it sends you back
-const HAZARD_Y = -1.1; // liquid line a little below the ground tops
+const HAZARD_Y = -3; // liquid sits well down in the pits
 let hazard = null;
 if (TH.hazard) {
   // [surface, shallow, deep] colours; everything opaque so there are no see-through sorting artefacts
@@ -379,8 +379,8 @@ function fixedStep() {
     finished = true; sfx('goal');
     for (let i = 0; i < 5; i++) fx.sparkle(gx + (Math.random() - 0.5) * 2, gy + 1 + Math.random() * 3, 14, 0xffe066);
     fx.ring(gx, gy + 2, 0xffe066, 6);
-    if (!BEST || runT < BEST) localStorage.setItem('best_' + levelIdx, runT.toFixed(2));
-    setTimeout(() => menu.complete(coinCount, coins.total, deaths), 700);
+    const nb = !BEST || runT < BEST; if (nb) localStorage.setItem('best_' + levelIdx, runT.toFixed(2));
+    setTimeout(() => menu.complete(coinCount, coins.total, deaths, runT, nb), 700);
   }
 }
 

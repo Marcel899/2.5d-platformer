@@ -110,7 +110,8 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
       }
       ug.computeVertexNormals();
       const u = new THREE.Mesh(ug, matUnder);
-      u.scale.set(s.w / 2 - 0.1, hh, d / 2 - 0.15); u.position.set(s.w / 2, -hh / 2 + 0.2, 0);
+      // rim tucked inside the block's rounded bottom so it never pokes out past the sides
+      u.scale.set(Math.max(0.3, s.w / 2 - 0.35), hh, d / 2 - 0.35); u.position.set(s.w / 2, -hh / 2 + 0.12, 0);
       u.castShadow = true; g.add(u);
     }
     g.position.set(s.x, s.y, z); scene.add(g); return g;
