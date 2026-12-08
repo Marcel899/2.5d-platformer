@@ -26,16 +26,30 @@ canvas{display:block}
 .card{background:#fffdf5;color:#2b2b3a;border-radius:24px;padding:22px 26px 26px;box-shadow:0 10px 0 #0002,0 20px 60px #0004;max-width:min(860px,94vw);max-height:92vh;overflow:auto;text-align:center}
 .card h1{margin:0 0 4px;font-size:34px;color:#ff8a2a;text-shadow:0 3px 0 #b8501044}
 .card p{margin:0 0 16px;color:#6a6a80}
-.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
-@media (max-width:640px){.grid{grid-template-columns:repeat(2,1fr)}}
-.lvl{position:relative;border:0;border-radius:16px;padding:0 0 10px;cursor:pointer;background:var(--b);color:#fff;font:inherit;overflow:hidden;box-shadow:0 5px 0 #0003;transition:transform .12s}
-.lvl::before{content:"";display:block;height:16px;background:var(--c);border-bottom:4px solid #0001;margin-bottom:6px}
-.lvl:hover{transform:translateY(-3px)}
-.lvl.cur{outline:4px solid #ff8a2a;outline-offset:2px}
-.lvl .n{display:block;font-size:30px;font-weight:700;text-shadow:0 2px 0 #0003}
-.lvl .t{display:block;font-weight:700;font-size:15px;text-shadow:0 1px 0 #0003}
-.lvl .th{display:block;font-size:12px;opacity:.85}
-.lvl .s{display:block;font-size:12px;min-height:16px;margin-top:2px}
+#menu .card{background:linear-gradient(#fffdf5,#fff4dc);border:4px solid #fff;padding:24px 28px 28px}
+#menu h1{font-size:42px;letter-spacing:.5px;color:#ff8a2a;-webkit-text-stroke:2px #fff;paint-order:stroke fill;text-shadow:0 4px 0 #c2581c}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}}
+.lvl{position:relative;border:0;border-radius:18px;padding:0 0 10px;cursor:pointer;background:#fff;color:#2b2b3a;font:inherit;text-align:left;box-shadow:0 6px 0 #d9cfb8,0 10px 20px #0001;transition:transform .15s,box-shadow .15s}
+.lvl:hover{transform:translateY(-4px) rotate(-1deg);box-shadow:0 10px 0 #d9cfb8,0 16px 26px #0002}
+.lvl:active{transform:translateY(2px);box-shadow:0 2px 0 #d9cfb8}
+.lvl.cur{box-shadow:0 0 0 4px #ff8a2a,0 6px 0 #c2581c}
+.art{position:relative;display:block;height:92px;border-radius:14px 14px 0 0;overflow:hidden;
+  background:
+    radial-gradient(ellipse 22px 10px at 30% 30%,#fff 98%,transparent),radial-gradient(ellipse 16px 8px at 72% 22%,#fffc 98%,transparent),
+    radial-gradient(ellipse 60% 40px at 20% 100%,color-mix(in srgb,var(--g) 70%,#000 10%) 98%,transparent),
+    radial-gradient(ellipse 55% 34px at 85% 100%,color-mix(in srgb,var(--g) 80%,#fff 10%) 98%,transparent),
+    linear-gradient(var(--sky2),var(--sky))}
+.art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:26px;
+  background:radial-gradient(circle 7px at 7px 0,var(--gd) 98%,transparent) 0 6px/14px 14px repeat-x,
+    linear-gradient(var(--g) 0 8px,var(--d) 8px 15px,var(--u) 15px 17px,var(--d) 17px)}
+.badge{position:absolute;left:10px;top:10px;width:38px;height:38px;border-radius:50%;background:#fff;color:#ff8a2a;display:grid;place-items:center;font-weight:700;font-size:20px;box-shadow:0 3px 0 #0002;z-index:1}
+.tick{position:absolute;right:10px;top:10px;width:26px;height:26px;border-radius:50%;background:#3fc95a;color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;box-shadow:0 2px 0 #0002;z-index:1}
+.lvl .t{display:block;font-weight:700;font-size:16px;padding:8px 12px 0}
+.lvl .row{display:flex;justify-content:space-between;align-items:center;padding:0 12px}
+.lvl .th{font-size:12px;color:#8a8aa0}
+.stars{color:#ffc928;font-size:14px;letter-spacing:1px;text-shadow:0 1px 0 #c98a00}
+.stars i{font-style:normal;color:#e4ddcc;text-shadow:none}
 .btns{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
 .btns button{border:0;border-radius:14px;padding:10px 20px;font:700 17px Fredoka,sans-serif;cursor:pointer;box-shadow:0 4px 0 #0003;background:#e8e4f0;color:#2b2b3a}
 .btns .primary{background:#ff8a2a;color:#fff}

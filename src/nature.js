@@ -45,25 +45,79 @@ const BARE = L('Tree_Bare_1_A_Color1 Tree_Bare_1_B_Color1 Tree_Bare_1_C_Color1 T
 
 export function buildNature(scene, solids, depth, theme, terraces) {
   const treeSet = { green: TREES, bare: BARE, mixed: TREES.concat(BARE), none: [] }[theme.trees] || TREES;
-  // forest on the terraces behind the stage: big trees at the back, bushes in front (no shadows: perf)
-  for (const t of terraces) {
-    for (let x = t.x + 0.8 + rnd() * 1.5; x < t.x + t.w - 0.8; x += 1.8 + rnd() * 2) {
-      if (treeSet.length) place(scene, pick(treeSet), x, t.top, t.z0 + 1.2 + rnd() * 5, 3.5 + rnd() * 3, true);
-      if (rnd() < 0.6) place(scene, pick(rnd() < 0.7 ? BUSHES : ROCKS), x + rnd(), t.top, t.z1 - 1.5 - rnd() * 2.5, 0.9 + rnd() * 0.8, true);
-    }
+  const blockers = solids.filter(s => !s.hidden && !s.moving);
+  const taken = []; // {x, z, r} footprints already used
+  // free if no other prop overlaps and no solid occupies this spot at this height
+  function free(x, z, r, y, h) {
+    if (taken.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r)) return false;
+    if (Math.abs(z) < depth / 2 + r + 0.2 && blockers.some(s => x + r > s.x && x - r < s.x + s.w && s.y < y + h && s.y + s.h > y + 0.05)) return false;
+    return true;
   }
-  // dress the top of static platforms (small stuff only, so the play lane stays readable)
+  function put(name, x, y, z, h, r, noShadow) {
+    if (!free(x, z, r, y, h)) return false;
+    taken.push({ x, z, r }); place(scene, name, x, y, z, h, noShadow); return true;
+  }
+  // forest on the terraces: a back row of big round trees, bushes and flowers in front (no shadows: perf)
+  for (const t of terraces) {
+    for (let x = t.x + 1.5 + rnd() * 2; x < t.x + t.w - 1.5; x += 3.2 + rnd() * 2.5) {
+      const h = 4 + rnd() * 2.5;
+      if (treeSet.length) put(pick(treeSet), x, t.top, t.z0 + 2 + rnd() * 2.5, h, h * 0.32, true);
+    }
+    for (let x = t.x + 1 + rnd(); x < t.x + t.w - 1; x += 1.6 + rnd() * 1.6) {
+      const h = 0.9 + rnd() * 0.7;
+      put(pick(rnd() < 0.8 ? BUSHES : ROCKS), x, t.top, t.z1 - 1 - rnd() * 2, h, h * 0.6, true);
+    }
+    flowers(scene, t, rnd, theme);
+  }
+  // small dressing on walkable tops (grass tufts in front, a few low bushes/rocks at the back edge)
   for (const s of solids) {
-    if (s.oneWay || s.dx !== undefined || s.w < 1.5) continue;
-    const top = s.y + s.h, n = Math.max(1, Math.round(s.w * 0.25));
+    if (s.hidden || s.oneWay || s.moving || s.w < 1.5) continue;
+    const top = s.y + s.h, n = Math.max(1, Math.round(s.w * 0.2));
     for (let i = 0; i < n; i++) {
-      const big = rnd() < 0.6;
-      place(scene, pick(big ? BUSHES : ROCKS), s.x + 0.4 + rnd() * (s.w - 0.8), top,
-        -depth / 2 + 0.4 + rnd() * 0.4, big ? 0.6 + rnd() * 0.4 : 0.4 + rnd() * 0.3);
+      const big = rnd() < 0.6, h = big ? 0.6 + rnd() * 0.3 : 0.4 + rnd() * 0.25;
+      put(pick(big ? BUSHES : ROCKS), s.x + 0.6 + rnd() * (s.w - 1.2), top, -depth / 2 + 0.6, h, h * 0.6);
     }
     for (let i = 0; i < n + 1; i++)
-      place(scene, pick(GRASS), s.x + 0.2 + rnd() * (s.w - 0.4), top, depth / 2 - 0.3 - rnd() * 0.7, 0.35 + rnd() * 0.2, true);
+      put(pick(GRASS), s.x + 0.3 + rnd() * (s.w - 0.6), top, depth / 2 - 0.5 - rnd() * 0.5, 0.35 + rnd() * 0.2, 0.25, true);
   }
+  // start: little wooden fence + arrow sign
+  const start = terraces[0];
+  if (start) startProps(scene, start.top + 0.9);
+}
+
+// procedural daisies (instanced): white petals + yellow centre on a stem
+function flowers(scene, t, rnd, theme) {
+  const n = Math.floor(t.w * 0.5);
+  const petal = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: theme.flower || 0xffffff }), n);
+  const mid = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffc928 }), n);
+  const m = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    const x = t.x + 0.5 + rnd() * (t.w - 1), z = t.z1 - 0.4 - rnd() * 1.2, y = t.top + 0.25 + rnd() * 0.1;
+    petal.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(1, 0.35, 1)));
+    mid.setMatrixAt(i, m.makeTranslation(x, y + 0.05, z + 0.02));
+  }
+  scene.add(petal, mid);
+}
+
+function startProps(scene, groundY) {
+  const wood = new THREE.MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.8 });
+  const g = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, 0.18), wood); p.position.set(-8 + i * 1.1, groundY + 0.45 - 0.9, -2.6); g.add(p);
+  }
+  for (const y of [0.25, 0.6]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 0.08), wood); r.position.set(-6.35, groundY - 0.9 + y, -2.55); g.add(r);
+  }
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.8, 0.2), wood); post.position.set(-3, groundY - 0.9 + 0.9, -2.6); g.add(post);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.12), wood); sign.position.set(-2.8, groundY - 0.9 + 1.5, -2.5); g.add(sign);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 3), wood);
+  tip.rotation.set(Math.PI / 2, 0, -Math.PI / 2); tip.position.set(-1.95, groundY - 0.9 + 1.5, -2.5); g.add(tip);
+  const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.02), arrowMat); shaft.position.set(-2.95, groundY - 0.9 + 1.5, -2.43); g.add(shaft);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 3), arrowMat);
+  head.rotation.set(Math.PI / 2, 0, -Math.PI / 2); head.position.set(-2.5, groundY - 0.9 + 1.5, -2.43); g.add(head);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g);
 }
 
 // spinning gold coins; returns an updater(dt, body) -> number collected this frame

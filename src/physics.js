@@ -155,8 +155,9 @@ export function moveAndCollide(b, dt, solids, ignoreOneWay = false) {
   b.x += b.vx * dt;
   for (const s of solids) {
     if (s.oneWay || !overlaps(b, s)) continue;
-    if (b.vx > 0 || (b.x + b.w / 2 < s.x + s.w / 2)) { b.x = s.x - b.w - EPS; }
-    else { b.x = s.x + s.w + EPS; }
+    // push out along the smaller penetration (never tunnels through to the far side)
+    const penL = b.x + b.w - s.x, penR = s.x + s.w - b.x;
+    if (penL < penR) b.x = s.x - b.w - EPS; else b.x = s.x + s.w + EPS;
     b.vx = 0;
   }
   // wall probe

@@ -15,9 +15,10 @@ const menu = initMenu(LEVELS, levelIdx, !params.has('level'));
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
 const CHECKPOINTS = LV.checkpoints;
-const solids = LV.solids.map(([x, y, w, h, k]) => ({ x, y, w, h, oneWay: k === 'oneway' }));
+const solids = LV.solids.map(([x, y, w, h, k]) => ({ x, y, w, h, oneWay: k === 'oneway', hidden: k === 'invisible' }));
+// moving platforms are one-way (jump up through, ride on top) so they can never shove or crush the player
 const movers = LV.movers.map(([x, y, w, h, axis, range, speed]) => {
-  const s = { x, y, w, h, oneWay: false, dx: 0, dy: 0, ox: x, oy: y, axis, range, speed };
+  const s = { x, y, w, h, oneWay: true, moving: true, dx: 0, dy: 0, ox: x, oy: y, axis, range, speed };
   solids.push(s); return s;
 });
 
@@ -214,8 +215,9 @@ function frame(now) {
   lookAhead += (pc.facing * 3 + body.vx * 0.15 - lookAhead) * Math.min(1, dt * 2.5);
   camX += (body.x + lookAhead - camX) * Math.min(1, dt * 5);
   camY += (body.y + 2 - camY) * Math.min(1, dt * (body.grounded ? 4 : 2));
-  camera.position.set(camX, camY + 3, 26);
-  camera.lookAt(camX, camY, 0);
+  // low, side-on framing: ground fills the bottom third, world reads like a diorama
+  camera.position.set(camX, camY + 1.6, 19);
+  camera.lookAt(camX, camY + 0.9, 0);
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
   sky.position.set(camX * 0.85, camY * 0.6 + 15, -70);

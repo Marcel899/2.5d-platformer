@@ -11,10 +11,14 @@ export function initMenu(levels, current, openAtStart) {
   function render() {
     const prog = load();
     root.querySelector('.grid').innerHTML = levels.map((lv, i) => {
-      const p = prog[i];
-      return `<button class="lvl${i === current ? ' cur' : ''}" data-i="${i}" style="--c:${hex(lv.theme.grass)};--b:${hex(lv.theme.dirt)}">
-        <span class="n">${i + 1}</span><span class="t">${lv.name}</span><span class="th">${lv.theme.label}</span>
-        <span class="s">${p ? `✓ ${p.coins}/${p.total}` : ''}</span></button>`;
+      const p = prog[i], t = lv.theme;
+      const stars = p ? 1 + (p.coins / p.total >= 0.5) + (p.coins >= p.total) : 0;
+      return `<button class="lvl${i === current ? ' cur' : ''}${p ? ' won' : ''}" data-i="${i}"
+        style="--sky:${hex(t.fog)};--sky2:${hex(t.sky === 0xffffff ? 0x5ab8ff : t.sky)};--g:${hex(t.grass)};--gd:${hex(t.drip)};--d:${hex(t.dirt)};--u:${hex(t.under)}">
+        <span class="art"><span class="badge">${i + 1}</span>${p ? '<span class="tick">✓</span>' : ''}</span>
+        <span class="t">${lv.name}</span>
+        <span class="row"><span class="th">${t.label}</span><span class="stars">${'★'.repeat(stars)}<i>${'★'.repeat(3 - stars)}</i></span></span>
+      </button>`;
     }).join('');
   }
   const go = i => { location.search = '?level=' + (i + 1); };
