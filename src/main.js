@@ -387,9 +387,15 @@ const hud = document.getElementById('hud');
 const PAR = Math.round(LV.goal[0] / 4.5 / 5) * 5 + 10; // target time to beat (seconds)
 let runT = 0; // the level's run clock (stops at the goal)
 const BEST = parseFloat(localStorage.getItem('best_' + levelIdx)) || 0;
+// full-screen flash used on death (quick iris of colour so the teleport doesn't feel like a glitch)
+const flashEl = Object.assign(document.createElement('div'), { id: 'flash' });
+flashEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;z-index:5;background:radial-gradient(circle,rgba(255,255,255,0) 30%,rgba(40,20,60,.85) 100%);transition:opacity .45s ease-out';
+document.body.appendChild(flashEl);
+function flash() { flashEl.style.transition = 'none'; flashEl.style.opacity = 1; flashEl.offsetWidth; flashEl.style.transition = 'opacity .45s ease-out'; flashEl.style.opacity = 0; }
+let hitStop = 0, coinPop = 0;
 function respawn() {
   const [x, y] = CHECKPOINTS[checkpoint];
-  Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++;
+  Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++; flash(); squash = 0.25; camShake = 0.12;
   enemies.reset(); traps.reset(); hurtCool = 0.6; clearPower(); power.shield = false;
   fx.dust(x + 0.4, y + 0.3, 14, 4); fx.ring(x + 0.4, y + 0.6, 0xffe066, 3);
 }
@@ -437,7 +443,7 @@ function fixedStep() {
   }
   hurtCool -= DT;
   const hit = enemies.update(DT, body, { invincible: power.type === 'star' });
-  if (hit === 'stomp') { sfx('stomp'); body.vy = 13; squash = 1.4; pc.canDash = true; }
+  if (hit === 'stomp') { sfx('stomp'); body.vy = 13; squash = 1.4; pc.canDash = true; hitStop = 0.07; camShake = 0.08; }
   else if (hit === 'bonk') sfx('stomp');
   else if (hit === 'hit') damage();
   if (trapHit()) damage(true);
@@ -488,6 +494,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   acc += dt; let steps = 0;
   if (menu.isOpen()) { acc = 0; readInput(); }
+  if (hitStop > 0) { hitStop -= dt; acc = 0; } // brief freeze-frame sells the impact of a stomp
   while (acc >= DT && steps++ < 12) { fixedStep(); acc -= DT; }
   { // goal flag ripples, star spins, ring pulses
     const fl = goal.userData.flag, fp = fl.geometry.attributes.position, fb = fl.geometry.userData.base, tt = now / 1000;
@@ -554,7 +561,8 @@ function frame(now) {
   pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
   const got = coins.update(dt, body, power.type === 'magnet');
-  if (got) { sfx('coin'); coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); }
+  if (got) { sfx('coin'); coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); coinPop = 0.25; }
+  coinPop = Math.max(0, coinPop - dt);
   fx.update(dt);
   const pw = [];
   const hex = c => '#' + c.toString(16).padStart(6, '0');
@@ -567,7 +575,7 @@ function frame(now) {
   if (hudPower.innerHTML !== pwHtml) hudPower.innerHTML = pwHtml;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const hudHtml = `<div class="hp lv"><b>${levelIdx + 1}</b>${LV.name}</div>` +
-    `<div class="hp coin"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
+    `<div class="hp coin${coinPop > 0 ? ' pop' : ''}"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
     `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${ICONS.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
     `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;

@@ -137,7 +137,8 @@ function generate(n, style) {
       coins.push([x + gap * 0.3, top + 5], [x + gap * 0.5, top + 5.8], [x + gap * 0.7, top + 5]);
       x += gap;
     } else { // jumpable gap (shorter when climbing)
-      const gap = (next > top ? 2 + r() : 2 + r() * (1.4 + diff * 2.0)) * (style.gapMul || 1);
+      const prog = k / sections; // gaps widen as the level goes on
+      const gap = (next > top ? 2 + r() : 2 + r() * (1.4 + diff * 2.0 * (0.55 + 0.45 * prog))) * (style.gapMul || 1);
       const yb = Math.max(top, next); // coins trace the jump arc: they show where to go
       if (k % 3 === 0) coins.push([x + gap * 0.2, yb + 1.7], [x + gap * 0.5, yb + 2.5], [x + gap * 0.8, yb + 1.7]);
       else coins.push([x + gap / 2, yb + 2.4]);
@@ -174,17 +175,19 @@ function generate(n, style) {
     } else if (f === 'spring') {
       solids.push([x + w / 2, next, 1.3, 0.45, 'spring']); coins.push([x + w / 2 + 0.6, next + 6.5]); blocked = true;
     }
-    if (!blocked && w >= 7 && k > 0 && enemyCount < 3 + Math.round(diff * 3) && r() < 0.2 + diff * 0.45) {
+    // checkpoint decided before enemies: the section you respawn on is always calm
+    const cpEvery = diff > 0.6 ? 6 : 5; // fewer checkpoints in hard levels
+    sinceCp++;
+    const lastCp = checkpoints[checkpoints.length - 1][0];
+    const cpHere = (sinceCp >= cpEvery || x - lastCp > 90) && (blocked !== 'trap' || x - lastCp > 110) && w >= 6 && k < sections - 1;
+    if (cpHere) { checkpoints.push([x + 1.2, next]); sinceCp = 0; }
+    if (!blocked && !cpHere && w >= 7 && k > 0 && enemyCount < 3 + Math.round(diff * 3) && r() < 0.2 + diff * 0.45) {
       enemies.push(['walker', x + w / 2, next, x + 1, x + w - 1]); enemyCount++;
     }
-    if (blocked !== true && blocked !== 'trap' && w >= 7 && k > 1 && shooters < 3 && r() < 0.35 + diff * 0.3) { shooters++;
+    if (blocked !== true && blocked !== 'trap' && !cpHere && w >= 7 && k > 1 && shooters < 3 && r() < 0.35 + diff * 0.3) { shooters++;
       enemies.push(['shooter', x + w - 1.6, next]); // guards the far end of the section
     }
     if (!blocked && w >= 8 && k % 4 === 2) for (let i = -1; i <= 1; i++) coins.push([x + w / 2 + i * 0.9, next + 1]); // short row on open ground
-    const cpEvery = diff > 0.6 ? 6 : 5; // fewer checkpoints in hard levels
-    // checkpoints only on calm, solid ground (never on a trap section), roughly every few sections
-    sinceCp++;
-    if ((sinceCp >= cpEvery || x - checkpoints[checkpoints.length - 1][0] > 90) && (blocked !== 'trap' || x - checkpoints[checkpoints.length - 1][0] > 110) && w >= 6 && k < sections - 1) { checkpoints.push([x + 1.2, next]); sinceCp = 0; }
     // upper route: a step ledge, then a chain of floating islands above the ground route, with coins
     let upper = false;
     if (!style.islands && w >= 7 && k > 0 && k % 3 === 2 && blocked !== true && f !== 'ledge') {
@@ -200,11 +203,21 @@ function generate(n, style) {
     x += w; top = next;
   }
   // finale: a raised goal plateau, invisible boundary beyond it
-  if (style.islands) solids.push([x + 2.5, top, 8, 1]); else solids.push([x + 2.5, -2, 8, 3 + top]);
-  solids.push([x + 10.5, -2, 2, 40, 'invisible']);
-  coins.push([x + 1.25, top + 2.6]);
+  // the end reads as a summit: a short climb up to a raised goal plateau
+  let goal;
+  if (style.islands) {
+    solids.push([x + 2.5, top + 1.5, 2.4, 1], [x + 6, top + 3, 2.4, 1], [x + 9.5, top + 4.5, 8, 1]);
+    solids.push([x + 17.5, -2, 2, 40, 'invisible']);
+    coins.push([x + 1.25, top + 2.6], [x + 4.8, top + 4.4], [x + 8.3, top + 5.9]);
+    goal = [x + 14, top + 5.5];
+  } else {
+    solids.push([x + 2.5, -2, 2.4, 3.5 + top], [x + 4.9, -2, 2.4, 5 + top], [x + 7.3, -2, 9, 6.5 + top]);
+    solids.push([x + 16.3, -2, 2, 40, 'invisible']);
+    coins.push([x + 1.25, top + 2.6], [x + 3.7, top + 3.6], [x + 6.1, top + 5.1], [x + 8.5, top + 6.6]);
+    goal = [x + 12.5, top + 4.5];
+  }
   // keep coins sparse: every other one, so each feels like a small reward
-  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, goal: [x + 8, top + 1] };
+  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, goal };
 }
 
 const ORDER = [

@@ -19,6 +19,8 @@ canvas{display:block}
 .hp small{font-size:12px;color:#8a8aa0;margin-left:2px}
 .hp.lv{padding-left:5px}.hp.lv b{background:#ff8a2a;color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
 .hp.coin i{background:#f5b400;color:#ffd84a}.hp.coin{font-variant-numeric:tabular-nums}
+.hp.coin.pop{animation:coinpop .25s ease-out}.hp.coin.pop i{box-shadow:0 0 0 4px #ffd84a88}
+@keyframes coinpop{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1)}}
 .hp.time i{background:#4f8cff}.hp.time{font-variant-numeric:tabular-nums}.hp.time.over{color:#d04a2a}
 .hp.cp{padding-left:12px;color:#2fa37f}
 #power{top:52px!important}
