@@ -1,4 +1,5 @@
 import { Body, PlayerController } from './physics.js';
+import { buildNature, buildCoins } from './nature.js';
 const THREE = window.THREE;
 
 // ---------- level (x, y = bottom-left; w, h). Depth is purely visual.
@@ -32,22 +33,22 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x2a1d4a);
-scene.fog = new THREE.Fog(0x2a1d4a, 30, 90);
+scene.background = new THREE.Color(0x6ec6ff);
+scene.fog = new THREE.Fog(0x9fdcff, 40, 110);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 
-scene.add(new THREE.HemisphereLight(0xb8a6ff, 0x302040, 0.7));
-const sun = new THREE.DirectionalLight(0xffd2a0, 0.9);
+scene.add(new THREE.HemisphereLight(0xdff4ff, 0x6a8a3a, 0.85));
+const sun = new THREE.DirectionalLight(0xfff4d6, 1.0);
 sun.position.set(-10, 20, 15); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, far: 80 });
 scene.add(sun, sun.target);
 
 const DEPTH = 4;
-const matStone = new THREE.MeshStandardMaterial({ color: 0x5b4f8a, roughness: 0.9 });
-const matTop = new THREE.MeshStandardMaterial({ color: 0x3fc7a8, roughness: 0.7 });
-const matOne = new THREE.MeshStandardMaterial({ color: 0xc89a5a, roughness: 0.8 });
-const matMove = new THREE.MeshStandardMaterial({ color: 0x6ab0ff, roughness: 0.5, emissive: 0x112244 });
+const matStone = new THREE.MeshStandardMaterial({ color: 0xc8823e, roughness: 0.95 }); // dirt
+const matTop = new THREE.MeshStandardMaterial({ color: 0x5fd13a, roughness: 0.8 });   // grass
+const matOne = new THREE.MeshStandardMaterial({ color: 0xd9643a, roughness: 0.8 });   // brick
+const matMove = new THREE.MeshStandardMaterial({ color: 0xffcf3a, roughness: 0.5, emissive: 0x332200 });
 function blockMesh(s, mat) {
   const g = new THREE.Group();
   const d = s.oneWay ? 2 : DEPTH;
@@ -55,21 +56,18 @@ function blockMesh(s, mat) {
   body.position.set(s.w / 2, s.h / 2, 0); body.castShadow = body.receiveShadow = true;
   g.add(body);
   if (!s.oneWay && mat === matStone) {
-    const top = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.1, 0.25, d + 0.1), matTop);
-    top.position.set(s.w / 2, s.h - 0.1, 0); top.receiveShadow = true; g.add(top);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.15, 0.4, d + 0.15), matTop);
+    top.position.set(s.w / 2, s.h - 0.18, 0); top.receiveShadow = true; g.add(top);
   }
   g.position.set(s.x, s.y, 0); scene.add(g); return g;
 }
 solids.forEach(s => { s.mesh = blockMesh(s, movers.includes(s) ? matMove : s.oneWay ? matOne : matStone); });
 
-// background scenery: distant pillars for parallax depth
-const bgMat = new THREE.MeshStandardMaterial({ color: 0x3b2d66, roughness: 1 });
-for (let i = 0; i < 40; i++) {
-  const h = 6 + Math.random() * 18, w = 1.5 + Math.random() * 3;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bgMat);
-  m.position.set(-20 + i * 3.5 + Math.random() * 2, h / 2 - 6, -10 - Math.random() * 25);
-  scene.add(m);
-}
+// sky, hills, trees + platform dressing (KayKit Forest Nature Pack models)
+buildNature(scene, solids, DEPTH);
+const coins = buildCoins(scene, [[3, 1], [4.5, 1], [6, 1], [8, 4], [14, 6], [20.5, 8.5], [25, 1], [27, 1],
+  [32, 3], [32, 6], [39, 11], [45, 1], [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [101, 8], [101, 12], [104, 17]]);
+let coinCount = 0;
 const flags = CHECKPOINTS.map(([x, y]) => {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
   const f = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), new THREE.MeshStandardMaterial({ color: 0x888888, emissive: 0 }));
@@ -92,7 +90,7 @@ const glow = new THREE.PointLight(0xffa050, 0.8, 8); scene.add(glow);
 // dust particles
 const parts = [];
 const pGeo = new THREE.BoxGeometry(0.15, 0.15, 0.15);
-const pMatD = new THREE.MeshBasicMaterial({ color: 0xe8dcff, transparent: true });
+const pMatD = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
 function puff(x, y, n, spread = 3) {
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(pGeo, pMatD.clone());
@@ -212,7 +210,9 @@ function frame(now) {
     if (p.life <= 0) { scene.remove(p.m); p.m.material.dispose(); parts.splice(i, 1); }
   }
 
-  hud.textContent = `Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
+  const got = coins.update(dt, body);
+  if (got) { coinCount += got; puff(body.x + body.w / 2, body.y + 1, 8, 4); }
+  hud.textContent = `● ${coinCount}/${coins.total} · Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +
     `grounded ${body.grounded}  wall ${body.wall}\ncoyote ${pc.coyote.toFixed(3)}  buffer ${pc.buffer.toFixed(3)}\n` +
