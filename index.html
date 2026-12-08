@@ -24,9 +24,12 @@ html,body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-to
 #touch button[data-k=jump]{width:92px;height:92px;background:#ff8a2a99}
 body.touchui #touch{display:flex}body.touchui #help{display:none}
 #dbg{top:60px}
-#power{position:fixed;top:42px;left:14px;font-weight:700;font-size:17px;text-shadow:0 2px 0 #0008;pointer-events:none;display:flex;gap:14px}
-#power b{color:#fff}
-#banner{position:fixed;top:22%;left:50%;transform:translate(-50%,0) scale(.6);font:700 40px Fredoka,sans-serif;opacity:0;pointer-events:none;-webkit-text-stroke:3px #fff;paint-order:stroke fill;text-shadow:0 5px 0 #0003}
+#power{position:fixed;top:44px;left:12px;pointer-events:none;display:flex;flex-direction:column;gap:6px}
+.pw{position:relative;display:flex;align-items:center;gap:8px;background:#fffdf5;color:#2b2b3a;border-radius:999px;padding:4px 12px 4px 4px;font:700 15px Fredoka,sans-serif;box-shadow:0 3px 0 #0002;overflow:hidden;width:max-content}
+.pw i{font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1}
+.pw em{font-style:normal;color:var(--c);font-variant-numeric:tabular-nums;filter:brightness(.8)}
+.pw u{position:absolute;left:0;bottom:0;height:3px;background:var(--c);text-decoration:none}
+#banner{position:fixed;top:22%;left:50%;transform:translate(-50%,0) scale(.6);font:700 34px Fredoka,sans-serif;opacity:0;pointer-events:none;background:#fffdf5;padding:8px 26px;border-radius:999px;box-shadow:0 6px 0 #0002,0 10px 30px #0003;white-space:nowrap}
 #banner.show{animation:ban 1.6s ease-out forwards}
 @keyframes ban{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}12%{opacity:1;transform:translate(-50%,0) scale(1.1)}22%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-20px) scale(1)}}
 #menuBtn{position:fixed;top:10px;right:12px;width:44px;height:44px;border-radius:14px;border:0;background:#fff;color:#2a5a1a;font:700 22px Fredoka,sans-serif;box-shadow:0 4px 0 #0003;cursor:pointer}

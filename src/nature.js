@@ -111,22 +111,32 @@ function flowers(scene, t, rnd, theme) {
 }
 
 function startProps(scene, groundY) {
-  const wood = new THREE.MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.8 });
+  // cartoon picket fence (pointed pickets, two rails, light/dark wood) + a rounded painted signboard
+  const y0 = groundY - 0.9;
+  const light = new THREE.MeshStandardMaterial({ color: 0xe0a464, roughness: 0.75 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x9a5e32, roughness: 0.85 });
   const g = new THREE.Group();
-  for (let i = 0; i < 4; i++) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, 0.18), wood); p.position.set(-8 + i * 1.1, groundY + 0.45 - 0.9, -2.6); g.add(p);
+  const picket = new THREE.CylinderGeometry(0.13, 0.15, 1, 6), cap = new THREE.ConeGeometry(0.15, 0.25, 6);
+  for (let i = 0; i < 7; i++) {
+    const x = -8.6 + i * 0.6, h = 0.95 + (i % 2) * 0.12;
+    const p = new THREE.Mesh(picket, light); p.scale.y = h; p.position.set(x, y0 + h / 2, -2.6); p.rotation.z = (i % 3 - 1) * 0.04; g.add(p);
+    const c = new THREE.Mesh(cap, light); c.position.set(x, y0 + h + 0.12, -2.6); g.add(c);
   }
-  for (const y of [0.25, 0.6]) {
-    const r = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 0.08), wood); r.position.set(-6.35, groundY - 0.9 + y, -2.55); g.add(r);
+  for (const y of [0.3, 0.7]) {
+    const r = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.13, 0.1), dark); r.position.set(-6.8, y0 + y, -2.45); r.rotation.z = (y - 0.5) * 0.03; g.add(r);
   }
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.8, 0.2), wood); post.position.set(-3, groundY - 0.9 + 0.9, -2.6); g.add(post);
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.12), wood); sign.position.set(-2.8, groundY - 0.9 + 1.5, -2.5); g.add(sign);
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 3), wood);
-  tip.rotation.set(Math.PI / 2, 0, -Math.PI / 2); tip.position.set(-1.95, groundY - 0.9 + 1.5, -2.5); g.add(tip);
-  const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.02), arrowMat); shaft.position.set(-2.95, groundY - 0.9 + 1.5, -2.43); g.add(shaft);
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 3), arrowMat);
-  head.rotation.set(Math.PI / 2, 0, -Math.PI / 2); head.position.set(-2.5, groundY - 0.9 + 1.5, -2.43); g.add(head);
+  // signpost: chunky post + board with a dark frame, painted face (canvas texture)
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.9, 8), dark); post.position.set(-3, y0 + 0.95, -2.6); g.add(post);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 0.16), dark); frame.position.set(-3, y0 + 1.6, -2.5); g.add(frame);
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const x = cv.getContext('2d');
+  x.fillStyle = '#f2c07a'; x.fillRect(0, 0, 256, 128);
+  x.strokeStyle = '#d9a05a'; x.lineWidth = 3; for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo(0, 18 + i * 20 + Math.sin(i) * 4); x.bezierCurveTo(80, 10 + i * 20, 170, 26 + i * 20, 256, 16 + i * 20); x.stroke(); }
+  x.fillStyle = '#fff'; x.strokeStyle = '#7a4220'; x.lineWidth = 8; x.lineJoin = 'round';
+  x.font = '700 56px Fredoka, sans-serif'; x.textBaseline = 'middle'; x.strokeText('GO', 34, 66); x.fillText('GO', 34, 66);
+  x.beginPath(); x.moveTo(140, 50); x.lineTo(185, 50); x.lineTo(185, 30); x.lineTo(228, 64); x.lineTo(185, 98); x.lineTo(185, 78); x.lineTo(140, 78); x.closePath(); x.stroke(); x.fill();
+  const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.72), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+  face.position.set(-3, y0 + 1.6, -2.41); g.add(face);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g);
 }

@@ -91,7 +91,7 @@ function generate(n, style) {
       const len = 1.2 + count * step;
       if (!introduced.has(conn)) { // first time: a floor underneath, so a mistake only costs a climb
         introduced.add(conn);
-        const f = Math.max(-1, lo - 2);
+        const f = Math.max(-0.2, lo - 2); // stays above the liquid line
         solids.push([x, -2, len, f + 2]);
       }
       for (let i = 0; i < count; i++) {

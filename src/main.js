@@ -58,7 +58,8 @@ function fitSky() {
   // continues seamlessly, hidden behind the ground anyway
   // never sample outside the image (that smeared the edge pixels); vertical pan happens in frame()
   // liquid levels show the whole picture so its hills sit higher, above the waterline
-  skyTex.repeat.set(Math.min(1, camera.aspect / 3), TH.hazard ? 1 : 0.78);
+  // show the painting at its natural proportions (no extra zoom: stays crisp)
+  skyTex.repeat.set(Math.min(1, camera.aspect / 3), 1);
 }
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
@@ -76,7 +77,7 @@ scene.add(sun, sun.target);
 const DEPTH = 4;
 const terraces = buildPlatforms(scene, solids, TH, DEPTH);
 // liquid hazard filling the pits (lava / sea / bog): touching it sends you back
-const HAZARD_Y = -1.3;
+const HAZARD_Y = -0.5; // pits are filled nearly to the brim
 let hazard = null;
 if (TH.hazard) {
   // [surface, shallow, deep] colours; everything opaque so there are no see-through sorting artefacts
@@ -225,7 +226,8 @@ function clearPower() {
 }
 function showBanner(text, color) {
   const el = document.getElementById('banner');
-  el.textContent = text; el.style.color = '#' + color.toString(16).padStart(6, '0');
+  el.textContent = text; el.style.color = '#fff'; el.style.textShadow = '0 2px 0 #0004';
+  el.style.background = '#' + color.toString(16).padStart(6, '0');
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 
@@ -425,8 +427,12 @@ function frame(now) {
   if (got) { sfx('coin'); coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); }
   fx.update(dt);
   const pw = [];
-  if (power.type) { const P = POWERS[power.type]; pw.push(`<span style="color:#${P.color.toString(16).padStart(6, '0')}">${P.icon} ${P.name} <b>${Math.ceil(power.t)}s</b></span>`); }
-  if (power.shield) pw.push('<span style="color:#7cf5d0">◈ Shield</span>');
+  const hex = c => '#' + c.toString(16).padStart(6, '0');
+  if (power.type) {
+    const P = POWERS[power.type], pct = Math.round(Math.max(0, power.t / P.time) * 50) * 2;
+    pw.push(`<div class="pw" style="--c:${hex(P.color)}"><i>${P.icon}</i><span>${P.name}</span><em>${Math.ceil(power.t)}s</em><u style="width:${pct}%"></u></div>`);
+  }
+  if (power.shield) pw.push(`<div class="pw" style="--c:#2fbf98"><i>◈</i><span>Shield</span></div>`);
   const pwHtml = pw.join(' ');
   if (hudPower.innerHTML !== pwHtml) hudPower.innerHTML = pwHtml;
   hud.textContent = `${levelIdx + 1}. ${LV.name} · ● ${coinCount}/${coins.total} · Checkpoint ${checkpoint + 1}/${CHECKPOINTS.length} · Falls ${deaths}`;
