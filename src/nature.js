@@ -132,7 +132,7 @@ function startProps(scene, groundY) {
 }
 
 // spinning gold coins; returns an updater(dt, body) -> number collected this frame
-export function buildCoins(scene, spots) {
+export function buildCoins(scene, spots, groundAt) {
   // chunky coin: thick bevelled rim, recessed face, raised star emblem on both sides, soft glow
   const R = 0.38;
   const rimGeo = new THREE.TorusGeometry(R - 0.05, 0.07, 10, 28);
@@ -148,9 +148,23 @@ export function buildCoins(scene, spots) {
   const gold = new THREE.MeshStandardMaterial({ color: 0xffd23a, metalness: 0.15, roughness: 0.3, emissive: 0xd99a00, emissiveIntensity: 0.55 });
   const goldDark = new THREE.MeshStandardMaterial({ color: 0xffb81c, metalness: 0.1, roughness: 0.4, emissive: 0xc07800, emissiveIntensity: 0.5 });
   const shine = new THREE.MeshStandardMaterial({ color: 0xfff6c8, metalness: 0.1, roughness: 0.2, emissive: 0xffe070, emissiveIntensity: 0.6 });
+  // soft round blob shadow on the ground under each coin (reads better than a thin shadow-map sliver)
+  const blobTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(0.6, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+  })();
+  const blobGeo = new THREE.PlaneGeometry(1, 1); blobGeo.rotateX(-Math.PI / 2);
   const coins = spots.map(([x, y]) => {
     const m = new THREE.Group();
-    const rim = new THREE.Mesh(rimGeo, gold); rim.castShadow = true; m.add(rim);
+    const rim = new THREE.Mesh(rimGeo, gold); m.add(rim);
+    const gy = groundAt ? groundAt(x, y) : null;
+    let blob = null;
+    if (gy != null && y - gy < 6) {
+      blob = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+      blob.position.set(x, gy + 0.03, 0); blob.renderOrder = 1; blob.userData.gy = gy; scene.add(blob);
+    }
+    m.userData.blob = blob;
     m.add(new THREE.Mesh(faceGeo, goldDark));
     const s1 = new THREE.Mesh(starGeo, shine); m.add(s1);
     const s2 = new THREE.Mesh(starGeo, shine); s2.rotation.y = Math.PI; m.add(s2);
@@ -169,15 +183,18 @@ export function buildCoins(scene, spots) {
           if (d < 6) { const s = Math.min(d, dt * (8 + (6 - d) * 3)); c.x += dx / d * s; c.y += dy / d * s; c.m.position.x = c.x; }
         }
         if (c.got) {
+          if (c.m.userData.blob) c.m.userData.blob.visible = false;
           if (c.m.visible) { c.m.position.y += dt * 6; c.m.scale.multiplyScalar(0.9); if (c.m.scale.x < 0.05) c.m.visible = false; }
           continue;
         }
         c.m.rotation.y = t * 2.4 + c.x * 0.7;
         c.m.position.y = c.y + Math.sin(t * 3 + c.x) * 0.1;
+        const bl = c.m.userData.blob;
+        if (bl) { const k = Math.max(0.3, 1 - (c.m.position.y - bl.userData.gy) * 0.12); bl.scale.setScalar(0.75 * k); bl.material.opacity = k; bl.position.x = c.x; }
         if (Math.abs(b.x + b.w / 2 - c.x) < b.w / 2 + 0.35 && c.y > b.y - 0.35 && c.y < b.y + b.h + 0.35) { c.got = true; n++; }
       }
       return n;
     },
-    reset() { coins.forEach(c => { c.got = false; c.m.visible = true; c.m.scale.setScalar(1); }); },
+    reset() { coins.forEach(c => { c.got = false; c.m.visible = true; if (c.m.userData.blob) c.m.userData.blob.visible = true; c.m.scale.setScalar(1); }); },
   };
 }

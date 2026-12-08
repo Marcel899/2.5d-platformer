@@ -49,7 +49,8 @@ function fitSky() {
   // show the image's landscape band just above the stage; below it the clamped bottom row (grass)
   // continues seamlessly, hidden behind the ground anyway
   // never sample outside the image (that smeared the edge pixels); vertical pan happens in frame()
-  skyTex.repeat.set(Math.min(1, camera.aspect / 3), 0.78);
+  // liquid levels show the whole picture so its hills sit higher, above the waterline
+  skyTex.repeat.set(Math.min(1, camera.aspect / 3), TH.hazard ? 1 : 0.78);
 }
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
@@ -77,7 +78,7 @@ if (TH.hazard) {
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
   const geo = new THREE.PlaneGeometry(400, 26, 320, 6);
-  geo.translate(0, 11.2, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
+  geo.translate(0, 11, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
   geo.userData.base = Float32Array.from(geo.attributes.position.array);
   hazard = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
     color: cTop, emissive: lavaish ? 0xff7a1a : 0x0a3a5a, emissiveIntensity: lavaish ? 0.9 : 0.25, roughness: lavaish ? 0.55 : 0.12, metalness: 0 }));
@@ -94,7 +95,7 @@ if (TH.hazard) {
   bodyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
   depthBody.userData.skipConvert = true;
-  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 - 0.04, 0); scene.add(depthBody);
+  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 - 0.3, 0) // top sits below the lowest wave trough; scene.add(depthBody);
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -104,7 +105,7 @@ function updateHazard(t, dt) {
     const x = b[i * 3];
     p.array[i * 3 + 2] = Math.sin(x * 0.9 + t * 1.8) * 0.08 + Math.sin(x * 2.3 - t * 2.6) * 0.04;
   }
-  p.needsUpdate = true; hazard.geometry.computeVertexNormals();
+  p.needsUpdate = true; // normals stay straight up: even shading everywhere
   if (TH.hazard === 'lava') {
     hazard.material.emissiveIntensity = 0.85 + Math.sin(t * 2.2) * 0.15;
     hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
@@ -119,7 +120,13 @@ function updateHazard(t, dt) {
   }
 }
 buildNature(scene, solids, DEPTH, TH, terraces);
-const coins = buildCoins(scene, LV.coins);
+// top of the highest static solid directly below (x, y), or null
+const groundAt = (x, y) => {
+  let top = null;
+  for (const s of solids) if (!s.hidden && !s.moving && !s.spring && x > s.x && x < s.x + s.w && s.y + s.h <= y && (top === null || s.y + s.h > top)) top = s.y + s.h;
+  return top;
+};
+const coins = buildCoins(scene, LV.coins, groundAt);
 let coinCount = 0, finished = false;
 // goal: tall pole with a big gold flag
 const goal = new THREE.Group();

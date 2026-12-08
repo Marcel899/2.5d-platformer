@@ -73,7 +73,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
       const m = new THREE.Mesh(dripSkirt(s.w + 0.24, long), matDrip);
       m.position.set(-0.12, yb, d / 2 + 0.07); m.castShadow = true; g.add(m);
     }
-    if (opts.sides !== false) for (const [ex, ry] of [[-0.13, -Math.PI / 2], [s.w + 0.13, Math.PI / 2]]) {
+    if (opts.sides !== false && opts.deep) for (const [ex, ry] of [[-0.13, -Math.PI / 2], [s.w + 0.13, Math.PI / 2]]) {
       const m = new THREE.Mesh(dripSkirt(d + 0.24, long), matDrip);
       m.rotation.y = ry; m.position.set(ex, yb, ry < 0 ? -(d + 0.24) / 2 : (d + 0.24) / 2); g.add(m);
     }
@@ -97,12 +97,14 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
 
     // smooth rocky underside for floating pieces
     if (opts.under) {
-      const hh = Math.min(2.4, 0.6 + s.w * 0.3);
-      const ug = new THREE.CylinderGeometry(1, 0.15, 1, 14, 4);
+      // shallow rounded bowl (lower hemisphere), not a deep spike
+      const hh = Math.min(1.1, 0.45 + s.w * 0.1);
+      const ug = new THREE.SphereGeometry(1, 18, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+      ug.translate(0, 0.5, 0);
       const p = ug.attributes.position;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), zz = p.getZ(i);
-        if (y > 0.45) continue;
+        if (y > 0.45 || y < -0.45) continue;
         const n = hash(x, y, zz);
         p.setXYZ(i, x * (0.9 + n * 0.18), y + (n - 0.5) * 0.08, zz * (0.9 + n * 0.18));
       }

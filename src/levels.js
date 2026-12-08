@@ -29,21 +29,21 @@ export const THEMES = {
 
 const level1 = {
   solids: [
-    [-10, -2, 30, 2], [24, -2, 14, 2], [42, -2, 22, 2], [70, -2, 40, 2],
-    [-12, -2, 2, 30, 'invisible'], [108, 15, 2, 20, 'invisible'],
+    [-10, -2, 30, 2], [24, -2, 14, 2], [42, -2, 22, 2], [70, -2, 44, 2],
+    [-12, -2, 2, 30, 'invisible'], [114, -2, 2, 40, 'invisible'],
     [6, 2, 4, 1, 'oneway'], [12, 4, 4, 1, 'oneway'], [18, 6.5, 5, 1],
     [28, 0, 2, 7], [34, 0, 2, 9],
     [36, 9, 6, 1],
     [48, 0, 3, 3], [54, 0, 3, 5],
-    [104, 0, 2, 14], [98, 3, 2, 14],
-    [100, 15, 8, 1],
+    // wall-jump chimney (open at the top) up to the goal ledge
+    [97, 0, 2, 12], [102, 3, 2, 8],
+    [104, 9, 9, 1], // goal ledge, top at 10
   ],
   movers: [[64, 2, 4, 0.6, 'x', 4, 1.2], [80, 1, 3, 0.6, 'y', 4, 1.0], [88, 5, 3, 0.6, 'x', 3, 1.6]],
   checkpoints: [[0, 0], [37, 10], [72, 0]],
-  goal: [106, 16],
-  coins: [[3, 1], [4.5, 1], [6, 1], [8, 4], [14, 6], [20.5, 8.5], [25, 1], [27, 1], [32, 3], [32, 6], [39, 11], [45, 1],
-    [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [101, 8], [101, 12], [104, 17]],
-  enemies: [['walker', 14, 0, 10, 19], ['walker', 60, 0, 57.2, 63.5], ['walker', 90, 0, 84, 96.5]],
+  goal: [110, 10],
+  coins: [[4.5, 1], [8, 4], [20.5, 8.5], [32, 4], [39, 11], [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [100.5, 8], [106, 11.5]],
+  enemies: [['walker', 14, 0, 10, 19], ['walker', 60, 0, 57.2, 63.5], ['walker', 90, 0, 84, 96]],
   boxes: [[2.5, 3.3, 'double'], [44.5, 3.3, 'speed'], [74, 3.3, 'magnet'], [92, 3.3, 'star'], [26, 3.3, 'shield']],
 };
 
@@ -75,9 +75,19 @@ function generate(n, style) {
     // terrain height of the next section (steps up/down keep it lively)
     let next = top;
     if (r() < style.hills) next = Math.max(style.islands ? -1 : 0, Math.min(4, top + [-2, -1, 1, 1, 2][Math.floor(r() * 5)]));
-    const conn = k === 0 ? 'gap' : weighted(style.conn);
+    let conn = k === 0 ? 'gap' : weighted(style.conn);
+    // later levels swap some plain gaps for a two-platform moving crossing
+    if (k > 1 && conn === 'gap' && r() < 0.1 + diff * 0.4) conn = 'double';
+    if (conn === 'double') {
+      const lo = Math.min(top, next);
+      movers.push([x + 1.2, lo - 0.3, 2.6, 0.6, 'y', 1.2, 1.2 + r() * 0.4]);
+      movers.push([x + 6, lo + 0.3, 2.6, 0.6, 'x', 1.2, 1.1 + r() * 0.5]);
+      coins.push([x + 7.3, lo + 2.2]);
+      x += 10;
+      next = Math.min(next, lo + 1);
+    }
     const low = Math.min(top, next);
-    if (conn === 'moverX') {
+    if (conn === 'double') { /* built above */ } else if (conn === 'moverX') {
       const gap = 7 + r() * 2;
       movers.push([x + gap / 2 - 1.5, low - 0.4, 3, 0.6, 'x', gap / 2 - 2, 1 + r() * 0.5]);
       coins.push([x + gap / 2, low + 1.6]);
@@ -138,7 +148,7 @@ function generate(n, style) {
   solids.push([x + 10.5, -2, 2, 40, 'invisible']);
   coins.push([x + 1.25, top + 2.6]);
   // keep coins sparse: every other one, so each feels like a small reward
-  return { solids, movers, checkpoints, coins: coins.filter((_, i) => i % 2 === 0), enemies, boxes, goal: [x + 8, top + 1] };
+  return { solids, movers, checkpoints, coins: coins.filter((_, i) => i % 3 === 0), enemies, boxes, goal: [x + 8, top + 1] };
 }
 
 const ORDER = [

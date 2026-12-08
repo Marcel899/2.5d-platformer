@@ -23,10 +23,16 @@ export function createCheckpoints(scene, list, fx) {
     }
     const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.06, 6), metal); bottom.position.y = -0.2; lan.add(bottom);
     // waving banner (segmented plane, animated)
-    const flagGeo = new THREE.PlaneGeometry(0.8, 0.5, 10, 2);
-    flagGeo.translate(0.4, 0, 0); flagGeo.userData.base = Float32Array.from(flagGeo.attributes.position.array);
+    // pennant: a triangle sewn onto the pole along its whole edge, under a round finial
+    const flagGeo = new THREE.BufferGeometry(), fv = [], fi = [], N = 10;
+    for (let i = 0; i <= N; i++) { const u = i / N, x = u * 0.85, hh = 0.32 * (1 - u) + 0.01; fv.push(x, hh, 0, x, -hh, 0); }
+    for (let i = 0; i < N; i++) { const a = i * 2; fi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    flagGeo.setAttribute('position', new THREE.Float32BufferAttribute(fv, 3)); flagGeo.setIndex(fi); flagGeo.computeVertexNormals();
+    flagGeo.userData.base = Float32Array.from(fv);
     const flagMat = std(0x8a8a94, { side: THREE.DoubleSide, roughness: 0.8 });
-    const flag = new THREE.Mesh(flagGeo, flagMat); flag.position.set(-0.05, 2.1, 0); flag.rotation.y = Math.PI; g.add(flag);
+    const flag = new THREE.Mesh(flagGeo, flagMat); flag.position.set(-0.06, 2.55, 0); flag.rotation.y = Math.PI; g.add(flag);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), std(0xffc94a, { metalness: 0.3 })); finial.position.y = 3.05; g.add(finial);
+    arm.position.y = 2.75; lan.position.y = 2.35;
     const light = new THREE.PointLight(0xffc070, 0, 5); light.position.copy(lan.position); g.add(light);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     g.position.set(x + 0.4, y, -1.1); scene.add(g);
