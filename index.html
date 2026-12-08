@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Lantern Run</title>
 <meta name="claude:search" content="A browser-playable 2.5D platformer rendered in 3D with side-on gameplay. Run, jump, wall-jump and dash across floating stone platforms at dusk, with moving and one-way platforms and checkpoints. Tight, responsive movement with coyote time and jump buffering, like classic precision platformers.">
 <style>
@@ -15,10 +16,13 @@ canvas{display:block}
 #hud{position:fixed;top:12px;left:14px;font-weight:700;font-size:20px;text-shadow:0 2px 0 #0008;pointer-events:none}
 #dbg{position:fixed;top:12px;right:14px;font:13px/1.4 ui-monospace,monospace;background:#0007;padding:8px 10px;border-radius:8px;display:none;white-space:pre}
 #help{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);background:#0006;padding:6px 14px;border-radius:999px;font-size:14px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
-#touch{position:fixed;inset:auto 0 48px 0;display:none;justify-content:space-between;padding:0 16px;pointer-events:none}
-#touch div{display:flex;gap:12px;pointer-events:auto}
-#touch button{width:64px;height:64px;border-radius:50%;border:2px solid #fff6;background:#fff2;color:#fff;font:700 20px Fredoka,sans-serif;touch-action:none}
-@media (pointer:coarse){#touch{display:flex}#help{display:none}}
+html,body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#touch{position:fixed;inset:auto 0 calc(24px + env(safe-area-inset-bottom)) 0;display:none;justify-content:space-between;padding:0 calc(20px + env(safe-area-inset-left));pointer-events:none;z-index:5}
+#touch div{display:flex;gap:16px;align-items:flex-end;pointer-events:auto}
+#touch button{width:78px;height:78px;border-radius:50%;border:3px solid #fffa;background:#0004;color:#fff;font:700 26px Fredoka,sans-serif;touch-action:none;box-shadow:0 4px 0 #0003;-webkit-tap-highlight-color:transparent}
+#touch button.on{background:#fff6;transform:translateY(3px)}
+#touch button[data-k=jump]{width:92px;height:92px;background:#ff8a2a99}
+body.touchui #touch{display:flex}body.touchui #help{display:none}
 #dbg{top:60px}
 #power{position:fixed;top:42px;left:14px;font-weight:700;font-size:17px;text-shadow:0 2px 0 #0008;pointer-events:none;display:flex;gap:14px}
 #power b{color:#fff}

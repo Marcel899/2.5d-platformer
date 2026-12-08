@@ -141,7 +141,8 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   const TD = 9, tz = -DEPTH / 2 - TD / 2 - 0.5;
   for (const s of solids) {
     if (s.hidden || !isGround(s) || s.w < 4) continue;
-    const t = { x: s.x - 0.3, y: s.y - 0.9, w: s.w + 0.6, h: s.h };
+    // flush with the playfield (a hair lower to avoid z-fighting) so the ground reads as one deep slab
+    const t = { x: s.x, y: s.y - 0.04, w: s.w, h: s.h };
     block(t, TD, tz, { deep: true, front: false, sides: false });
     terraces.push({ x: t.x, w: t.w, top: t.y + t.h, z0: tz - TD / 2, z1: tz + TD / 2 });
   }

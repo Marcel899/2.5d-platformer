@@ -87,7 +87,7 @@ export function createPowerBoxes(scene, list, fx) {
     const band = new THREE.Mesh(ribbonC, rib); band.scale.set(0.01, 1, 0.01); g.add(band); band.visible = false;
     for (const s of [-1, 1]) { const bw = new THREE.Mesh(bowGeo, rib); bw.position.set(s * 0.12, 0.5, 0); bw.rotation.y = Math.PI / 2; bw.rotation.x = s * 0.5; g.add(bw); }
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.03, 6, 32), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.6 }));
-    halo.rotation.x = Math.PI / 2; halo.position.y = -0.55; g.add(halo);
+    halo.rotation.x = Math.PI / 2; halo.position.y = -0.41; g.add(halo);
     g.position.set(x, y, 0); scene.add(g);
     return { g, x, y, type, open: false, t: Math.random() * 6, pop: 0, halo };
   });
@@ -101,8 +101,9 @@ export function createPowerBoxes(scene, list, fx) {
           if (b.g.visible) { b.pop += dt; b.g.scale.setScalar(Math.max(0.01, 1 + b.pop * 3 - b.pop * b.pop * 25)); b.g.rotation.y += dt * 20; if (b.pop > 0.3) b.g.visible = false; }
           continue;
         }
-        b.g.position.y = b.y + Math.sin(b.t * 2) * 0.12;
-        b.g.rotation.y = Math.sin(b.t * 0.9) * 0.6;
+        b.g.position.y = b.y; // sits on the ground; only wiggles a little
+        b.g.rotation.y = Math.sin(b.t * 0.9) * 0.25;
+        b.g.rotation.z = Math.sin(b.t * 7) * (Math.sin(b.t * 0.8) > 0.85 ? 0.08 : 0);
         b.halo.scale.setScalar(1 + Math.sin(b.t * 3) * 0.08);
         if (Math.random() < dt * 2) fx.sparkle(b.x + (Math.random() - 0.5), b.g.position.y + (Math.random() - 0.3), 1, POWERS[b.type].color);
         const cx = p.x + p.w / 2;

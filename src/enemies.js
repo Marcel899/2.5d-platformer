@@ -45,19 +45,27 @@ function makeWalker() {
 
 function makeFlyer() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const skin = std(0x8a4ee0);
-  const b = new THREE.Mesh(sphere(0.42, 20, 14), skin); b.position.y = 0.45; b.castShadow = true; body.add(b);
-  for (let i = 0; i < 3; i++) { // stripes
-    const st = new THREE.Mesh(new THREE.TorusGeometry(0.4 - Math.abs(i - 1) * 0.06, 0.035, 6, 24), std(0xffd23a));
-    st.rotation.y = Math.PI / 2; st.position.set(-0.12 + i * 0.12, 0.45, 0); st.scale.set(1, 1, 1); body.add(st);
-  }
+  // round, fuzzy-looking bee: painted stripes (vertex colours), stubby antennae, big soft wings on the back
+  const skin = std(0xffffff, { vertexColors: true, roughness: 0.6 });
+  const bg = sphere(0.44, 28, 20), bp = bg.attributes.position, bc = [];
+  const yel = new THREE.Color(0xffc22a).convertSRGBToLinear(), dark = new THREE.Color(0x3a2418).convertSRGBToLinear();
+  for (let i = 0; i < bp.count; i++) { const c = Math.sin(bp.getX(i) * 14) > 0.35 && bp.getX(i) < 0.05 ? dark : yel; bc.push(c.r, c.g, c.b); }
+  bg.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
+  const b = new THREE.Mesh(bg, skin); b.scale.set(1.15, 0.95, 0.95); b.position.y = 0.45; b.castShadow = true; body.add(b);
+  b.userData.skipConvert = true;
   const pupils = eyes(body, 0.55, 0.32, 0.14, 0.11, -0.3);
-  const sting = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 8), std(0x2a1420));
-  sting.rotation.x = Math.PI; sting.position.set(0, 0.02, 0); body.add(sting);
-  const wm = std(0xffffff, { transparent: true, opacity: 0.75, roughness: 0.2 });
+  const dk = std(0x3a2418);
+  for (const s of [-1, 1]) {
+    const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), dk);
+    ant.position.set(0.2, 0.92, s * 0.12); ant.rotation.set(s * 0.4, 0, -0.4); body.add(ant);
+    const tip = new THREE.Mesh(sphere(0.06, 10, 8), dk); tip.position.set(0.27, 1.06, s * 0.18); body.add(tip);
+  }
+  const sting = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 10), dk);
+  sting.rotation.z = Math.PI / 2; sting.position.set(-0.6, 0.42, 0); body.add(sting);
+  const wm = std(0xeaf8ff, { emissive: 0x88aacc, emissiveIntensity: 0.25, roughness: 0.3 });
   const wings = [-1, 1].map(s => {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.25, 0.78, -0.05);
-    const w = new THREE.Mesh(sphere(0.32, 12, 8), wm); w.scale.set(1, 0.18, 0.5); w.position.x = s * 0.3; pivot.add(w);
+    const pivot = new THREE.Group(); pivot.position.set(-0.05, 0.82, s * 0.12);
+    const w = new THREE.Mesh(sphere(0.3, 14, 10), wm); w.scale.set(0.75, 0.08, 1); w.position.z = s * 0.28; pivot.add(w);
     body.add(pivot); return pivot;
   });
   Object.assign(g.userData, { body, wings, pupils, skin });
@@ -115,9 +123,12 @@ export function createEnemies(scene, fx, defs) {
           const target = near ? THREE.MathUtils.clamp(px, e.x0 - 3.5, e.x0 + 3.5) : e.x0;
           e.x += THREE.MathUtils.clamp(target - e.x, -1, 1) * 1.6 * dt;
           e.y = e.y0 + Math.sin(e.t * 1.8) * 1.2;
-          ud.wings.forEach((w, i) => { w.rotation.z = Math.sin(e.t * 30) * 0.7 * (i ? -1 : 1); });
-          e.m.rotation.y = THREE.MathUtils.clamp((px - e.x) * 0.2, -0.6, 0.6);
-          ud.body.rotation.z = Math.sin(e.t * 2) * 0.1;
+          ud.wings.forEach((w, i) => { w.rotation.x = Math.sin(e.t * 45) * 0.45 * (i ? 1 : -1); });
+          const face = px > e.x ? 1 : -1;
+          e.face = (e.face ?? face) + (face - (e.face ?? face)) * Math.min(1, dt * 6);
+          e.m.scale.x = e.face >= 0 ? 1 : -1; e.m.rotation.y = 0.3 * e.face; // tail points away from you
+          ud.body.rotation.z = Math.sin(e.t * 3) * 0.08;
+          ud.body.position.y = Math.sin(e.t * 9) * 0.04;
         }
         // eyes track the player
         ud.pupils.forEach(pu => { pu.position.x = THREE.MathUtils.clamp((px - e.x) * 0.02, -0.03, 0.03); });

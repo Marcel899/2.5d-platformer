@@ -48,8 +48,8 @@ function fitSky() {
   sky.scale.set(w, h, 1);
   // show the image's landscape band just above the stage; below it the clamped bottom row (grass)
   // continues seamlessly, hidden behind the ground anyway
-  skyTex.repeat.set(Math.min(1, camera.aspect / 3), 1);
-  skyTex.offset.y = -0.2;
+  // never sample outside the image (that smeared the edge pixels); vertical pan happens in frame()
+  skyTex.repeat.set(Math.min(1, camera.aspect / 3), 0.78);
 }
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
@@ -75,7 +75,9 @@ if (TH.hazard) {
   const [cTop, cMid, cDeep] = { lava: [0xffb02e, 0xff5212, 0x8a1400], water: [0x7fe3ff, 0x2fb0f0, 0x0a4a9a], bog: [0x8aa640, 0x4e6a24, 0x1e2a10] }[TH.hazard];
   const lin = h => new THREE.Color(h).convertSRGBToLinear();
   // rolling surface: a strip of vertices displaced by travelling waves every frame
-  const geo = new THREE.PlaneGeometry(400, 3.6, 320, 3);
+  // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
+  const geo = new THREE.PlaneGeometry(400, 26, 320, 6);
+  geo.translate(0, 11.2, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
   geo.userData.base = Float32Array.from(geo.attributes.position.array);
   hazard = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
     color: cTop, emissive: lavaish ? 0xff7a1a : 0x0a3a5a, emissiveIntensity: lavaish ? 0.9 : 0.25, roughness: lavaish ? 0.55 : 0.12, metalness: 0 }));
@@ -169,7 +171,13 @@ const enemies = createEnemies(scene, fx, LV.enemies);
 let hurtCool = 0;
 const posts = createCheckpoints(scene, CHECKPOINTS, fx);
 posts.activate(0, true);
-const powerBoxes = createPowerBoxes(scene, LV.boxes || [], fx);
+// gift boxes rest on whatever solid is under them
+const groundedBoxes = (LV.boxes || []).map(([x, y, k]) => {
+  let top = -Infinity;
+  for (const s of solids) if (!s.hidden && !s.moving && x > s.x + 0.2 && x < s.x + s.w - 0.2 && s.y + s.h <= y + 0.5) top = Math.max(top, s.y + s.h);
+  return top > -Infinity ? [x, top + 0.43, k] : null;
+}).filter(Boolean);
+const powerBoxes = createPowerBoxes(scene, groundedBoxes, fx);
 
 // ---------- power-ups: one active at a time (shield stacks on top until it blocks a hit)
 const power = { type: null, t: 0, shield: false };
@@ -212,10 +220,16 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
+// touch pad shows on any touch screen (iPad included) and hides while a hardware keyboard is used
+const setTouch = on => document.body.classList.toggle('touchui', on);
+if (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) setTouch(true);
+addEventListener('touchstart', () => setTouch(true), { passive: true });
+addEventListener('keydown', e => { if (!e.code.startsWith('F')) setTouch(false); });
 document.querySelectorAll('#touch button').forEach(b => {
   const k = 'T_' + b.dataset.k;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); keys.add(k); if (k === 'T_jump') jumpPressed = true; if (k === 'T_dash') dashPressed = true; });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => b.addEventListener(t, () => keys.delete(k)));
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); keys.add(k); if (k === 'T_jump') jumpPressed = true; if (k === 'T_dash') dashPressed = true; });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { keys.delete(k); b.classList.remove('on'); }));
+  b.addEventListener('contextmenu', e => e.preventDefault());
 });
 const any = (...c) => c.some(k => keys.has(k));
 function readInput() {
@@ -287,7 +301,7 @@ function fixedStep() {
     sfx('spring'); body.vy = 24; body.grounded = false; pc.jumping = false; pc.canDash = true; squash = 1.5;
     body.ground.squish = 0.25; fx.ring(body.x + body.w / 2, body.y + 0.2, 0xff4f6e, 2.5); fx.dust(body.x + body.w / 2, body.y, 8, 3);
   }
-  if (hazard && body.y < HAZARD_Y + 0.2) {
+  if (hazard && !body.grounded && body.y < HAZARD_Y - 0.1) {
     sfx('splash');
     fx.dust(body.x + body.w / 2, HAZARD_Y + 0.2, 16, 5, TH.hazard === 'lava' ? 0xff8a3a : 0xdff6ff); respawn();
   }
@@ -364,6 +378,7 @@ function frame(now) {
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
   skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
+  skyTex.offset.y = THREE.MathUtils.clamp(0.02 + camY * 0.012, 0, 1 - skyTex.repeat.y); // gentle parallax going up
   for (const s of solids) if (s.spring) {
     s.squish = Math.max(0, (s.squish || 0) - dt);
     s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
