@@ -54,6 +54,17 @@ skyTex.encoding = THREE.sRGBEncoding;
 const SKY_DIST = 120;
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
+{ // aerial-perspective veil over every painting: hazy (fog-coloured) toward the horizon, deeper at the top,
+  // so the backdrop reads as distant scenery instead of a flat picture
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d');
+  const fc = '#' + new THREE.Color(TH.fog).getHexString(), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, 'rgba(10,30,80,0.18)'); g.addColorStop(0.35, 'rgba(0,0,0,0)');
+  g.addColorStop(0.62, fc + '00'); g.addColorStop(0.85, fc + '88'); g.addColorStop(1, fc + 'bb');
+  x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+  const air = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false, depthTest: false }));
+  air.renderOrder = -9; air.position.z = 0.02; sky.add(air);
+}
 if (TH.haze) { // milky white veil over the painting (airy sky levels)
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: TH.haze, fog: false, depthWrite: false, depthTest: false }));
   veil.renderOrder = -9; veil.position.z = -SKY_DIST + 1; sky.add(veil); veil.position.z = 0.01; veil.scale.set(1, 1, 1);
@@ -129,6 +140,11 @@ if (TH.hazard) {
   depthBody.userData.skipConvert = true;
   // top sits just below the lowest wave trough
   depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2 + 0.02, 0); scene.add(depthBody);
+  // bright rim along the front edge where the surface turns down (foam on water, hot crust glow on lava)
+  if (TH.hazard !== 'bog') {
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(400, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: TH.hazard === 'lava' ? 0xffe27a : 0xf2fdff }));
+    rim.position.set(150, HAZARD_Y + 0.08, 1.97); scene.add(rim); hazard.userData.rim = rim;
+  }
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -144,6 +160,7 @@ function updateHazard(t, dt) {
   const [st, bt] = hazard.userData.texs || []; const sp = TH.hazard === 'lava' ? 0.015 : 0.04;
   if (st) { st.offset.x = t * sp; st.offset.y = Math.sin(t * 0.3) * 0.05; }
   if (bt) bt.offset.y = t * sp * 2;
+  if (hazard.userData.rim) hazard.userData.rim.position.y = HAZARD_Y + 0.12 + Math.sin(t * 1.8) * 0.03;
   if (TH.hazard === 'lava') {
     hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
     // embers drifting up out of the pits that are on screen
@@ -211,7 +228,7 @@ let blinkT = 2, runPhase = 0;
 // particles + enemies
 const fx = createFX(scene);
 const puff = (x, y, n, spread = 3) => fx.dust(x, y, n, spread);
-const enemies = createEnemies(scene, fx, LV.enemies);
+const enemies = createEnemies(scene, fx, LV.enemies, sfx);
 let hurtCool = 0;
 const posts = createCheckpoints(scene, CHECKPOINTS, fx);
 posts.activate(0, true);
@@ -362,10 +379,10 @@ function fixedStep() {
     if (ev === 'jump') { sfx('jump'); squash = 1.35; puff(body.x + body.w / 2, body.y, 6); }
     if (ev === 'walljump') { sfx('walljump'); squash = 1.3; puff(body.x + (pc.lastWall > 0 ? body.w : 0), body.y + 0.6, 8); }
     if (ev === 'land') { // impact scales with how hard you came down
-      const k = THREE.MathUtils.clamp(-prevVy / 18, 0.3, 1.3);
-      sfx('land'); squash = 1 - 0.4 * k; puff(body.x + body.w / 2, body.y, Math.round(6 + 10 * k), 2 + 3 * k);
-      fx.ring(body.x + body.w / 2, body.y + 0.1, 0xffffff, 1.2 + 1.6 * k);
-      if (k > 1) { camShake = 0.12; fx.sparkle(body.x + body.w / 2, body.y + 0.2, 6, 0xffffff); }
+      const k = THREE.MathUtils.clamp(-prevVy / 30, 0.2, 0.7);
+      sfx('land'); squash = 1 - 0.3 * k; puff(body.x + body.w / 2, body.y, Math.round(4 + 6 * k), 1.5 + 2 * k);
+      fx.ring(body.x + body.w / 2, body.y + 0.1, 0xffffff, 1 + k);
+      if (k >= 0.7) camShake = 0.05;
     }
     if (ev === 'dash') { sfx('dash'); puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
   }

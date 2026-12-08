@@ -17,7 +17,7 @@ export const THEMES = {
     trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: null, tint: 0xa8b880, hazard: 'bog' },
   snow:   { label: 'Snow', skyImg: 'sky-snow.webp',    bg: 0xdbeaf5, fog: 0xe6f0fa, sky: 0xd0e8ff, grass: 0xf4f8ff, drip: 0xd6e6f5, dirt: 0x7d8fa8, under: 0x5f6f88, sun: 0xf0f6ff, sunI: 1.3, hemiS: 0xe0f0ff, hemiG: 0x8090a8, hemiI: 0.85,
     trees: 'bare', bushes: true, grassTufts: false, rocks: true, flower: null, tint: 0xe6f2ff },
-  candy:  { label: 'Candy',   bg: 0xffc6e6, fog: 0xffe0f0, sky: 0xffa8dc, grass: 0xff8ac8, drip: 0xff62b0, dirt: 0xfff0e0, under: 0xe8c0a8, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f0, hemiG: 0xc08aa0, hemiI: 0.8,
+  candy:  { label: 'Candy', skyImg: 'sky-candy.webp',   bg: 0xffc6e6, fog: 0xffe0f0, sky: 0xffa8dc, grass: 0xff8ac8, drip: 0xff62b0, dirt: 0xfff0e0, under: 0xe8c0a8, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f0, hemiG: 0xc08aa0, hemiI: 0.8,
     trees: 'green', bushes: true, grassTufts: false, rocks: false, flower: 0xff62b0, tint: 0xffb8e0 },
   night:  { label: 'Night',   bg: 0x1c2448, fog: 0x27305a, sky: 0x3040a0, grass: 0x3a9a5a, drip: 0x2c7a48, dirt: 0x6a4a5a, under: 0x4a3448, sun: 0x9fb4ff, sunI: 0.9, hemiS: 0x6070c0, hemiG: 0x202040, hemiI: 0.65,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xbfd0ff, tint: 0x8898d8 },
@@ -43,7 +43,7 @@ const level1 = {
   checkpoints: [[0, 0], [37, 10], [72, 0]],
   goal: [110, 10],
   coins: [[4.5, 1], [8, 4], [20.5, 8.5], [32, 4], [39, 11], [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [100.5, 8], [106, 11.5]],
-  enemies: [['walker', 14, 0, 10, 19], ['walker', 60, 0, 57.2, 63.5], ['walker', 90, 0, 84, 96]],
+  enemies: [['walker', 14, 0, 10, 19], ['walker', 60, 0, 57.2, 63.5], ['walker', 90, 0, 84, 96], ['shooter', 76, 0]],
   boxes: [[2.5, 3.3, 'double'], [44.5, 3.3, 'speed'], [74, 3.3, 'magnet'], [92, 3.3, 'star'], [26, 3.3, 'shield']],
 };
 
@@ -74,7 +74,7 @@ function generate(n, style) {
   const sections = 10 + Math.floor(n / 2);
   const boxes = [], spikes = [], fires = [], ice = !!style.ice;
   const spd = 1 + diff * 0.5; // movers get faster in later levels
-  const introduced = new Set(); let sinceCp = 0;
+  const introduced = new Set(); let sinceCp = 0, shooters = 0;
   // Introduce -> teach -> challenge: a trap mechanic is rare early in the level and common late,
   // and its very first appearance is built over a safe floor.
   const allowTrap = (k, kind) => k >= 2 && r() < 0.3 + (k / sections) * 0.7 + diff * 0.2;
@@ -176,6 +176,9 @@ function generate(n, style) {
     }
     if (!blocked && w >= 7 && k > 0 && enemyCount < 3 + Math.round(diff * 3) && r() < 0.2 + diff * 0.3) {
       enemies.push(['walker', x + w / 2, next, x + 1, x + w - 1]); enemyCount++;
+    }
+    if (blocked !== true && blocked !== 'trap' && w >= 7 && k > 1 && shooters < 3 && r() < 0.35 + diff * 0.3) { shooters++;
+      enemies.push(['shooter', x + w - 1.6, next]); // guards the far end of the section
     }
     if (!blocked && w >= 8 && k % 4 === 2) for (let i = -1; i <= 1; i++) coins.push([x + w / 2 + i * 0.9, next + 1]); // short row on open ground
     const cpEvery = diff > 0.6 ? 4 : 3; // fewer checkpoints in hard levels

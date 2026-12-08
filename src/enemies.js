@@ -82,13 +82,49 @@ function makeFlyer() {
   return g;
 }
 
-// defs: ['walker', x, y, minX, maxX] | ['flyer', x, y]
-export function createEnemies(scene, fx, defs) {
+// shooter ("Spitter"): potted bulb plant with a snout. Stays put, swells up, then spits a glowing seed at you.
+function makeShooter() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.45, 16), std(0xc8643a, { roughness: 0.8 })); pot.position.y = 0.22; pot.castShadow = true; g.add(pot);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 20), std(0xa84e2a)); lip.rotation.x = Math.PI / 2; lip.position.y = 0.45; g.add(lip);
+  const skin = std(0x4fbf4a, { roughness: 0.55 });
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.35, 8), std(0x3a9a3a)); stem.position.y = 0.6; g.add(stem);
+  const head = new THREE.Mesh(sphere(0.42, 22, 16), skin); head.position.y = 0.98; head.castShadow = true; body.add(head);
+  for (let i = 0; i < 5; i++) { // pale spots
+    const a = i * 1.3, sp = new THREE.Mesh(sphere(0.07, 8, 6), std(0xc8f0a0));
+    sp.position.set(Math.cos(a) * 0.36, 0.98 + Math.sin(i * 2.1) * 0.2, Math.sin(a) * 0.36 - 0.05); body.add(sp);
+  }
+  const snout = new THREE.Group(); snout.position.set(0.32, 0.95, 0.12); body.add(snout);
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.3, 14, 1, true), std(0x3a9a3a, { side: THREE.DoubleSide })); tube.rotation.z = -Math.PI / 2; tube.position.x = 0.1; snout.add(tube);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.12, 14), new THREE.MeshBasicMaterial({ color: 0x1a0a10 })); hole.rotation.y = Math.PI / 2; hole.position.x = 0.24; snout.add(hole);
+  for (const s of [-1, 1]) { // leaves on the pot
+    const leaf = new THREE.Mesh(sphere(0.18, 10, 6), std(0x3a9a3a)); leaf.scale.set(1.4, 0.25, 0.7); leaf.position.set(s * 0.3, 0.55, 0.1); leaf.rotation.z = s * 0.5; g.add(leaf);
+  }
+  const pupils = eyes(body, 1.12, 0.32, 0.15, 0.11, -0.25);
+  Object.assign(g.userData, { body, pupils, skin, head, snout });
+  return g;
+}
+
+// defs: ['walker', x, y, minX, maxX] | ['flyer', x, y] | ['shooter', x, y]
+export function createEnemies(scene, fx, defs, sfx) {
   const list = defs.map(([kind, x, y, a, b]) => {
-    const m = kind === 'walker' ? makeWalker() : makeFlyer(); scene.add(m);
-    return { kind, x, y, x0: x, y0: y, a, b, dir: -1, w: 0.9, h: kind === 'walker' ? 0.85 : 0.85, alive: true, m,
-      t: Math.random() * 6, squish: 0, state: 'patrol', stateT: 0, vy: 0, hop: 0 };
+    const m = kind === 'walker' ? makeWalker() : kind === 'shooter' ? makeShooter() : makeFlyer(); scene.add(m);
+    return { kind, x, y, x0: x, y0: y, a, b, dir: -1, w: 0.9, h: kind === 'shooter' ? 1.35 : 0.85, alive: true, m,
+      t: Math.random() * 6, squish: 0, state: 'patrol', stateT: 0, vy: 0, hop: 0, cool: 1.5 + Math.random() };
   });
+  // seed projectiles (pooled)
+  const seedGeo = new THREE.SphereGeometry(0.16, 12, 8), seedMat = new THREE.MeshBasicMaterial({ color: 0xffb02e });
+  const seeds = Array.from({ length: 12 }, () => {
+    const m = new THREE.Mesh(seedGeo, seedMat); m.visible = false; scene.add(m);
+    const glow = new THREE.Mesh(seedGeo, new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.35, depthWrite: false })); glow.scale.setScalar(1.8); m.add(glow);
+    return { m, live: false, x: 0, y: 0, vx: 0, vy: 0, t: 0 };
+  });
+  const fire = (x, y, tx, ty) => {
+    const s = seeds.find(q => !q.live); if (!s) return;
+    const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 1, v = 6.5;
+    Object.assign(s, { live: true, x, y, vx: dx / d * v, vy: dy / d * v, t: 3.5 }); s.m.visible = true;
+    fx.poof(x, y, 0x9be07a); sfx && sfx('dash');
+  };
   return {
     // p: player body; opts.invincible kills on touch. Returns 'stomp' | 'hit' | 'bonk' | null
     update(dt, p, opts = {}) {
@@ -128,6 +164,20 @@ export function createEnemies(scene, fx, defs) {
           ud.body.scale.set(1, 1 + Math.sin(e.t * 10) * 0.03, 1);
           e.m.rotation.y = e.dir > 0 ? 0.6 : -0.6;
           ud.skin.emissive.setHex(e.state === 'charge' ? 0x401000 : 0x000000);
+        } else if (e.kind === 'shooter') {
+          // face the player; when in range: swell up (warning), then spit a seed
+          const face = px > e.x ? 1 : -1; e.m.scale.x = face; e.m.rotation.y = 0.25 * face;
+          const inRange = Math.abs(px - e.x) < 13 && Math.abs(p.y - e.y) < 6;
+          e.cool -= dt;
+          const warn = inRange && e.cool < 0.45;
+          const sw = warn ? 1 + (0.45 - Math.max(0, e.cool)) * 0.5 : 1;
+          ud.head.scale.set(sw, sw * (1 + Math.sin(e.t * 3) * 0.03), sw);
+          ud.skin.emissive.setHex(warn && Math.floor(e.t * 16) % 2 ? 0x502000 : 0x000000);
+          if (e.cool <= 0) {
+            if (inRange) fire(e.x + face * 0.6, e.y + 0.97, px, p.y + p.h / 2);
+            e.cool = 2.4;
+          }
+          ud.snout.scale.x = 1 + Math.max(0, e.cool - 2.2) * 2; // recoil puff
         } else {
           // drift toward the player (bounded) and bob
           const target = near ? THREE.MathUtils.clamp(px, e.x0 - 3.5, e.x0 + 3.5) : e.x0;
@@ -156,9 +206,19 @@ export function createEnemies(scene, fx, defs) {
           } else if (!res) res = 'hit';
         }
       }
+      // seeds fly straight; touching one hurts (invincible players shatter them)
+      for (const s of seeds) {
+        if (!s.live) continue;
+        s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.m.position.set(s.x, s.y, 0); s.m.rotation.z += dt * 8;
+        if (Math.random() < dt * 20) fx.ember(s.x, s.y);
+        const hitP = Math.abs(s.x - px) < p.w / 2 + 0.15 && s.y > p.y - 0.15 && s.y < p.y + p.h + 0.15;
+        if (hitP) { s.live = false; s.m.visible = false; fx.poof(s.x, s.y, 0xffb02e); if (!opts.invincible && !res) res = 'hit'; }
+        else if (s.t <= 0) { s.live = false; s.m.visible = false; fx.poof(s.x, s.y, 0xffe27a); }
+      }
       return res;
     },
     reset() {
+      for (const s of seeds) { s.live = false; s.m.visible = false; }
       for (const e of list) {
         Object.assign(e, { x: e.x0, y: e.y0, alive: true, squish: 0, dir: -1, state: 'patrol', knock: false, vy: 0 });
         e.m.visible = true; e.m.scale.set(1, 1, 1); e.m.rotation.z = 0;
