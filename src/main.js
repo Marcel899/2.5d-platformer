@@ -113,7 +113,7 @@ if (TH.hazard) {
   const TILE = TH.hazard === 'lava' ? 3.5 : 7; // world units per texture tile
 const texFile = { lava: 'lava3.jpg', water: 'water2.jpg', bog: 'bog' }[TH.hazard];
   // swamp: painted on a canvas (murky green, light scum swirls, bubbles, little lily pads); tiles seamlessly
-  const bogCanvas = TH.hazard === 'bog' && (() => {
+  const bogPaint = pads => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
     x.fillStyle = '#5f7f2c'; x.fillRect(0, 0, 256, 256);
     let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -125,12 +125,14 @@ const texFile = { lava: 'lava3.jpg', water: 'water2.jpg', bog: 'bog' }[TH.hazard
       wrap((dx, dy) => { x.beginPath(); x.arc(px + dx, py + dy, rr, a0, a0 + 2.5); x.stroke(); }); }
     for (let i = 0; i < 18; i++) { const px = r() * 256, py = r() * 256, rr = 2 + r() * 4;
       wrap((dx, dy) => { x.fillStyle = 'rgba(220,235,170,0.6)'; x.beginPath(); x.arc(px + dx, py + dy, rr, 0, 7); x.fill(); }); }
-    for (let i = 0; i < 5; i++) { const px = r() * 256, py = r() * 256, rr = 10 + r() * 8, a = r() * 6;
+    if (pads) for (let i = 0; i < 5; i++) { const px = r() * 256, py = r() * 256, rr = 10 + r() * 8, a = r() * 6;
       wrap((dx, dy) => { x.fillStyle = '#3f8f2a'; x.beginPath(); x.moveTo(px + dx, py + dy); x.arc(px + dx, py + dy, rr, a + 0.5, a + 6.0); x.closePath(); x.fill();
         x.fillStyle = 'rgba(120,200,80,0.6)'; x.beginPath(); x.arc(px + dx - 2, py + dy - 2, rr * 0.5, 0, 7); x.fill(); }); }
     return c;
-  })();
-  const loadTex = (rx, ry) => { const t = bogCanvas ? new THREE.CanvasTexture(bogCanvas) : new THREE.TextureLoader().load('assets/' + texFile); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
+  };
+  // the side face gets its own murk without lily pads (leaves can't float on a vertical wall)
+  const bogCanvas = TH.hazard === 'bog' && bogPaint(true), bogSide = TH.hazard === 'bog' && bogPaint(false);
+  const loadTex = (rx, ry, side) => { const t = bogCanvas ? new THREE.CanvasTexture(side ? bogSide : bogCanvas) : new THREE.TextureLoader().load('assets/' + texFile); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };
   const shade = k => new THREE.Color(k, k, k);
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
@@ -169,7 +171,7 @@ const texFile = { lava: 'lava3.jpg', water: 'water2.jpg', bog: 'bog' }[TH.hazard
     cols.push(c.r, c.g, c.b);
   }
   bodyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  const bodyTex = texFile ? loadTex(400 / TILE, H / TILE) : null;
+  const bodyTex = texFile ? loadTex(400 / TILE, H / TILE, true) : null;
   const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, map: bodyTex }));
   hazard.userData.texs = [surfTex, bodyTex];
   depthBody.userData.skipConvert = true;
@@ -189,7 +191,7 @@ function updateHazard(t, dt) {
   // slow drift: surface slides sideways, the falling front face scrolls downward
   const [st, bt] = hazard.userData.texs || []; const sp = TH.hazard === 'water' ? 0.04 : 0.012;
   if (st) { st.offset.x = t * sp; st.offset.y = Math.sin(t * 0.3) * 0.05; }
-  if (bt) bt.offset.y = t * sp * 2;
+  if (bt) bt.offset.x = t * sp; // side drifts along with the surface, no downward flow
   const t2 = hazard.userData.tex2; if (t2) { t2.offset.x = -t * sp * 1.3; t2.offset.y = t * sp * 0.7; }
   if (TH.hazard === 'lava') {
     hazard.userData.light.position.set(camX, HAZARD_Y + 1.5, 2);
