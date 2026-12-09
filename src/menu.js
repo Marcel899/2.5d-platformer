@@ -43,24 +43,56 @@ export function initMenu(levels, current, openAtStart) {
     Reef: ['coral', 'coral', ['crystal', '#60d0ff']], Graveyard: ['tomb', 'tomb', ['tree', '#3a2e50']], Ruins: ['column', 'column', ['crystal', '#60d0ff']] };
   const OFF = [[-58, -24], [56, -30], [6, -62]];
   let sel = current;
+  // One continent painted pixel by pixel: every point belongs to the nearest level spot (warped by noise
+  // so borders wander naturally), coloured by that world's ground, with soft lighting, grain, darker
+  // zone borders, a sandy shore and a cliff face dropping into the sea.
+  const ZONE = { Meadow: 0x6ac84a, Autumn: 0xd88a3a, Desert: 0xe8c27a, Beach: 0xf0d898, Swamp: 0x6a8a4a, Snow: 0xeef4ff, Candy: 0xffa8d0, Night: 0x3a6a6a,
+    Sky: 0xdcecff, Volcano: 0x5a4246, Blossom: 0x9ad07a, Void: 0x7a5ac0, Reef: 0x38b0e0, Graveyard: 0x5a5a80, Ruins: 0x9a90e0 };
+  let mapURL = null;
+  function paintMap(P) {
+    if (mapURL) return mapURL;
+    const W = 800, H = 450, S = 2, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), img = x.createImageData(W, H), d = img.data;
+    const nz = (a, b) => Math.sin(a * 0.021 + Math.sin(b * 0.017) * 2) * Math.cos(b * 0.019 + Math.sin(a * 0.013) * 2) + 0.5 * Math.sin(a * 0.061 + b * 0.043) * Math.cos(b * 0.057 - a * 0.031);
+    const land = (px, py) => { const X = px * S, Y = py * S, e = ((X - 800) / 740) ** 2 + ((Y - 470) / 400) ** 2; return e < 1 + nz(X, Y) * 0.13; };
+    const cols = levels.map(lv => { const n = ZONE[lv.theme.label] ?? lv.theme.grass; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; });
+    const isWater = levels.map(lv => lv.theme.label === 'Reef');
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const o = (py * W + px) * 4, X = px * S, Y = py * S;
+      let r, g, b;
+      if (land(px, py)) {
+        const wx = X + Math.sin(Y * 0.012 + Math.sin(X * 0.01) * 2) * 38, wy = Y + Math.cos(X * 0.011 + Math.sin(Y * 0.013) * 2) * 38;
+        let b1 = 1e9, b2 = 1e9, zi = 0;
+        for (let i = 0; i < P.length; i++) { const dd = Math.hypot(wx - P[i][0], (wy - P[i][1]) * 1.15); if (dd < b1) { b2 = b1; b1 = dd; zi = i; } else if (dd < b2) b2 = dd; }
+        [r, g, b] = cols[zi];
+        const light = 1.08 - (X / 1600) * 0.12 - (Y / 900) * 0.1 + nz(X * 3, Y * 3) * 0.05 + (Math.random() - 0.5) * 0.04;
+        r *= light; g *= light; b *= light;
+        const edge = b2 - b1; // blend neighbouring zones softly, with a faint darker seam
+        if (edge < 10) { const k = 0.85 + edge * 0.015; r *= k; g *= k; b *= k; }
+        if (isWater[zi]) { const ripple = Math.sin(X * 0.08 + Y * 0.05) > 0.92 ? 40 : 0; r += ripple; g += ripple; b += ripple; }
+        // shoreline: a thin sandy rim where the land meets the sea
+        if (!land(px, py + 4) || !land(px - 4, py) || !land(px + 4, py) || !land(px, py - 4)) { r = 240; g = 220; b = 160; }
+      } else {
+        let cliff = 0; for (let k = 1; k <= 14; k++) if (land(px, py - k)) { cliff = k; break; }
+        if (cliff) { const k = 1 - cliff / 20, band = Math.sin(Y * 0.4) > 0.6 ? 0.85 : 1; r = 150 * k * band; g = 100 * k * band; b = 70 * k * band; }
+        else { const dep = Y / 900, foam = (() => { for (let k = 1; k <= 6; k++) if (land(px, py - k - 14) || land(px - k, py) || land(px + k, py)) return 1; return 0; })();
+          r = 110 - dep * 70; g = 200 - dep * 60; b = 255 - dep * 30; if (foam) { r = 220; g = 245; b = 255; }
+          if (Math.sin(X * 0.05 + Math.sin(Y * 0.03) * 4) > 0.97) { r += 30; g += 30; b += 20; } }
+      }
+      d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    return (mapURL = c.toDataURL());
+  }
   function render() {
     const prog = load(), N = levels.length;
     const P = levels.map((_, i) => POS[i] || [150 + (i % 8) * 180, 200 + Math.floor(i / 8) * 300]);
     let land = '', deco = '', path = '', nodes = '';
-    // the continent: one big landmass behind everything (sky isles float separately)
-    land += `<path d="M90 560Q120 380 330 400Q470 300 640 300Q820 260 960 330Q1150 220 1330 380Q1520 420 1500 640Q1480 830 1200 840Q900 870 640 820Q330 860 150 760Q60 690 90 560Z" fill="#3a8a4a"/>`;
-    land += `<path d="M90 560Q120 380 330 400Q470 300 640 300Q820 260 960 330Q1150 220 1330 380Q1520 420 1500 640Q1480 830 1200 840Q900 870 640 820Q330 860 150 760Q60 690 90 560Z" fill="none" stroke="#8a5a34" stroke-width="22" transform="translate(0 16)" opacity=".85"/>`;
     levels.forEach((lv, i) => {
-      const [x, y] = P[i], t = lv.theme, sky = SKYISLE.has(t.label), water = t.label === 'Reef';
-      const g = t.label === 'Meadow' || i === 0 ? 0x6ac84a : t.grass;
-      if (water) land += `<path d="${blobPath(x, y, 92, i)}" fill="#2a9ad0"/><path d="${blobPath(x, y, 70, i + 2)}" fill="#40b8e8"/>`;
-      else {
-        if (sky) land += `<path d="M${x - 70} ${y + 24}Q${x} ${y + 140} ${x + 70} ${y + 24}Z" fill="${shade(t.dirt, 0.8)}"/>`;
-        land += `<path d="${blobPath(x, y + 14, sky ? 70 : 100, i)}" fill="${shade(t.dirt, 0.75)}"/><path d="${blobPath(x, y, sky ? 70 : 100, i)}" fill="${shade(g, 1)}"/><path d="${blobPath(x - 10, y - 8, sky ? 46 : 64, i + 1)}" fill="#fff" opacity=".1"/>`;
-      }
+      const [x, y] = P[i], t = lv.theme;
       (LAND[t.label] || LAND.Meadow).forEach((ic, k) => { const [n, ...a] = Array.isArray(ic) ? ic : [ic]; deco += ICON[n](x + OFF[k][0], y + OFF[k][1], ...a); });
     });
-    for (let i = 0; i < N - 1; i++) { const [x0, y0] = P[i], [x1, y1] = P[i + 1], mx = (x0 + x1) / 2 + (y1 - y0) * 0.2, my = (y0 + y1) / 2 - (x1 - x0) * 0.2;
+    land = `<image href="${paintMap(P)}" width="1600" height="900"/>`;    for (let i = 0; i < N - 1; i++) { const [x0, y0] = P[i], [x1, y1] = P[i + 1], mx = (x0 + x1) / 2 + (y1 - y0) * 0.2, my = (y0 + y1) / 2 - (x1 - x0) * 0.2;
       const unlocked = prog[i]; path += `<path d="M${x0} ${y0}Q${mx} ${my} ${x1} ${y1}" stroke="#a87a44" stroke-width="20" fill="none" stroke-linecap="round" opacity=".55"/><path d="M${x0} ${y0}Q${mx} ${my} ${x1} ${y1}" stroke="${unlocked ? '#f4d890' : '#e8d4a8'}" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${unlocked ? '0' : '2 14'}"/>`; }
     levels.forEach((lv, i) => {
       const [x, y] = P[i], p = prog[i], stars = p ? 1 + (p.coins / p.total >= 0.5) + (p.coins >= p.total) : 0;
