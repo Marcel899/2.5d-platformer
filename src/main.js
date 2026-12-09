@@ -58,28 +58,31 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 // paintings are only ~2000px wide but get stretched across the whole screen: upscale them once with the
 // browser's high-quality resampler (much smoother than the GPU's bilinear), within the GPU's size limit
 const smoothUp = src => {
-  const max = renderer.capabilities.maxTextureSize, k = Math.min(2, max / src.width, max / src.height);
+  const max = renderer.capabilities.maxTextureSize, k = Math.min(2, max / src.width, max / src.height, Math.sqrt(12e6 / (src.width * src.height))); // iPad canvas limit
   if (k > 0.97 && k <= 1.05) return src; // already about right (too-big panoramas get scaled down to fit)
   const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
   const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
   return c;
 };
-const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp', tx => { if (!TH.skyImg2) { tx.image = smoothUp(tx.image); tx.needsUpdate = true; } });
+const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp', tx => { if (!TH.skyImg2) { tx.image = smoothUp(tx.image); tx.needsUpdate = true; SKY_AR = tx.image.width / tx.image.height; fitSky(); } });
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
 skyTex.encoding = THREE.sRGBEncoding; skyTex.minFilter = THREE.LinearMipmapLinearFilter; skyTex.magFilter = THREE.LinearFilter; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 let SKY_AR = 3; // painting width / height
 if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at the seam so it reads as one sky
   const load = s => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `assets/${s}`; });
   Promise.all([load(TH.skyImg), load(TH.skyImg2)]).then(([a, b]) => {
-    const H = a.height, wa = a.width, wb = b.width * H / b.height, ov = Math.round(wa * 0.22);
+    // build at a size every device can hold (iPad Safari blanks canvases over ~16M pixels / max texture size)
+    const W0 = a.width + b.width * a.height / b.height - a.width * 0.22;
+    const s = Math.min(1, renderer.capabilities.maxTextureSize / W0, Math.sqrt(12e6 / (W0 * a.height)));
+    const H = Math.round(a.height * s), wa = Math.round(a.width * s), wb = b.width * H / b.height, ov = Math.round(wa * 0.22);
     const c = document.createElement('canvas'); c.width = Math.round(wa + wb - ov); c.height = H; const x = c.getContext('2d');
-    x.drawImage(a, 0, 0, wa, H);
+    x.imageSmoothingQuality = 'high'; x.drawImage(a, 0, 0, wa, H);
     const tmp = document.createElement('canvas'); tmp.width = Math.round(wb); tmp.height = H; const y = tmp.getContext('2d');
     y.drawImage(b, 0, 0, wb, H); y.globalCompositeOperation = 'destination-in';
     const g = y.createLinearGradient(0, 0, ov, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
     y.fillStyle = g; y.fillRect(0, 0, ov, H); y.fillStyle = '#000'; y.fillRect(ov, 0, wb - ov, H);
     x.drawImage(tmp, wa - ov, 0);
-    skyTex.image = smoothUp(c); skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
+    skyTex.image = c; skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
   });
 }
 let skyFade = null;
