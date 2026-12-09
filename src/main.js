@@ -64,30 +64,26 @@ const smoothUp = src => {
   const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
   return c;
 };
-const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp', tx => { if (!TH.skyImg2) { tx.image = smoothUp(tx.image); tx.needsUpdate = true; SKY_AR = tx.image.width / tx.image.height; fitSky(); } });
+const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp', tx => { if (!TH.skyImg2) { tx.image = smoothUp(tx.image); tx.needsUpdate = true; } });
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
 skyTex.encoding = THREE.sRGBEncoding; skyTex.minFilter = THREE.LinearMipmapLinearFilter; skyTex.magFilter = THREE.LinearFilter; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 let SKY_AR = 3; // painting width / height
-TH.skyImg2 = null; // one still painting per level, shown whole-height and centred
 if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at the seam so it reads as one sky
   const load = s => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `assets/${s}`; });
   Promise.all([load(TH.skyImg), load(TH.skyImg2)]).then(([a, b]) => {
-    // build at a size every device can hold (iPad Safari blanks canvases over ~16M pixels / max texture size)
-    const W0 = a.width + b.width * a.height / b.height - a.width * 0.08;
-    const s = Math.min(1, renderer.capabilities.maxTextureSize / W0, Math.sqrt(12e6 / (W0 * a.height)));
-    const H = Math.round(a.height * s), wa = Math.round(a.width * s), wb = b.width * H / b.height, ov = Math.round(wa * 0.08); // short blend: less ghosting at the seam
+    const W0 = a.width + b.width * a.height / b.height - a.width * 0.22, s = Math.min(1, renderer.capabilities.maxTextureSize / W0, Math.sqrt(12e6 / (W0 * a.height)));
+    const H = Math.round(a.height * s), wa = Math.round(a.width * s), wb = b.width * H / b.height, ov = Math.round(wa * 0.22);
     const c = document.createElement('canvas'); c.width = Math.round(wa + wb - ov); c.height = H; const x = c.getContext('2d');
-    x.imageSmoothingQuality = 'high'; x.drawImage(a, 0, 0, wa, H);
+    x.drawImage(a, 0, 0, wa, H);
     const tmp = document.createElement('canvas'); tmp.width = Math.round(wb); tmp.height = H; const y = tmp.getContext('2d');
     y.drawImage(b, 0, 0, wb, H); y.globalCompositeOperation = 'destination-in';
     const g = y.createLinearGradient(0, 0, ov, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
-    y.fillStyle = g; y.fillRect(0, 0, wb, H); // one fill: destination-in wipes everything outside the shape drawn
+    y.fillStyle = g; y.fillRect(0, 0, wb, H); // one fill: destination-in wipes everything outside the shape
     x.drawImage(tmp, wa - ov, 0);
-    skyTex.image = c; skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
+    skyTex.image = smoothUp(c); skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
   });
 }
-let skyFade = null;
-const SKY_DIST = 120, SKY_K = TH.skyK || 0.62; // SKY_K: share of the view height the painting covers
+const SKY_DIST = 120, SKY_K = TH.skyK || 0.8; // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
 { // aerial-perspective veil over every painting: hazy (fog-coloured) toward the horizon, deeper at the top,
@@ -105,15 +101,14 @@ if (TH.haze) { // milky white veil over the painting (airy sky levels)
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: TH.haze, fog: false, depthWrite: false }));
   veil.renderOrder = -9; veil.position.z = -SKY_DIST + 1; sky.add(veil); veil.position.z = 0.01; veil.scale.set(1, 1, 1);
 }
-if (SKY_K < 1) { // painting drawn smaller: below it, fade into the world's haze instead of a smeared edge
+if (TH.skyK) { // painting drawn smaller: below it, fade into the world's haze instead of a smeared edge
   const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d');
   const fc = '#' + new THREE.Color(TH.fog).getHexString(), g = x.createLinearGradient(0, 0, 0, 64);
-  g.addColorStop(0, fc + '00'); g.addColorStop(0.3, fc); g.addColorStop(1, fc); // fully solid over the painting's clamped (streaky) bottom
+  g.addColorStop(0, fc + '00'); g.addColorStop(0.35, fc + 'cc'); g.addColorStop(1, fc);
   x.fillStyle = g; x.fillRect(0, 0, 4, 64);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   const fade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false }));
-  const hgt = 1 - SKY_K + 0.12; fade.scale.y = hgt; fade.position.set(0, -0.5 + hgt / 2, 0.015); fade.renderOrder = -9; sky.add(fade);
-  skyFade = fade; skyFade.userData.y0 = fade.position.y;
+  const hgt = 1 - TH.skyK + 0.12; fade.scale.y = hgt; fade.position.set(0, -0.5 + hgt / 2, 0.015); fade.renderOrder = -9; sky.add(fade);
 }function fitSky() {
   const h = 2 * SKY_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02, w = h * camera.aspect;
   sky.scale.set(w, h, 1);
@@ -123,8 +118,7 @@ if (SKY_K < 1) { // painting drawn smaller: below it, fade into the world's haze
   // liquid levels show the whole picture so its hills sit higher, above the waterline
   // show the painting at its natural proportions (no extra zoom: stays crisp)
   // painting drawn ~20% smaller and lifted: it fills the top of the view, the clamped bottom row runs on below
-  { const k = 1; /* whole screen, true proportions, fixed in place */ skyTex.repeat.set(camera.aspect / SKY_AR / k, 1 / k); // painting always as wide as the screen, true proportions
-    if (skyFade) { const hgt = (1 - k) / 0.7 + 0.02; skyFade.scale.y = hgt; skyFade.position.y = -0.5 + hgt / 2; skyFade.visible = k < 1; } }
+  skyTex.repeat.set(Math.min(1, camera.aspect / SKY_AR / SKY_K), 1 / SKY_K);
 }
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
@@ -902,11 +896,10 @@ function frame(now) {
   camX += (body.x + lookAhead - camX) * Math.min(1, dt * 8);
   // vertical: calm while jumping, but catches up fast when you fall or climb far from centre
   const dy = body.y + 2 - camY, far = Math.abs(dy) > 3;
-  if (!body.grounded && dy > 0) camY += Math.max(0, dy - 1.2) * Math.min(1, dt * 3); // gentle: only the part of the jump past a small dead zone
-  else camY += dy * Math.min(1, dt * (far ? 6 : body.grounded ? 4 : 2));
+  camY += dy * Math.min(1, dt * (far ? 9 : body.grounded ? 6 : 2.5));
   // hard limits: the player never leaves the middle band of the screen
   camX = THREE.MathUtils.clamp(camX, body.x - 6, body.x + 6);
-  camY = THREE.MathUtils.clamp(camY, body.y - 3.5, body.y + 6);
+  camY = THREE.MathUtils.clamp(camY, body.y - 3, body.y + 5);
   // low, side-on framing: ground fills the bottom third, world reads like a diorama
   camShake = Math.max(0, camShake - dt); const sh = camShake * 1.2;
   // with on-screen buttons covering the bottom, frame the hero a bit higher
@@ -915,10 +908,8 @@ function frame(now) {
   camera.lookAt(camX, camY + 0.9 - drop, 0);
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
-  skyTex.offset.x = (1 - skyTex.repeat.x) / 2;
-  // climbing: the painting slides down the screen (as if the horizon drops away below you); above it the
-  // clamped top row of the painting (plain sky) fills in, and the haze under it slides down with it
-  skyTex.offset.y = 1 - skyTex.repeat.y;
+  skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
+  skyTex.offset.y = (1 - skyTex.repeat.y) + THREE.MathUtils.clamp(camY * 0.008, 0, 0.06); // lifted; gentle parallax going up
   for (const s of solids) if (s.spring) {
     s.squish = Math.max(0, (s.squish || 0) - dt);
     s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
