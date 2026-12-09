@@ -71,7 +71,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
       time += dt;
       for (const s of crumbles) {
         const standing = b.grounded && b.ground === s;
-        if (s.state === 'idle' && standing) { s.state = 'shake'; s.t = 0.55; sfx('land'); }
+        if (s.state === 'idle' && standing) { s.state = 'shake'; s.t = s.phase || 0.55; sfx('land'); }
         if (s.state === 'shake') {
           s.t -= dt; s.mesh.position.x = s.x + Math.sin(time * 70) * 0.05;
           if (s.t <= 0) { s.state = 'fall'; s.off = true; s.t = 3; s.vy = 0; fx.dust(s.x + s.w / 2, s.y + s.h, 10, 3, 0xb07a44); }

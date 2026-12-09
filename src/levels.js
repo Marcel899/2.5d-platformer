@@ -42,181 +42,201 @@ const level1 = {
   checkpoints: [[0, 0], [72, 0]],
   goal: [110, 8],
   coins: [[4.5, 1], [8, 4], [20.5, 8.5], [32, 4], [39, 11], [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [100.5, 6], [106, 10]],
-  enemies: [['walker', 14, 0, 10, 19], ['walker', 60, 0, 57.2, 63.5], ['walker', 90, 0, 84, 96], ['shooter', 76, 0]],
+  enemies: [['walker', 14, 0, 10, 19], ['shooter', 76, 0]],
   boxes: [[2.5, 3.3, 'double'], [44.5, 3.3, 'speed'], [74, 3.3, 'magnet'], [92, 3.3, 'star'], [26, 3.3, 'shield']],
 };
 
-// connector weights + terrain style per theme
-// Each theme introduces its own hazard mechanic (crumble pads, blink blocks, spikes, fire jets, ice),
-// first in a safe spot, then more often and in combination as the level goes on.
+// Each theme draws from its own deck of challenge set-pieces, so levels play differently.
+// A level is: rest ground -> challenge -> rest ground -> challenge ... -> summit finale.
+// Challenges test platforming (precise gaps, wall jumps, timing), not enemy spam.
+// Every crumbling / blinking tile hangs over a pit (void or liquid), so a slip costs something.
 const STYLES = {
-  autumn: { conn: { gap: 5, moverX: 2, pads: 2, crumble: 2 }, hills: 0.5, feature: { block: 3, ledge: 3 } },
-  desert: { conn: { gap: 6, moverX: 1, crumble: 2 }, hills: 0.7, feature: { stairs: 4, block: 2, spikes: 3 }, gapMul: 0.9 },
-  beach:  { conn: { gap: 3, moverX: 3, pads: 2, crumble: 2 }, hills: 0.2, feature: { ledge: 3, block: 1 } },
-  swamp:  { conn: { pads: 4, gap: 2, moverX: 1, crumble: 3 }, hills: 0.3, feature: { ledge: 2, block: 1, spikes: 1 } },
-  snow:   { conn: { gap: 3, lift: 3, moverX: 1 }, hills: 0.8, feature: { block: 3, stairs: 2, spikes: 2 }, ice: true },
-  candy:  { conn: { spring: 4, gap: 3, pads: 1, blink: 3 }, hills: 0.6, feature: { ledge: 3, spring: 2 } },
-  night:  { conn: { moverX: 3, lift: 2, gap: 2, blink: 3 }, hills: 0.5, feature: { ledge: 2, block: 2, spikes: 2 } },
-  clouds: { conn: { gap: 3, moverX: 2, spring: 2, blink: 2, crumble: 2 }, hills: 1, feature: { ledge: 2 }, islands: true },
-  lava:   { conn: { moverX: 3, gap: 2, lift: 2, crumble: 2, blink: 1 }, hills: 0.6, feature: { block: 1, fire: 4, spikes: 2 }, gapMul: 1.1 },
+  autumn: { deck: { pillars: 3, mover: 2, crumble: 2, chimney: 1, spikes: 2 } },
+  desert: { deck: { pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 } },
+  beach:  { deck: { mover: 3, pillars: 2, crumble: 2, spring: 2 } },
+  swamp:  { deck: { crumble: 3, pillars: 2, mover: 2, lift: 2, spikes: 1 } },
+  snow:   { deck: { chimney: 3, lift: 2, pillars: 2, spikes: 1 }, ice: true },
+  candy:  { deck: { spring: 3, blink: 3, pillars: 1, chimney: 2 } },
+  night:  { deck: { blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 } },
+  clouds: { deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
+  lava:   { deck: { fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 } },
 };
-const TRAPS = new Set(['crumble', 'blink', 'spikes', 'fire']);
+// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
+const EASY = new Set(['pillars', 'mover', 'spring', 'lift', 'spikes']);
 
 function generate(n, style) {
   let s = n * 7919 + 13;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const weighted = obj => { const e = Object.entries(obj), t = e.reduce((a, [, w]) => a + w, 0); let v = r() * t; for (const [k, w] of e) if ((v -= w) < 0) return k; return e[0][0]; };
-  const diff = Math.min(1, 0.15 + n * 0.11); // harder curve
-  const solids = [[-10, -2, 20, 2], [-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
-  const coins = [[5, 1]];
-  let x = 10, top = 0, enemyCount = 0;
-  const sections = 10 + Math.floor(n / 2);
-  const boxes = [], spikes = [], fires = [], ice = !!style.ice;
-  const spd = 1 + diff * 0.8; // movers get faster in later levels
-  const introduced = new Set(); let sinceCp = 0, shooters = 0;
-  // Introduce -> teach -> challenge: a trap mechanic is rare early in the level and common late,
-  // and its very first appearance is built over a safe floor.
-  const allowTrap = (k, kind) => k >= 2 && r() < 0.3 + (k / sections) * 0.7 + diff * 0.2;
-
-  for (let k = 0; k < sections; k++) {
-    // terrain height of the next section (steps up/down keep it lively)
-    let next = top;
-    if (r() < style.hills) next = Math.max(style.islands ? -1 : 0, Math.min(4, top + [-2, -1, 1, 1, 2][Math.floor(r() * 5)]));
-    let conn = k === 0 ? 'gap' : weighted(style.conn);
-    if (TRAPS.has(conn) && !allowTrap(k, conn)) conn = 'gap';
-    if (conn === 'crumble' || conn === 'blink') {
-      const lo = Math.min(top, next), count = conn === 'blink' ? 3 + Math.floor(diff * 2) : 2 + Math.floor(r() * 2);
-      const pw = conn === 'blink' ? 2 : Math.max(1.6, 2.4 - diff * 0.6), step = pw + 1.4;
-      const len = 1.2 + count * step;
-      if (!introduced.has(conn)) { // first time: a floor underneath, so a mistake only costs a climb
-        introduced.add(conn);
-        const f = Math.max(-0.2, lo - 2); // stays above the liquid line
-        solids.push([x, -2, len, f + 2]);
-      }
-      for (let i = 0; i < count; i++) {
-        const py = lo + 0.3 + (conn === 'blink' ? i * 0.5 : Math.sin(i * 1.7 + n) * 0.5);
-        solids.push(conn === 'blink' ? [x + 1.2 + i * step, py, pw, 0.7, 'blink', i % 2] : [x + 1.2 + i * step, py, pw, 0.6, 'crumble']);
-        if (i % 2) coins.push([x + 1.2 + i * step + pw / 2, py + 1.8]);
-      }
-      x += len + 0.6;
-      if (conn === 'blink') next = Math.min(next, lo + count * 0.5 + 1.2);
-      conn = 'trapDone';
-    }
-    // later levels swap some plain gaps for a two-platform moving crossing
-    if (k > 1 && conn === 'gap' && r() < 0.1 + diff * 0.4) conn = 'double';
-    if (conn === 'double') {
-      const lo = Math.min(top, next);
-      movers.push([x + 1.2, lo - 0.3, 2.6, 0.6, 'y', 1.2, 1.2 + r() * 0.4]);
-      movers.push([x + 6, lo + 0.3, 2.6, 0.6, 'x', 1.2, 1.1 + r() * 0.5]);
-      coins.push([x + 7.3, lo + 2.2]);
-      x += 10;
-      next = Math.min(next, lo + 1);
-    }
-    const low = Math.min(top, next);
-    if (conn === 'double' || conn === 'trapDone') { /* built above */ } else if (conn === 'moverX') {
-      const gap = 7 + r() * 2;
-      movers.push([x + gap / 2 - 1.5, low - 0.4, 3, 0.6, 'x', gap / 2 - 2, (1 + r() * 0.5) * spd]);
-      coins.push([x + gap / 2, low + 1.6]);
-      x += gap;
-    } else if (conn === 'lift') { // elevator up to a higher section
-      next = Math.min(5, top + 2 + Math.floor(r() * 2));
-      movers.push([x + 0.7, top + 0.6, 3, 0.6, 'y', 1.8, 1.1]);
-      coins.push([x + 2.2, top + 3], [x + 2.2, top + 4.2]);
-      x += 4.4;
-    } else if (conn === 'pads') { // chain of small floating one-way pads
-      const count = 2 + Math.floor(r() * 2);
-      for (let i = 0; i < count; i++) {
-        const py = low + 0.2 + Math.sin(i * 2 + n) * 0.8;
-        solids.push([x + 1.4 + i * 3.1, py, 1.8, 0.6, 'oneway']);
-        coins.push([x + 2.3 + i * 3.1, py + 1.6]);
-      }
-      x += 1.4 + count * 3.1 + 0.8;
-    } else if (conn === 'spring') { // bounce pad launches over a wide gap
-      solids.push([x - 2.2, top, 1.3, 0.45, 'spring']);
-      const gap = 5.5 + r() * 1.5;
-      coins.push([x + gap * 0.3, top + 5], [x + gap * 0.5, top + 5.8], [x + gap * 0.7, top + 5]);
-      x += gap;
-    } else { // jumpable gap (shorter when climbing)
-      const prog = k / sections; // gaps widen as the level goes on
-      const gap = (next > top ? 2 + r() : 2 + r() * (1.4 + diff * 2.0 * (0.55 + 0.45 * prog))) * (style.gapMul || 1);
-      const yb = Math.max(top, next); // coins trace the jump arc: they show where to go
-      if (k % 3 === 0) coins.push([x + gap * 0.2, yb + 1.7], [x + gap * 0.5, yb + 2.5], [x + gap * 0.8, yb + 1.7]);
-      else coins.push([x + gap / 2, yb + 2.4]);
-      if (k > 1 && enemyCount < 3 + Math.round(diff * 2) && r() < diff * 0.3) { enemies.push(['flyer', x + gap / 2, Math.max(top, next) + 3]); enemyCount++; }
-      x += gap;
-    }
-
-    // sections get narrower in later levels
-    const w = style.islands ? Math.max(3, Math.round((4 + r() * 4) * (1 - diff * 0.25)))
-      : Math.max(k > 0 && k % 3 === 2 ? 10 : 6, Math.round((7 + r() * 7) * (1 - diff * 0.25)));
-    const sec = style.islands ? [x, next - 1, w, 1] : [x, -2, w, 2 + next];
-    if (ice && k > 1) sec.push('ice'); // first sections stay grippy so you learn the level first
+  const pick = (a, b) => a + r() * (b - a);
+  const diff = Math.min(1, 0.15 + n * 0.11);
+  const solids = [[-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
+  const coins = [], boxes = [], spikes = [], fires = [];
+  const isl = !!style.islands;
+  let x = -10, top = 0, enemyCount = 0, shooters = 0, k = 0;
+  const ground = (gx, w, y, ice = false) => {
+    const sec = isl ? [gx, y - 1, w, 1] : [gx, -2, w, y + 2];
+    if (ice) sec.push('ice');
     solids.push(sec);
-    let f = w >= 6 ? weighted(style.feature) : 'none';
-    if (TRAPS.has(f) && !allowTrap(k, f)) f = 'none';
-    if (!style.islands && k > 0 && k % 3 === 2 && ['block', 'stairs', 'spring', 'ledge'].includes(f)) f = 'none'; // island-route section
-    let blocked = false;
-    if (f === 'spikes') { // a strip of spikes to hop over; a coin arcs above it as the hint
-      // keep the landing (x..x+2.5, checkpoint spot) and the far edge clear
-      const sw = Math.min(3, 1.2 + r() * (1 + diff * 1.5), w - 3.5), sx = x + Math.max(2.5, (w - sw) / 2);
-      if (sw >= 1) { spikes.push([sx, next, sw]); coins.push([sx + sw / 2, next + 2.6]); blocked = 'trap'; }
-    } else if (f === 'fire') { // flame jet that fires on a timer
-      fires.push([x + Math.max(3, w / 2), next, r() * 3]); blocked = 'trap';
-    } else if (f === 'block') {
-      const bw = 2 + Math.floor(r() * 2), bh = 1.5 + Math.round(r() * 3) * 0.5, bx = x + 2 + r() * (w - bw - 3);
-      solids.push([bx, next, bw, bh]); coins.push([bx + bw / 2, next + bh + 1]); blocked = true;
-    } else if (f === 'stairs') {
-      const sx = x + 1.5;
-      for (let i = 0; i < 3; i++) solids.push([sx + i * 1.6, next, 1.6, 1 + i]);
-      coins.push([sx + 4.0, next + 5]); blocked = true;
-    } else if (f === 'ledge') {
-      const oy = next + 2.5 + r(), ox = x + 1 + r() * (w - 4);
-      solids.push([ox, oy, 3, 0.8, 'oneway']); coins.push([ox + 1, oy + 1.8], [ox + 2, oy + 1.8]);
-    } else if (f === 'spring') {
-      solids.push([x + w / 2, next, 1.3, 0.45, 'spring']); coins.push([x + w / 2 + 0.6, next + 6.5]); blocked = true;
-    }
-    // checkpoint decided before enemies: the section you respawn on is always calm
-    const cpEvery = diff > 0.6 ? 6 : 5; // fewer checkpoints in hard levels
-    sinceCp++;
-    const lastCp = checkpoints[checkpoints.length - 1][0];
-    const cpHere = (sinceCp >= cpEvery || x - lastCp > 90) && (blocked !== 'trap' || x - lastCp > 110) && w >= 6 && k < sections - 1;
-    if (cpHere) { checkpoints.push([x + 1.2, next]); sinceCp = 0; }
-    if (!blocked && !cpHere && w >= 7 && k > 0 && enemyCount < 3 + Math.round(diff * 3) && r() < 0.2 + diff * 0.45) {
-      enemies.push(['walker', x + w / 2, next, x + 1, x + w - 1]); enemyCount++;
-    }
-    if (blocked !== true && blocked !== 'trap' && !cpHere && w >= 7 && k > 1 && shooters < 3 && r() < 0.35 + diff * 0.3) { shooters++;
-      enemies.push(['shooter', x + w - 1.6, next]); // guards the far end of the section
-    }
-    if (!blocked && w >= 8 && k % 4 === 2) for (let i = -1; i <= 1; i++) coins.push([x + w / 2 + i * 0.9, next + 1]); // short row on open ground
-    // upper route: a step ledge, then a chain of floating islands above the ground route, with coins
-    let upper = false;
-    if (!style.islands && w >= 7 && k > 0 && k % 3 === 2 && blocked !== true && f !== 'ledge') {
-      upper = true;
-      solids.push([x + 0.8, next + 2.6, 2.4, 0.6, 'oneway']);
-      for (let ix = x + 3.6; ix + 2.4 <= x + w + 1.5; ix += 3.6) {
-        solids.push([ix, next + 5.2, 2.4, 0.7, 'oneway']); coins.push([ix + 0.8, next + 6.6], [ix + 1.6, next + 6.6]);
+  };
+  const arc = (x0, x1, y, h = 1.6) => { // coins tracing a jump between two points
+    coins.push([x0 + (x1 - x0) * 0.25, y + h], [x0 + (x1 - x0) * 0.5, y + h + 0.7], [x0 + (x1 - x0) * 0.75, y + h]);
+  };
+
+  // ---- challenge set-pieces. Each starts at the edge of the current ground (x, top) and
+  // ends where the next rest ground begins (sets x, top).
+  const P = {
+    // narrow pillars at changing heights over a pit: precise hops, wider and thinner later
+    pillars(d) {
+      const count = 3 + Math.round(d * 2), w = Math.max(1.1, 1.9 - d * 0.7);
+      for (let i = 0; i < count; i++) {
+        const up = [-1.5, -0.5, 0.5, 1.5, 2][Math.floor(r() * 5)];
+        const ny = Math.max(isl ? -1 : 0.5, Math.min(5, top + up));
+        const gap = (ny > top ? 2.4 : 2.8) + r() * (0.8 + d * 1.6);
+        arc(x, x + gap, Math.max(top, ny));
+        ground(x + gap, w, ny); x += gap + w; top = ny;
       }
+      x += 2.6 + r() * (1 + d);
+    },
+    // one long moving platform carries you across a wide pit; later a second, vertical one joins in
+    mover(d) {
+      const span = 11 + d * 8, spd = 0.9 + d * 0.7;
+      if (d > 0.55 && r() < 0.6) {
+        const half = span / 2;
+        movers.push([x + half / 2 - 1.4, top - 0.4, 2.8, 0.6, 'x', half / 2 - 1.6, spd]);
+        movers.push([x + half + 1.2, top + 1.2, 2.6, 0.6, 'y', 1.6 + d, spd * 1.1]);
+        movers.push([x + half + 4.6 + (half - 6) / 2 - 1.4, top + 0.4, 2.8, 0.6, 'x', Math.max(0.5, (half - 6) / 2 - 1), spd * 1.2]);
+        coins.push([x + half + 2.5, top + 4.5]);
+        x += span + 6;
+      } else {
+        movers.push([x + span / 2 - 1.5, top - 0.4, 3, 0.6, 'x', span / 2 - 2.2, spd]);
+        for (let i = 1; i < 4; i++) coins.push([x + span * i / 4, top + 1.8]);
+        x += span;
+      }
+    },
+    // chain of crumbling planks over a pit: they give way faster in later levels
+    crumble(d) {
+      const count = 4 + Math.round(d * 2), pw = Math.max(1.3, 2.2 - d * 0.7), step = pw + 1.5 + d * 0.9;
+      const shake = Math.max(0.22, 0.5 - d * 0.28);
+      for (let i = 0; i < count; i++) {
+        const py = top + 0.2 + Math.sin(i * 1.3 + n) * (0.4 + d * 0.8);
+        solids.push([x + 1.4 + i * step, py, pw, 0.6, 'crumble', shake]);
+        if (i % 2) coins.push([x + 1.4 + i * step + pw / 2, py + 1.8]);
+      }
+      x += 1.4 + count * step + 0.6;
+    },
+    // blink tiles on a beat over a pit, climbing or dropping
+    blink(d) {
+      const count = 4 + Math.round(d * 2), dir = r() < 0.5 ? 1 : -1;
+      let py = top + 0.3;
+      for (let i = 0; i < count; i++) {
+        solids.push([x + 1.3 + i * 3.3, py, 2, 0.7, 'blink', i % 2]);
+        if (i % 2) coins.push([x + 2.3 + i * 3.3, py + 1.8]);
+        py = Math.max(isl ? -0.5 : 0.3, py + dir * 0.7);
+      }
+      x += 1.3 + count * 3.3 + 0.4; top = Math.max(isl ? -1 : 0, Math.min(5, Math.round(py)));
+    },
+    // wall-jump shaft: a hanging wall and a tall pillar face each other; the only way on is up
+    chimney(d) {
+      const H = 6.5 + d * 3, gapW = 2.6;
+      ground(x, 4, top); // run-up floor
+      const lx = x + 4, rx = lx + 1.2 + gapW;
+      ground(lx, rx - lx, top);                                   // shaft floor
+      solids.push([lx, top + 2.3, 1.2, H - 2.3]);                  // hanging wall: walk under it into the shaft
+      if (isl) solids.push([rx, top - 1, 2.4, H + 1]); else solids.push([rx, -2, 2.4, top + H + 2]); // tall pillar
+      for (let y = top + 2; y < top + H; y += 1.6) coins.push([lx + 1.2 + gapW / 2, y]);
+      coins.push([rx + 1.2, top + H + 1]);
+      x = rx + 2.4 + 2.5 + r() * 1.5; top = Math.max(isl ? -1 : 0, Math.min(5, top + H - 4));
+    },
+    // bounce pad launches you over a wide pit up to a high ledge
+    spring(d) {
+      ground(x, 4, top); solids.push([x + 2.2, top, 1.3, 0.45, 'spring']);
+      const gap = 4.5 + d * 1.5, ny = Math.min(5, top + 3 + Math.round(r() * 2));
+      coins.push([x + 4 + gap * 0.3, top + 6], [x + 4 + gap * 0.6, top + 7], [x + 4 + gap * 0.9, ny + 2]);
+      x += 4 + gap; top = ny;
+    },
+    // elevators: ride one or two vertical lifts up to a high ledge
+    lift(d) {
+      const two = d > 0.45;
+      movers.push([x + 0.8, top + 0.4, 2.6, 0.6, 'y', 1.8, 1 + d * 0.5]);
+      coins.push([x + 2.1, top + 3.5]);
+      let ny = top + 3;
+      if (two) { movers.push([x + 5, top + 3.2, 2.6, 0.6, 'y', 1.8, 1.2 + d * 0.5]); coins.push([x + 6.3, top + 6.2]); ny = top + 5.5; x += 4.2; }
+      x += 4.4; top = Math.min(6, ny);
+    },
+    // a floor of spikes with small pads to hop across: land on the pads, never on the floor
+    spikes(d) {
+      const L = 8 + d * 6;
+      ground(x, L + 4, top);
+      spikes.push([x + 2, top, L]);
+      const pads = Math.max(2, Math.round(L / 3.6));
+      for (let i = 0; i < pads; i++) {
+        const px = x + 2 + (i + 0.5) * L / pads - 0.7;
+        solids.push([px, top + 1.8 + (i % 2) * (0.6 + d * 0.6), 1.4, 0.5, 'oneway']);
+        coins.push([px + 0.7, top + 3.6 + (i % 2) * (0.6 + d * 0.6)]);
+      }
+      x += L + 4 + 2.5 + r(); // then a normal gap
+    },
+    // flame jets in a row, staggered: read the rhythm and run through the openings
+    fire(d) {
+      const count = 3 + Math.round(d * 2), L = count * 3.4 + 4;
+      ground(x, L, top);
+      for (let i = 0; i < count; i++) fires.push([x + 3 + i * 3.4, top, i * (0.55 - d * 0.15)]);
+      coins.push([x + L / 2, top + 4]);
+      x += L + 2.8 + r() * d * 2;
+    },
+    // a gap too wide to jump: dash at the top of the jump (the coin line shows the route)
+    dash(d) {
+      const gap = 7 + d * 0.8;
+      for (let i = 1; i < 6; i++) coins.push([x + gap * i / 6, top + 2.4]);
+      x += gap;
+    },
+  };
+
+  // ---- build: warm-up, then a run of set-pieces that never repeats back to back
+  ground(x, 20, 0); x += 20; coins.push([5, 1.2]);
+  const count = 7 + Math.floor(n / 2);
+  const deck = Object.entries(style.deck);
+  let last = '', sinceCp = 0;
+  for (k = 0; k < count; k++) {
+    const prog = k / (count - 1), d = Math.min(1, diff * (0.6 + 0.5 * prog)); // ramps up within the level
+    let kind;
+    for (let tries = 0; tries < 12; tries++) {
+      const t = deck.reduce((a, [, w]) => a + w, 0); let v = r() * t;
+      kind = deck.find(([, w]) => (v -= w) < 0)[0];
+      if (kind !== last && (k > 0 || EASY.has(kind)) && !(kind === 'dash' && diff < 0.5)) break;
     }
-    if (blocked === 'trap' || upper) { /* no gift box on a trap or island section */ }
-    else if (k % 3 === 1 && !style.islands) boxes.push([x + w * 0.6, next + 3.3]);
-    else if (k % 3 === 1) boxes.push([x + w / 2, next + 3.3]);
-    x += w; top = next;
+    if (isl && kind === 'chimney') kind = 'pillars';
+    last = kind;
+    P[kind](d);
+    // rest ground: a breather; checkpoints here, the odd box, rarely a single enemy
+    const w = Math.round(pick(5, 8));
+    const ice = style.ice && k > 0 && r() < 0.6;
+    ground(x, w, top, ice);
+    sinceCp++;
+    if (sinceCp >= 3 && k < count - 1) { checkpoints.push([x + 1.2, top]); sinceCp = 0; }
+    else if (w >= 7 && enemyCount < 2 && k > 1 && r() < 0.35) { enemies.push(['walker', x + w / 2, top, x + 1.5, x + w - 0.5]); enemyCount++; }
+    else if (diff > 0.5 && shooters < 1 && k > 2 && r() < 0.3) { enemies.push(['shooter', x + w - 1.2, top]); shooters++; }
+    if (k % 3 === 1) boxes.push([x + w / 2, top + 3.3]);
+    x += w;
+    // the gap into the next set-piece varies: some are a plain step, some a proper jump
+    const g = r() < 0.4 ? 0 : pick(2.4, 3.2 + diff * 2);
+    if (g) { arc(x, x + g, top); x += g; ground(x, 2.5, top); x += 2.5; }
   }
-  // finale: a raised goal plateau, invisible boundary beyond it
+
   // the end reads as a summit: a short climb up to a raised goal plateau
+  x += 2.5;
   let goal;
-  if (style.islands) {
-    solids.push([x + 2.5, top + 1.5, 2.4, 1], [x + 6, top + 3, 2.4, 1], [x + 9.5, top + 4.5, 8, 1]);
-    solids.push([x + 17.5, -2, 2, 40, 'invisible']);
-    coins.push([x + 1.25, top + 2.6], [x + 4.8, top + 4.4], [x + 8.3, top + 5.9]);
-    goal = [x + 14, top + 5.5];
+  if (isl) {
+    solids.push([x, top + 1.5, 2.4, 1], [x + 3.5, top + 3, 2.4, 1], [x + 7, top + 4.5, 8, 1]);
+    solids.push([x + 15, -2, 2, 40, 'invisible']);
+    coins.push([x + 2.3, top + 4.4], [x + 5.8, top + 5.9]);
+    goal = [x + 11.5, top + 5.5];
   } else {
-    solids.push([x + 2.5, -2, 2.4, 3.5 + top], [x + 4.9, -2, 2.4, 5 + top], [x + 7.3, -2, 9, 6.5 + top]);
-    solids.push([x + 16.3, -2, 2, 40, 'invisible']);
-    coins.push([x + 1.25, top + 2.6], [x + 3.7, top + 3.6], [x + 6.1, top + 5.1], [x + 8.5, top + 6.6]);
-    goal = [x + 12.5, top + 4.5];
+    solids.push([x, -2, 2.4, 3.5 + top], [x + 2.4, -2, 2.4, 5 + top], [x + 4.8, -2, 9, 6.5 + top]);
+    solids.push([x + 13.8, -2, 2, 40, 'invisible']);
+    coins.push([x + 1.2, top + 3.6], [x + 3.6, top + 5.1], [x + 6, top + 6.6]);
+    goal = [x + 10, top + 4.5];
   }
-  // keep coins sparse: every other one, so each feels like a small reward
   return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, goal };
 }
 
