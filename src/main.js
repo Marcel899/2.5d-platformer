@@ -68,14 +68,13 @@ const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` 
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
 skyTex.encoding = THREE.sRGBEncoding; skyTex.minFilter = THREE.LinearMipmapLinearFilter; skyTex.magFilter = THREE.LinearFilter; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 let SKY_AR = 3; // painting width / height
-TH.skyImg2 = null; // joined panoramas ghosted at the seam (two different scenes blended): one painting per level
 if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at the seam so it reads as one sky
   const load = s => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `assets/${s}`; });
   Promise.all([load(TH.skyImg), load(TH.skyImg2)]).then(([a, b]) => {
     // build at a size every device can hold (iPad Safari blanks canvases over ~16M pixels / max texture size)
-    const W0 = a.width + b.width * a.height / b.height - a.width * 0.22;
+    const W0 = a.width + b.width * a.height / b.height - a.width * 0.08;
     const s = Math.min(1, renderer.capabilities.maxTextureSize / W0, Math.sqrt(12e6 / (W0 * a.height)));
-    const H = Math.round(a.height * s), wa = Math.round(a.width * s), wb = b.width * H / b.height, ov = Math.round(wa * 0.22);
+    const H = Math.round(a.height * s), wa = Math.round(a.width * s), wb = b.width * H / b.height, ov = Math.round(wa * 0.08); // short blend: less ghosting at the seam
     const c = document.createElement('canvas'); c.width = Math.round(wa + wb - ov); c.height = H; const x = c.getContext('2d');
     x.imageSmoothingQuality = 'high'; x.drawImage(a, 0, 0, wa, H);
     const tmp = document.createElement('canvas'); tmp.width = Math.round(wb); tmp.height = H; const y = tmp.getContext('2d');
