@@ -727,9 +727,23 @@ const graveFx = TH.label === 'Graveyard' && (() => {
   const halo = new THREE.InstancedMesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0x4a90ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }), N);
   im.frustumCulled = halo.frustumCulled = false; scene.add(im, halo);
   const w = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 7, z: -6 + Math.random() * 8, p: Math.random() * 9 }));
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xd8d0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, fog: false, depthWrite: false }));
+  flash.position.z = 0.05; flash.renderOrder = -7; sky.add(flash);
+  const bolt = (() => { const pts = []; let x = 0, y = 0.5; while (y > -0.1) { pts.push(new THREE.Vector3(x, y, 0.06)); x += (Math.random() - 0.5) * 0.06; y -= 0.05; } return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf0e8ff, transparent: true, opacity: 0, fog: false })); })();
+  sky.add(bolt);
+  let nextStrike = 4, strikeT = 0;
+  const batGeo = new THREE.BufferGeometry(); batGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.4, 0.1, 0, 0, 0, 0, -0.15, -0.1, 0, 0.4, 0.1, 0, 0, 0, 0, 0.15, -0.1, 0], 3));
+  const bats = Array.from({ length: 7 }, () => { const m = new THREE.Mesh(batGeo, new THREE.MeshBasicMaterial({ color: 0x140a28, side: THREE.DoubleSide })); scene.add(m); return { m, x: camX + (Math.random() - 0.5) * 50, y: 4 + Math.random() * 6, z: -8 - Math.random() * 8, sp: 2 + Math.random() * 2, p: Math.random() * 9 }; });
   const m4 = new THREE.Matrix4(), v = new THREE.Vector3(); let t = 0;
   return dt => {
     t += dt; for (const b of banks) b.tx.offset.x += dt * b.sp * 0.1;
+    // lightning: a double flicker over the sky with a jagged bolt, every few seconds
+    nextStrike -= dt;
+    if (nextStrike <= 0) { strikeT = 0.45; nextStrike = 5 + Math.random() * 7; bolt.position.x = (Math.random() - 0.5) * 0.7; bolt.rotation.z = (Math.random() - 0.5) * 0.3; }
+    if (strikeT > 0) { strikeT -= dt; const k = strikeT > 0.3 ? 1 : strikeT > 0.2 ? 0.1 : strikeT > 0.1 ? 0.7 : strikeT * 4; flash.material.opacity = k * 0.35; bolt.material.opacity = k; flash.scale.copy(sky.scale).multiplyScalar(0).addScalar(1); }
+    else { flash.material.opacity = 0; bolt.material.opacity = 0; }
+    for (const b of bats) { b.x += dt * b.sp; if (b.x > camX + 30) { b.x = camX - 30; b.y = camY + 3 + Math.random() * 6; }
+      b.m.position.set(b.x, b.y + Math.sin(t * 3 + b.p) * 0.5, b.z); b.m.scale.set(1, Math.sin(t * 16 + b.p) * 1.2, 1); }
     w.forEach((q, i) => {
       q.p += dt; q.x += Math.sin(q.p * 0.7) * dt * 0.6;
       if (q.x < camX - 22) q.x += 44; else if (q.x > camX + 22) q.x -= 44;
@@ -737,6 +751,62 @@ const graveFx = TH.label === 'Graveyard' && (() => {
       m4.makeScale(s, s, s).setPosition(v); im.setMatrixAt(i, m4); halo.setMatrixAt(i, m4);
     });
     im.instanceMatrix.needsUpdate = halo.instanceMatrix.needsUpdate = true;
+  };
+})();
+// Cloud Climb: puffy cloud banks at several depths, small grassy islets, hot-air balloons and bird flocks
+const skyFx = TH.label === 'Sky' && (() => {
+  const L = LV.goal[0] + 40; let s = 17; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const cW = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x8aa8e0, emissiveIntensity: 0.25 });
+  const cS = new THREE.MeshStandardMaterial({ color: 0xc0d4ff, roughness: 1, emissive: 0x6080c0, emissiveIntensity: 0.25 });
+  const grass = new THREE.MeshStandardMaterial({ color: 0x7ad05a, roughness: 0.8, flatShading: true }), dirt = new THREE.MeshStandardMaterial({ color: 0xb08a6a, roughness: 0.9, flatShading: true });
+  const items = [];
+  const cloud = (x, y, z, sc) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(sc); scene.add(g);
+    const n = 4 + Math.floor(rnd() * 4);
+    for (let i = 0; i < n; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.7 + rnd() * 0.7, 14, 10), cW); b.position.set((i - n / 2) * 0.85, Math.sin(i * 1.7) * 0.3 + (i % 2) * 0.4, rnd() * 0.5); b.scale.y = 0.8; g.add(b); }
+    const u = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), cS); u.scale.set(n * 0.55, 0.4, 1); u.position.y = -0.4; g.add(u);
+    items.push({ g, x, y, p: rnd() * 6, k: 'c' });
+  };
+  const islet = (x, y, z, sc) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(sc); scene.add(g);
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.3, 0.3, 10), grass));
+    const r = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2, 9), dirt); r.rotation.x = Math.PI; r.position.y = -1.15; g.add(r);
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.7, 6), dirt); tr.position.set(0.3, 0.5, 0); g.add(tr);
+    const cr = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), grass); cr.position.set(0.3, 1, 0); g.add(cr);
+    const cl = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), cW); cl.scale.set(2, 0.5, 1.2); cl.position.y = -0.3; g.add(cl);
+    items.push({ g, x, y, p: rnd() * 6, k: 'i' });
+  };
+  const balloon = (x, y, z) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
+    const cols = [[0xff6a5a, 0xffd04a], [0x5ab0ff, 0xffffff], [0x8ad04a, 0xffe060]][Math.floor(rnd() * 3)];
+    for (let i = 0; i < 8; i++) { const seg = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12, i / 8 * Math.PI * 2, Math.PI / 4), new THREE.MeshStandardMaterial({ color: cols[i % 2], roughness: 0.6 })); seg.scale.set(0.9, 1.1, 0.9); g.add(seg); }
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.45), new THREE.MeshStandardMaterial({ color: 0x9a6a3a })); bk.position.y = -1.6; g.add(bk);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.8, 4), new THREE.MeshBasicMaterial({ color: 0x5a3a1a })); rope.position.set(dx * 0.2, -1.1, dz * 0.2); g.add(rope); }
+    items.push({ g, x, y, p: rnd() * 6, k: 'b' });
+  };
+  for (let x = -20; x < L; x += 6 + rnd() * 7) cloud(x, -4 + rnd() * 16, -8 - rnd() * 30, 1 + rnd() * 1.6);
+  for (let x = -10; x < L; x += 12 + rnd() * 10) cloud(x, -6.5 - rnd() * 1.5, -2 - rnd() * 3, 1.4 + rnd());
+  for (let x = 0; x < L; x += 22 + rnd() * 14) islet(x, 3 + rnd() * 8, -14 - rnd() * 14, 0.8 + rnd() * 0.8);
+  for (let x = 15; x < L; x += 45 + rnd() * 25) balloon(x, 6 + rnd() * 6, -12 - rnd() * 10);
+  // bird flocks: little V-shaped silhouettes flapping across the sky
+  const birdGeo = new THREE.BufferGeometry(); birdGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.35, 0.1, 0, 0, 0, 0, 0, -0.06, 0, 0, 0, 0, 0.35, 0.1, 0, 0, -0.06, 0], 3));
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x4a5a8a, side: THREE.DoubleSide });
+  const flocks = Array.from({ length: 4 }, () => { const g = new THREE.Group(); const birds = [];
+    for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(birdGeo, birdMat); b.position.set(-Math.abs(i - 2) * 0.6, -Math.abs(i - 2) * 0.35 + (i % 2) * 0.1, 0); g.add(b); birds.push(b); }
+    scene.add(g); return { g, birds, x: rnd() * L, y: 5 + rnd() * 8, z: -10 - rnd() * 10, sp: 1.5 + rnd() }; });
+  let t = 0;
+  return dt => {
+    t += dt;
+    for (const it of items) {
+      it.g.position.y = it.y + Math.sin(t * (it.k === 'b' ? 0.4 : 0.6) + it.p) * (it.k === 'c' ? 0.25 : 0.5);
+      if (it.k === 'c') it.g.position.x = it.x + Math.sin(t * 0.08 + it.p) * 2;
+      if (it.k === 'b') { it.x += dt * 0.3; it.g.position.x = it.x; it.g.rotation.z = Math.sin(t * 0.7 + it.p) * 0.04; }
+    }
+    for (const f of flocks) {
+      f.x += dt * f.sp; if (f.x > camX + 40) f.x = camX - 40;
+      f.g.position.set(f.x, f.y + Math.sin(t * 0.8 + f.z) * 0.6, f.z);
+      f.birds.forEach((b, i) => { b.scale.y = Math.sin(t * 10 + i) * 0.9; });
+    }
   };
 })();
 function resize() {
@@ -826,6 +896,7 @@ function frame(now) {
   if (reefFx) reefFx(dt);
   if (ruinsFx) ruinsFx(dt);
   if (graveFx) graveFx(dt);
+  if (skyFx) skyFx(dt);
 
   // dash afterimages + blink while invulnerable
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
