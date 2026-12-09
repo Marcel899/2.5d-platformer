@@ -912,7 +912,7 @@ function frame(now) {
   skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
   // climbing: the painting slides down the screen (as if the horizon drops away below you); above it the
   // clamped top row of the painting (plain sky) fills in, and the haze under it slides down with it
-  const skyDrop = THREE.MathUtils.clamp((1 - SKY_K) * 0.2 + (camY - 1) * 0.03, 0, (1 - SKY_K) * 0.95);
+  const skyDrop = THREE.MathUtils.clamp((1 - SKY_K) * 0.2, 0, (1 - SKY_K) * 0.95);
   skyTex.offset.y = (1 - skyTex.repeat.y) + skyDrop * skyTex.repeat.y;
   if (skyFade) skyFade.position.y = skyFade.userData.y0 - skyDrop;
   for (const s of solids) if (s.spring) {
