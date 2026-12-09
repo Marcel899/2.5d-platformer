@@ -260,9 +260,9 @@ const goal = new THREE.Group();
 const body = new Body(CHECKPOINTS[0][0], CHECKPOINTS[0][1]);
 const pc = new PlayerController(body);
 // underwater: floaty, slower, heavy drag on falls, and two swim strokes in the air (refilled on landing)
-const SWIM = TH.underwater ? { jumpHeight: 3.0, timeToApex: 0.5, fallGravityMult: 1.15, maxFall: 7, maxRun: 7.2, groundAccel: 80, airAccel: 45, airDecel: 18, dashSpeed: 15, wallJumpY: 12.5, wallJumpX: 8, wallSlideMax: 1.6 } : null;
+const SWIM = TH.underwater ? { jumpHeight: 2.8, timeToApex: 0.44, fallGravityMult: 1.3, maxFall: 8.5, maxRun: 6.4, groundAccel: 80, airAccel: 38, airDecel: 18, dashSpeed: 15, wallJumpY: 12.5, wallJumpX: 8, wallSlideMax: 1.6 } : null;
 if (SWIM) { Object.assign(pc.t, SWIM); pc.d = derived(pc.t); }
-const BASE = { ...pc.t }, BASE_AIR = SWIM ? 2 : 0;
+const BASE = { ...pc.t }, BASE_AIR = SWIM ? 1 : 0;
 pc.maxAirJumps = pc.airJumps = BASE_AIR;
 const pGroup = new THREE.Group();
 const pMat = new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0x2a1000, roughness: 0.45 });

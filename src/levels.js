@@ -27,7 +27,7 @@ export const THEMES = {
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x5a4446, hazard: 'lava' },
   blossom: { label: 'Blossom', skyImg: 'sky-blossom.webp', skyK: 0.7, bg: 0xb8a8f0, fog: 0xe8d8ff, sky: 0xffffff, grass: 0x8ac86a, drip: 0x6aa84a, dirt: 0xc89a7a, under: 0x9a7068, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f4, hemiG: 0x806a8a, hemiI: 0.8,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffb0d0, tint: 0xffd0e8 },
-  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.7, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
+  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.7, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0xb08af0, drip: 0xc88aff, dripGlow: 0x8a40e0, dirt: 0x6a5498, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
   reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.7, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },
@@ -257,14 +257,14 @@ function generate(n, style) {
     // bubble vent: a column of rising water over a pit lifts you to a ledge far too high to swim to
     vent(d) {
       ground(x, 3.5, top);
-      const vw = 2.2, gapR = 2.4 + d * 1.2, ny = Math.min(7, top + 5 + Math.round(r() * (1 + d)));
+      const vw = 2.2, gapR = 2.4 + d * 1.2, ny = Math.min(7.5, top + 5.5 + Math.round(r() * (1 + d)));
       zones.push([x + 3.5 + 0.6, top - 6, vw, ny - top + 8.2, 0, 80]);
       for (let y = top + 1.5; y < ny + 1; y += 1.8) coins.push([x + 3.5 + 0.6 + vw / 2, y]);
       x += 3.5 + 0.6 + vw + gapR; top = ny;
     },
     // undertow: a wide trench whose current drags you back and down; stroke hard and keep moving
     current(d) {
-      const gap = 7 + d * 1.5, mid = d > 0.6 && r() < 0.6;
+      const gap = 6 + d * 1.2, mid = d > 0.6 && r() < 0.6;
       zones.push([x, top - 6, gap, 12, -(26 + d * 16), -(14 + d * 8)]);
       if (mid) { solids.push([x + gap / 2 - 0.8, top + 0.4, 1.6, 0.6, 'crumble', 0.35]); coins.push([x + gap / 2, top + 2]); }
       for (let i = 1; i < 4; i++) coins.push([x + gap * i / 4, top + 3.2]);

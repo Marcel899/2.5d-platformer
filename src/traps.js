@@ -120,17 +120,26 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     }
     const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx;
   })();
+  const softTex = (() => { // soft-edged glow: fades out to every side
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const gx = x.createLinearGradient(0, 0, 64, 0); gx.addColorStop(0, 'rgba(255,255,255,0)'); gx.addColorStop(0.5, '#fff'); gx.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gx; x.fillRect(0, 0, 64, 64);
+    x.globalCompositeOperation = 'destination-in';
+    const gy = x.createLinearGradient(0, 0, 0, 64); gy.addColorStop(0, 'rgba(0,0,0,0)'); gy.addColorStop(0.3, '#000'); gy.addColorStop(0.85, '#000'); gy.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gy; x.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
   const ventRock = new THREE.MeshStandardMaterial({ color: 0x3c5a6a, roughness: 0.9, flatShading: true });
   const zones = (LV.zones || []).map(([x, y, w, h, fxx, fyy]) => {
     const tex = streakTex.clone(); tex.needsUpdate = true;
     const vert = Math.abs(fyy) >= Math.abs(fxx);
     tex.repeat.set(vert ? w / 2 : h / 2, vert ? h / 4 : w / 4);
     if (!vert) tex.rotation = Math.PI / 2;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, color: 0xbfefff });
-    const glow = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.1, depthWrite: false });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.28, depthWrite: false, color: 0xbfefff });
+    const glow = new THREE.MeshBasicMaterial({ map: softTex, color: 0x9fe8ff, transparent: true, opacity: 0.22, depthWrite: false });
     const g = new THREE.Group(); g.position.set(x + w / 2, y + h / 2, 0.05); scene.add(g);
     g.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow));
-    g.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat));
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(vert ? w * 0.7 : w * 0.9, vert ? h * 0.9 : h * 0.7), mat); g.add(st);
     if (fyy > 0) { // vent: cracked rock chimney at the base
       const base = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.32, w * 0.5, 0.6, 7, 1, true), ventRock);
       base.position.set(0, -h / 2 + 0.3, 0); g.add(base);
@@ -239,7 +248,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     push(b, dt) {
       for (const z of zones) if (b.x < z.x + z.w && b.x + b.w > z.x && b.y < z.y + z.h && b.y + b.h > z.y) {
         if (z.fy > 0) b.vy += z.fy * dt; // vent: real lift
-        else { b.x += z.fx * 0.06 * dt; b.y += z.fy * 0.06 * dt; } // undertow: drags you back and down whatever you do
+        else { b.x += z.fx * 0.03 * dt; b.y += z.fy * 0.03 * dt; } // undertow: drags you back and down whatever you do
         if (z.fy > 0 && b.vy > 10) b.vy = 10;
       }
     },    reset() { for (const s of crumbles) if (s.state !== 'idle') this.restore(s); },
