@@ -3,6 +3,7 @@ import { createCheckpoints, createPowerBoxes, POWERS } from './props.js';
 import { createTraps } from './traps.js';
 import { buildNature, buildCoins } from './nature.js';
 import { createFX } from './fx.js';
+import { shadeGradient } from './decor.js';
 import { createEnemies } from './enemies.js';
 import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
@@ -645,28 +646,58 @@ const ruinsFx = TH.label === 'Ruins' && (() => {
   const rockM = new THREE.MeshStandardMaterial({ color: 0x7a6ab0, roughness: 0.9, flatShading: true });
   const stoneM = new THREE.MeshStandardMaterial({ color: 0xa8a0d0, roughness: 0.85, flatShading: true });
   const crysM = new THREE.MeshStandardMaterial({ color: 0x70d8ff, emissive: 0x40a0ff, emissiveIntensity: 1, roughness: 0.3 });
-  const cloudM = new THREE.MeshStandardMaterial({ color: 0xf0e8ff, roughness: 1, emissive: 0x6a60b0, emissiveIntensity: 0.25 });
+  const cloudM = new THREE.MeshStandardMaterial({ color: 0xf8f2ff, roughness: 1, emissive: 0x8a80d0, emissiveIntensity: 0.3 });
+  const cloudShade = new THREE.MeshStandardMaterial({ color: 0xb0a0e8, roughness: 1, emissive: 0x5a50a0, emissiveIntensity: 0.3 });
   const wc = document.createElement('canvas'); wc.width = 32; wc.height = 128; const wx = wc.getContext('2d');
   for (let i = 0; i < 40; i++) { wx.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; wx.fillRect(Math.random() * 32, Math.random() * 128, 1 + Math.random() * 3, 10 + Math.random() * 30); }
   const wTex = new THREE.CanvasTexture(wc); wTex.wrapT = THREE.RepeatWrapping;
   const waterM = new THREE.MeshBasicMaterial({ map: wTex, color: 0xb0e0ff, transparent: true, opacity: 0.85, depthWrite: false });
   const items = [];
+  // rock underside: jittered cone, vertex-coloured from lilac under the grass to deep indigo at the tip
+  const rockGeo = (() => {
+    const geo = new THREE.ConeGeometry(1.9, 3.4, 12, 6); geo.rotateX(Math.PI); const p = geo.attributes.position, col = [];
+    const top = new THREE.Color(0x9a8ad8), bot = new THREE.Color(0x30286a), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), k = (y + 1.7) / 3.4, n = Math.sin(p.getX(i) * 3.1) * Math.cos(p.getZ(i) * 2.7);
+      if (y > -1.65) { p.setX(i, p.getX(i) * (1 + n * 0.12)); p.setZ(i, p.getZ(i) * (1 + n * 0.12)); p.setY(i, y + n * 0.12); }
+      c.copy(bot).lerp(top, Math.pow(k, 0.8)).convertSRGBToLinear(); if (Math.abs(n) > 0.6) c.multiplyScalar(0.8); // darker strata bands
+      col.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); return geo;
+  })();
+  const rockVC = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+  const lipM = new THREE.MeshStandardMaterial({ color: 0x3a9078, roughness: 0.85 });
+  const bushM = new THREE.MeshStandardMaterial({ color: 0x8a5ad0, roughness: 0.8 });
   const island = (x, y, z, s) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); scene.add(g);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(2, 1.9, 0.4, 9), grassM); g.add(top);
-    const rock = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.2, 9), rockM); rock.rotation.x = Math.PI; rock.position.y = -1.8; g.add(rock);
-    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5, 0), rockM); b.position.set(-1 + i, -0.5 - rnd() * 0.5, 0.8); g.add(b); }
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(2, 1.95, 0.35, 14), grassM));
+    const rock = new THREE.Mesh(rockGeo, rockVC); rock.position.y = -1.85; rock.rotation.y = rnd() * 6; g.add(rock);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, d = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.35 + rnd() * 0.3, 5), lipM); d.rotation.x = Math.PI; d.position.set(Math.cos(a) * 1.92, -0.3, Math.sin(a) * 1.92); g.add(d); } // grass drips over the edge
+    for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35, 0), rockM); b.position.set(-1.2 + rnd() * 2.4, -2.8 - rnd() * 1.5, rnd() - 0.5); b.userData.orbit = rnd() * 6; g.add(b); } // loose chunks below
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.28 + rnd() * 0.15, 10, 8), bushM); b.scale.y = 0.7; b.position.set(-1.4 + rnd() * 2.8, 0.25, 0.6 + rnd() * 0.8); g.add(b); }
     const kind = rnd();
-    if (kind < 0.55) { // ruined colonnade
-      for (let i = 0; i < 3; i++) { const h = 0.8 + rnd() * 1.6; const c = new THREE.Mesh(new THREE.BoxGeometry(0.35, h, 0.35), stoneM); c.position.set(-1.1 + i * 1.1, 0.2 + h / 2, -0.3); g.add(c); }
-      if (rnd() < 0.6) { const lint = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 0.4), stoneM); lint.position.set(-0.55, 2.4, -0.3); g.add(lint); }
-    } else { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), crysM); c.scale.y = 1.8; c.position.set(0.4, 1, 0); g.add(c); }
-    if (rnd() < 0.5) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 6), waterM); w.position.set(0.6, -3, 1.6); g.add(w); }
+    if (kind < 0.55) { // ruined colonnade with bases, capitals and a lintel
+      for (let i = 0; i < 3; i++) {
+        const h = 0.8 + rnd() * 1.6, cx = -1.1 + i * 1.1;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.15, 0.5), stoneM); base.position.set(cx, 0.25, -0.3); g.add(base);
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, h, 10), stoneM); c.position.set(cx, 0.32 + h / 2, -0.3); g.add(c);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.12, 0.45), stoneM); cap.position.set(cx, 0.38 + h, -0.3); cap.rotation.z = (rnd() - 0.5) * 0.3; g.add(cap);
+      }
+      if (rnd() < 0.6) { const lint = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.3, 0.45), stoneM); lint.position.set(-0.55, 2.5, -0.3); lint.rotation.z = -0.08; g.add(lint); }
+    } else {
+      for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.3 + rnd() * 0.25, 0), crysM); c.scale.y = 1.9; c.position.set(-0.3 + i * 0.4, 0.7, (rnd() - 0.5) * 0.6); c.rotation.z = (i - 1) * 0.3; g.add(c); }
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.03, 6, 30), crysM); halo.position.y = 1.1; halo.rotation.x = 1.3; g.add(halo); g.userData.halo = halo;
+    }
+    if (rnd() < 0.5) {
+      const w = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 6), waterM); w.position.set(0.6, -3, 1.6); g.add(w);
+      const mist = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), cloudM); mist.scale.set(1.4, 0.6, 1); mist.position.set(0.6, -6, 1.6); g.add(mist);
+    }
+    shadeGradient(g, [rockVC, waterM, crysM, cloudM]);
     items.push({ g, y, p: rnd() * 6 });
-  };
-  const cloud = (x, y, z, s) => {
+  };  const cloud = (x, y, z, s) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); scene.add(g);
-    for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.8 + rnd() * 0.6, 12, 8), cloudM); b.position.set(-1.6 + i * 0.8, Math.sin(i) * 0.3, rnd() * 0.4); b.scale.y = 0.75; g.add(b); }
+    for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.8 + rnd() * 0.6, 14, 10), cloudM); b.position.set(-1.6 + i * 0.8, Math.sin(i) * 0.3 + (i % 2) * 0.35, rnd() * 0.4); b.scale.y = 0.8; g.add(b); }
+    const under = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), cloudShade); under.scale.set(2.6, 0.45, 1); under.position.y = -0.4; g.add(under);
     items.push({ g, y, p: rnd() * 6, cloud: true, x });
   };
   for (let x = -20; x < L; x += 10 + rnd() * 10) island(x, 2 + rnd() * 10, -22 - rnd() * 20, 0.8 + rnd() * 1.2);
@@ -675,7 +706,7 @@ const ruinsFx = TH.label === 'Ruins' && (() => {
   let t = 0;
   return dt => {
     t += dt; wTex.offset.y += dt * 1.2;
-    for (const it of items) { it.g.position.y = it.y + Math.sin(t * 0.5 + it.p) * (it.cloud ? 0.2 : 0.4); if (it.cloud) it.g.position.x = it.x + Math.sin(t * 0.1 + it.p) * 1.5; }
+    for (const it of items) { if (it.g.userData.halo) it.g.userData.halo.rotation.z = t * 0.6; it.g.position.y = it.y + Math.sin(t * 0.5 + it.p) * (it.cloud ? 0.2 : 0.4); if (it.cloud) it.g.position.x = it.x + Math.sin(t * 0.1 + it.p) * 1.5; }
   };
 })();
 function resize() {

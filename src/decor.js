@@ -251,6 +251,49 @@ function deadTree() { // gnarled bare trunk with crooked branches
   limb(0, 0, 0, 0.1, 1.3, 0.16, 3);
   return g;
 }
+// ---------- Sky Ruins
+const RSTONE = 0xb8b0e0, RSTONE_D = 0x8a80c0, VINE = 0x4ab08a;
+function column(g, x, z, h, broken) { // base, fluted shaft, capital; broken ones end in a jagged stump
+  const s = std(RSTONE, { roughness: 0.75 }), d = std(RSTONE_D, { roughness: 0.85 });
+  add(g, mesh(box(0.5, 0.14, 0.5), d, x, 0.07, z)); add(g, mesh(cyl(0.22, 0.24, 0.1, 12), s, x, 0.19, z));
+  add(g, mesh(cyl(0.17, 0.19, h, 12), s, x, 0.24 + h / 2, z));
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(g, mesh(box(0.03, h * 0.96, 0.03), d, x + Math.cos(a) * 0.18, 0.24 + h / 2, z + Math.sin(a) * 0.18)); }
+  if (broken) { const top = add(g, mesh(new THREE.ConeGeometry(0.17, 0.25, 7), s, x + 0.03, 0.36 + h, z)); top.rotation.z = 0.5; }
+  else { add(g, mesh(cyl(0.26, 0.18, 0.12, 12), s, x, 0.3 + h, z)); add(g, mesh(box(0.56, 0.1, 0.56), d, x, 0.41 + h, z)); }
+  const vm = std(VINE, { roughness: 0.9 }); // a vine winding down the shaft
+  for (let i = 0; i < 7; i++) { const a = i * 0.9, y = 0.3 + h * (1 - i / 7); add(g, mesh(ball(0.06 + (i % 2) * 0.02, 6, 4), vm, x + Math.cos(a) * 0.2, y, z + Math.sin(a) * 0.2)).scale.y = 0.6; }
+}
+function ruinTemple() { // two columns carrying a cracked lintel, rubble and a hanging banner
+  const g = new THREE.Group(), s = std(RSTONE, { roughness: 0.75 }), d = std(RSTONE_D);
+  column(g, -0.8, 0, 1.8, false); column(g, 0.8, 0, 1.3 + Math.random() * 0.4, Math.random() < 0.5);
+  const lin = add(g, mesh(box(2.3, 0.3, 0.55), s, -0.1, 2.36, 0)); lin.rotation.z = -0.06;
+  add(g, mesh(box(2.4, 0.08, 0.6), d, -0.1, 2.54, 0)).rotation.z = -0.06;
+  const cloth = add(g, mesh(box(0.5, 1.0, 0.03), std(0x7a3aa8, { roughness: 0.7 }), -0.3, 1.7, 0.22));
+  add(g, mesh(new THREE.OctahedronGeometry(0.1, 0), glow(0xe0c0ff, 0.8), -0.3, 1.7, 0.25)).scale.z = 0.3;
+  cloth.rotation.z = 0.04;
+  for (let i = 0; i < 4; i++) add(g, mesh(box(0.28, 0.22, 0.28), i % 2 ? s : d, -1.3 + Math.random() * 2.6, 0.11, 0.35 + Math.random() * 0.2)).rotation.y = Math.random() * 3;
+  return g;
+}
+function crystalShrine() { // stepped pedestal holding a big floating crystal, halo ring and drifting shards
+  const g = new THREE.Group(), s = std(RSTONE), d = std(RSTONE_D);
+  add(g, mesh(cyl(0.55, 0.62, 0.18, 8), d, 0, 0.09)); add(g, mesh(cyl(0.4, 0.46, 0.16, 8), s, 0, 0.26)); add(g, mesh(cyl(0.18, 0.26, 0.5, 8), s, 0, 0.58));
+  const c = add(g, mesh(new THREE.OctahedronGeometry(0.32, 0), glow(0x70d8ff, 1.1), 0, 1.35, 0)); c.scale.y = 1.7;
+  add(g, mesh(new THREE.OctahedronGeometry(0.2, 0), glow(0xe0f8ff, 1.6), 0, 1.35, 0)).scale.y = 1.7;
+  const ring = add(g, mesh(new THREE.TorusGeometry(0.55, 0.025, 6, 30), glow(0xa080ff, 1.2), 0, 1.35, 0)); ring.rotation.x = 1.2;
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; add(g, mesh(new THREE.OctahedronGeometry(0.07, 0), glow(0x9ae8ff, 1), Math.cos(a) * 0.6, 1.1 + (i % 2) * 0.5, Math.sin(a) * 0.4)).scale.y = 1.6; }
+  const l = new THREE.PointLight(0x60c0ff, 1.2, 5); l.position.y = 1.4; g.add(l);
+  return g;
+}
+function runeObelisk() { // tall tapered stone with glowing runes and a mossy foot
+  const g = new THREE.Group(), s = std(RSTONE_D, { roughness: 0.8, flatShading: true });
+  add(g, mesh(box(0.7, 0.2, 0.7), std(RSTONE), 0, 0.1));
+  add(g, mesh(cyl(0.18, 0.3, 2.2, 4), s, 0, 1.3)).rotation.y = Math.PI / 4;
+  add(g, mesh(new THREE.ConeGeometry(0.18, 0.35, 4), s, 0, 2.57)).rotation.y = Math.PI / 4;
+  const rm = glow(0x8ae0ff, 1.4);
+  for (let i = 0; i < 4; i++) { add(g, mesh(box(0.12, 0.04, 0.02), rm, 0, 0.7 + i * 0.4, 0.24 - i * 0.02)); add(g, mesh(box(0.04, 0.12, 0.02), rm, (i % 2 ? 0.05 : -0.05), 0.8 + i * 0.4, 0.24 - i * 0.02)); }
+  for (let i = 0; i < 4; i++) add(g, mesh(ball(0.13, 8, 6), std(VINE), Math.cos(i * 1.6) * 0.35, 0.22, Math.sin(i * 1.6) * 0.35)).scale.y = 0.5;
+  return g;
+}
 function mushroomCluster() { // generic toadstools: tan stems, spotted caps
   const g = new THREE.Group();
   for (let i = 0; i < 3; i++) {
@@ -329,7 +372,7 @@ const SETS = {
   Sky:     [cloudPuff, cloudPuff, () => banner(0xffffff, emblemStar(0xffc928))],
   Blossom: [torii, blossomTree, blossomTree, blossomTree, stoneLantern, stoneLantern, () => banner(0xd8322a, emblemBlossom(0xffd0ec))],
   Graveyard: [() => tombstone(0), () => tombstone(1), () => tombstone(0), ironFence, ironFence, soulBrazier, deadTree],
-  Ruins:   [ruinArch, brokenColumn, brokenColumn, () => crystals([0x60d0ff, 0x8a7aff, 0xc0f0ff]), () => crystals([0x60d0ff, 0xa060ff]), () => banner(0x7a3aa8, emblemStar(0xe0c0ff))],
+  Ruins:   [ruinTemple, ruinTemple, crystalShrine, runeObelisk, brokenColumn, () => crystals([0x60d0ff, 0x8a7aff, 0xc0f0ff])],
   Reef:    [() => coral(0xff7a5a), () => coral(0xb070e0), () => coral(0xffb04a), kelp, kelp, anemone, giantClam, starfishShell],
   Void:    [() => crystals([0xa060ff, 0xff70e0, 0x7040ff]), obsidianSpires],
   Volcano: [obsidianSpires, obsidianSpires, lavaBrazier, brokenColumn, () => banner(0xc8301a, emblemFlame(0xffa020))],
