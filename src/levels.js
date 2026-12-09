@@ -290,20 +290,22 @@ function generate(n, style) {
   ground(x, 20, 0); x += 20; coins.push([5, 1.2]);
   const count = 7 + Math.floor(n / 2) + (style.hard ? 2 : 0);
   const deck = Object.entries(style.deck);
-  const recent = [], uses = {}; let sinceCp = 0;
+  const recent = [], uses = {}, seq = [], pairs = new Set(); let sinceCp = 0;
   for (k = 0; k < count; k++) {
     const prog = k / (count - 1), d = Math.min(style.hard || 1, diff * (style.hard || 1) * (0.6 + 0.5 * prog)); // ramps up within the level
     let kind;
-    for (let tries = 0; tries < 12; tries++) {
+    for (let tries = 0; tries < 30; tries++) {
       // pieces used often lose weight, so a level keeps mixing instead of settling into a loop
       const wt = deck.map(([kk, w]) => [kk, w / (1 + 1.5 * (uses[kk] || 0))]);
       const t = wt.reduce((a, [, w]) => a + w, 0); let v = r() * t;
       kind = wt.find(([, w]) => (v -= w) < 0)[0];
-      if (!recent.includes(kind) && (k > 0 || EASY.has(kind)) && !(kind === 'dash' && diff < 0.5)) break;
+      // never reuse a transition (A then B) already seen in this level: that is what made levels loop
+      if (!recent.includes(kind) && (k > 0 || EASY.has(kind)) && !(kind === 'dash' && diff < 0.5) && (tries > 20 || !pairs.has(seq[seq.length - 1] + '>' + kind))) break;
     }
     if (isl && kind === 'chimney') kind = 'pillars';
     recent.push(kind); if (recent.length > 3) recent.shift(); uses[kind] = (uses[kind] || 0) + 1;
-    P[kind](d);
+    if (seq.length) pairs.add(seq[seq.length - 1] + '>' + kind);
+    P[kind](d); seq.push(kind);
     // rest ground: a breather; checkpoints here, the odd box, rarely a single enemy
     const w = Math.round(r() < 0.3 ? pick(3, 4) : pick(5, 10));
     const ice = style.ice && k > 0 && r() < 0.6;
@@ -341,7 +343,7 @@ function generate(n, style) {
     coins.push([x + 1.2, top + 3.6], [x + 3.6, top + 5.1], [x + 6, top + 6.6]);
     goal = [x + 10, top + 4.5];
   }
-  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, goal };
+  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, goal, seq };
 }
 
 const ORDER = [

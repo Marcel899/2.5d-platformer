@@ -709,6 +709,34 @@ const ruinsFx = TH.label === 'Ruins' && (() => {
     for (const it of items) { if (it.g.userData.halo) it.g.userData.halo.rotation.z = t * 0.6; it.g.position.y = it.y + Math.sin(t * 0.5 + it.p) * (it.cloud ? 0.2 : 0.4); if (it.cloud) it.g.position.x = it.x + Math.sin(t * 0.1 + it.p) * 1.5; }
   };
 })();
+// Haunted Hollow: low fog banks rolling along behind the path, and blue will-o'-wisps bobbing about
+const graveFx = TH.label === 'Graveyard' && (() => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  for (let i = 0; i < 30; i++) { const px = Math.random() * 256, py = 30 + Math.random() * 20, r = 12 + Math.random() * 20, g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, 'rgba(190,180,255,0.35)'); g.addColorStop(1, 'rgba(190,180,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 64); }
+  const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping;
+  const L = LV.goal[0] + 40, banks = [];
+  for (const [z, y, sp] of [[-5, -1.2, 0.15], [-10, 0, 0.08]]) {
+    const tx = tex.clone(); tx.needsUpdate = true; tx.repeat.x = L / 30;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(L, 3.2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, opacity: 0.6 }));
+    m.position.set(L / 2 - 20, y, z); scene.add(m); banks.push({ tx, sp });
+  }
+  const N = 26, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8ad0ff }), N);
+  const halo = new THREE.InstancedMesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0x4a90ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }), N);
+  im.frustumCulled = halo.frustumCulled = false; scene.add(im, halo);
+  const w = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 7, z: -6 + Math.random() * 8, p: Math.random() * 9 }));
+  const m4 = new THREE.Matrix4(), v = new THREE.Vector3(); let t = 0;
+  return dt => {
+    t += dt; for (const b of banks) b.tx.offset.x += dt * b.sp * 0.1;
+    w.forEach((q, i) => {
+      q.p += dt; q.x += Math.sin(q.p * 0.7) * dt * 0.6;
+      if (q.x < camX - 22) q.x += 44; else if (q.x > camX + 22) q.x -= 44;
+      v.set(q.x, camY - 2 + q.y + Math.sin(q.p * 1.3) * 0.5, q.z); const s = 0.7 + Math.sin(q.p * 3) * 0.3;
+      m4.makeScale(s, s, s).setPosition(v); im.setMatrixAt(i, m4); halo.setMatrixAt(i, m4);
+    });
+    im.instanceMatrix.needsUpdate = halo.instanceMatrix.needsUpdate = true;
+  };
+})();
 function resize() {
   renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitSky();
   const viewH = THREE.MathUtils.clamp(25 / camera.aspect, 11.5, 19);
@@ -795,6 +823,7 @@ function frame(now) {
   if (nebula) nebula(dt);
   if (reefFx) reefFx(dt);
   if (ruinsFx) ruinsFx(dt);
+  if (graveFx) graveFx(dt);
 
   // dash afterimages + blink while invulnerable
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
