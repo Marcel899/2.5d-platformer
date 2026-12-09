@@ -70,8 +70,47 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
   const maceMat = new THREE.MeshStandardMaterial({ color: 0x2a1840, emissive: 0x5a18c0, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.6 });
   const maceSpikeMat = new THREE.MeshStandardMaterial({ color: 0xf0e4ff, emissive: 0x9a60ff, emissiveIntensity: 0.4, roughness: 0.25, metalness: 0.5 });
   const crystalMat = new THREE.MeshStandardMaterial({ color: 0xd0a0ff, emissive: 0xa050ff, emissiveIntensity: 0.9, roughness: 0.15, flatShading: true });
+  // Sky Ruins variant: an ancient stone flail. Carved rune block pivot, stone beam arm bound with gold
+  // bands, ending in a mossy boulder studded with glowing sky crystals.
+  const RUIN = TH.label === 'Ruins';
+  const stoneM = new THREE.MeshStandardMaterial({ color: 0xb8b0e0, roughness: 0.8, flatShading: true });
+  const stoneD = new THREE.MeshStandardMaterial({ color: 0x7a70b0, roughness: 0.85, flatShading: true });
+  const goldM = new THREE.MeshStandardMaterial({ color: 0xffd36a, roughness: 0.3, metalness: 0.7, emissive: 0x402800, emissiveIntensity: 0.4 });
+  const skyCrys = new THREE.MeshStandardMaterial({ color: 0x9ae8ff, emissive: 0x40b0ff, emissiveIntensity: 1.1, roughness: 0.15, flatShading: true });
+  const mossM = new THREE.MeshStandardMaterial({ color: 0x4ab08a, roughness: 1, flatShading: true });
+  const runeM = new THREE.MeshBasicMaterial({ color: 0x8ae8ff });
   const spinners = (LV.orbs || []).map(([cx, cy, len, speed, arms]) => {
     const g = new THREE.Group(); g.position.set(cx, cy, 0); scene.add(g);
+    if (RUIN) {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), stoneM); block.rotation.z = Math.PI / 4; block.castShadow = true; g.add(block);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.28, 6), runeM); face.position.z = 0.44; g.add(face);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.06, 6, 28), goldM); g.add(ring);
+      const rot = new THREE.Group(); g.add(rot);
+      const balls = [], per = Math.max(3, Math.round(len / 0.55));
+      for (let a = 0; a < arms; a++) {
+        const ang = a * Math.PI * 2 / arms, arm = new THREE.Group(); arm.rotation.z = ang; rot.add(arm);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(len, 0.26, 0.26), stoneD); beam.position.x = len / 2; beam.castShadow = true; arm.add(beam);
+        for (let i = 1; i < per; i++) { // gold bands and floating rune chips along the beam
+          const rr = len * i / per;
+          const band = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.34), goldM); band.position.x = rr; arm.add(band);
+          if (i % 2) { const chip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.01), runeM); chip.position.set(rr + 0.15, 0, 0.14); arm.add(chip); }
+          balls.push({ rr, ang, r: 0.2 });
+        }
+        const mace = new THREE.Group(); mace.position.x = len; arm.add(mace);
+        const core = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), stoneM); core.castShadow = true; mace.add(core);
+        const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), mossM); moss.scale.set(1.3, 0.5, 1.3); moss.position.y = 0.28; mace.add(moss);
+        const dirs = new THREE.IcosahedronGeometry(1, 0).attributes.position, seen = new Set();
+        for (let k = 0; k < dirs.count; k++) {
+          const v = new THREE.Vector3().fromBufferAttribute(dirs, k).normalize(), key = v.toArray().map(n => n.toFixed(2)).join();
+          if (seen.has(key)) continue; seen.add(key);
+          const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), skyCrys); sp.scale.y = 2.6;
+          sp.position.copy(v).multiplyScalar(0.48); sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); mace.add(sp);
+        }
+        balls.push({ rr: len, ang, r: 0.5, mace });
+      }
+      const light = new THREE.PointLight(0x60c8ff, 1.3, 7); g.add(light);
+      return { cx, cy, speed, rot, balls, halo: ring, pivot: face };
+    }
     const pivot = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), crystalMat); pivot.scale.y = 1.35; pivot.castShadow = true; g.add(pivot);
     const halo = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.05, 8, 32), crystalMat); g.add(halo);
     const rot = new THREE.Group(); g.add(rot);
