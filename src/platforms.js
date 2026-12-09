@@ -51,7 +51,40 @@ export const GROUND_BOTTOM = -16;
 
 export function buildPlatforms(scene, solids, th, DEPTH) {
   const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
-  const matDirt = new THREE.MeshStandardMaterial({ color: th.dirt, roughness: 0.9 });
+  // cartoon earth: soft clods with lit tops, outlined pebbles, root squiggles and tiny speckle;
+  // greyscale so the theme colour tints it, tiled in world units (extrude UVs are in units)
+  const dirtTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    let q = 5; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
+    x.fillStyle = '#e6e6e6'; x.fillRect(0, 0, 256, 256);
+    const wrap = fn => { for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) fn(dx, dy); };
+    for (let i = 0; i < 26; i++) { // big soft clods: darker bottom, lighter top
+      const px = r() * 256, py = r() * 256, rx = 18 + r() * 26, ry = 10 + r() * 14;
+      wrap((dx, dy) => {
+        const g = x.createLinearGradient(0, py + dy - ry, 0, py + dy + ry);
+        g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(0,0,0,0.16)');
+        x.fillStyle = g; x.beginPath(); x.ellipse(px + dx, py + dy, rx, ry, 0, 0, 7); x.fill();
+      });
+    }
+    for (let i = 0; i < 22; i++) { // outlined pebbles with a highlight
+      const px = r() * 256, py = r() * 256, pr = 3 + r() * 6;
+      wrap((dx, dy) => {
+        x.fillStyle = 'rgba(70,60,60,0.45)'; x.beginPath(); x.ellipse(px + dx, py + dy + 1.5, pr * 1.3 + 1.5, pr + 1.5, 0, 0, 7); x.fill();
+        x.fillStyle = '#d4d0cc'; x.beginPath(); x.ellipse(px + dx, py + dy, pr * 1.3, pr, 0, 0, 7); x.fill();
+        x.fillStyle = 'rgba(255,255,255,0.8)'; x.beginPath(); x.ellipse(px + dx - pr * 0.4, py + dy - pr * 0.4, pr * 0.4, pr * 0.25, 0, 0, 7); x.fill();
+      });
+    }
+    x.strokeStyle = 'rgba(60,40,30,0.3)'; x.lineWidth = 2; x.lineCap = 'round';
+    for (let i = 0; i < 7; i++) { // little roots
+      const px = r() * 256, py = r() * 256;
+      wrap((dx, dy) => { x.beginPath(); x.moveTo(px + dx, py + dy); x.bezierCurveTo(px + dx + 8, py + dy + 10, px + dx - 6, py + dy + 16, px + dx + 4, py + dy + 24); x.stroke(); });
+    }
+    for (let i = 0; i < 500; i++) { x.fillStyle = r() < 0.6 ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.25)'; x.fillRect(r() * 256, r() * 256, 2, 2); }
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1 / 4, 1 / 4); t.anisotropy = 4; return t;
+  })();
+  const matDirt = new THREE.MeshStandardMaterial({ color: th.dirt, map: dirtTex, roughness: 0.9 });
+  matDirt.color.convertSRGBToLinear(); // the global sRGB pass skips textured materials
   const matStrata = new THREE.MeshStandardMaterial({ color: shade(th.dirt, 0.82), roughness: 0.95 });
   const matUnder = new THREE.MeshStandardMaterial({ color: th.under, roughness: 1, emissive: th.underGlow || 0 });
   const matGrass = new THREE.MeshStandardMaterial({ color: th.grass, roughness: 0.7 });
@@ -124,36 +157,34 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
   };
   let ss = 99; const sr = () => (ss = (ss * 16807) % 2147483647) / 2147483647;
+  // cartoon masonry: chunky rounded stones with bold dark outlines, a flat fill, one big highlight
+  // along the top edge and a shadow lip along the bottom; mortar is a deep cool grey
   const stoneTex = (base, light) => canvasTex((x, S) => {
-    x.fillStyle = '#4e4c58'; x.fillRect(0, 0, S, S); // mortar
-    const rows = 4, rh = S / rows;
+    x.fillStyle = '#3e3a4c'; x.fillRect(0, 0, S, S);
+    const rows = 3, rh = S / rows;
     for (let r = 0; r < rows; r++) {
-      let cx = r % 2 ? -rh * 0.6 : 0;
+      let cx = r % 2 ? -rh * 0.7 : 0;
       while (cx < S) {
-        const w = rh * (1 + sr() * 0.9), sh = 0.85 + sr() * 0.3;
-        const col = `hsl(${245 + sr() * 15},${6 + sr() * 6}%,${base + sr() * 12}%)`;
+        const w = rh * (1.1 + sr() * 0.8), L = base + sr() * 8, hue = 240 + sr() * 25;
         for (const dx of [0, S, -S]) {
-          x.fillStyle = col; x.beginPath(); x.roundRect(cx + dx + 3, r * rh + 3, w - 6, rh - 6, 7); x.fill();
-          x.fillStyle = `rgba(255,255,255,${0.12 * light})`; x.fillRect(cx + dx + 6, r * rh + 5, w - 12, 4 * sh); // lit top edge
-          x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(cx + dx + 6, r * rh + rh - 9, w - 12, 4);             // shaded bottom edge
+          const X = cx + dx + 5, Y = r * rh + 5, W = w - 10, H = rh - 10;
+          x.fillStyle = `hsl(${hue},12%,${L}%)`; x.beginPath(); x.roundRect(X, Y, W, H, 14); x.fill();
+          x.fillStyle = `hsl(${hue},14%,${L - 12}%)`; x.beginPath(); x.roundRect(X, Y + H * 0.62, W, H * 0.38, [0, 0, 14, 14]); x.fill(); // shadow lip
+          x.fillStyle = `rgba(255,255,255,${0.35 * light})`; x.beginPath(); x.roundRect(X + 8, Y + 6, W * 0.55, 7, 4); x.fill(); // highlight
+          x.fillStyle = `rgba(255,255,255,${0.3 * light})`; x.beginPath(); x.arc(X + W * 0.55 + 16, Y + 9.5, 3.5, 0, 7); x.fill();
+          x.strokeStyle = '#2a2636'; x.lineWidth = 4; x.beginPath(); x.roundRect(X, Y, W, H, 14); x.stroke(); // bold outline
         }
         cx += w;
       }
     }
-    for (let i = 0; i < 900; i++) { x.fillStyle = sr() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.1)'; x.fillRect(sr() * S, sr() * S, 2, 2); }
-    for (let i = 0; i < 6; i++) { // hairline cracks
-      x.strokeStyle = 'rgba(40,38,50,0.5)'; x.lineWidth = 1.5; x.beginPath(); let px = sr() * S, py = sr() * S; x.moveTo(px, py);
-      for (let k = 0; k < 4; k++) { px += (sr() - 0.5) * 30; py += sr() * 14; x.lineTo(px, py); } x.stroke();
-    }
-  });
-  const mossTex = canvasTex((x, S) => {
+  });  const mossTex = canvasTex((x, S) => {
     x.fillStyle = '#4f9a32'; x.fillRect(0, 0, S, S);
     for (let i = 0; i < 1400; i++) {
       const l = 25 + sr() * 30; x.fillStyle = `hsl(${95 + sr() * 25},55%,${l}%)`;
       x.beginPath(); x.arc(sr() * S, sr() * S, 1 + sr() * 3.5, 0, 7); x.fill();
     }
   }, 128);
-  const sideTex = stoneTex(52, 1), topTex = stoneTex(62, 1.4);
+  const sideTex = stoneTex(60, 1), topTex = stoneTex(70, 1.3);
   const matStone = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.85 });
   const matStoneTop = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.75 });
   const matMoss = new THREE.MeshStandardMaterial({ map: mossTex, roughness: 0.9 });

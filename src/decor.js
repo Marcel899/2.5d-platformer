@@ -256,12 +256,38 @@ const SETS = {
 // rough footprint radius of each builder for spacing
 const R = new Map([[ruinArch, 1.4], [torii, 1.5], [blossomTree, 1.2], [palm, 1.1]]);
 
+// painterly vertical shading on a whole prop: cool and darker at the foot, warm and bright at the top,
+// baked into vertex colours (materials multiply by them)
+const vc = new Map();
+function shadeGradient(g) {
+  g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(g), y0 = box.min.y, H = Math.max(0.3, box.max.y - y0);
+  const v = new THREE.Vector3(), lo = new THREE.Color(0.62, 0.6, 0.78), hi = new THREE.Color(1.12, 1.07, 0.98), c = new THREE.Color();
+  g.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh) return; // spines etc. keep their flat colour
+    o.geometry = o.geometry.clone();
+    const p = o.geometry.attributes.position, cols = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+      const k = THREE.MathUtils.clamp((v.y - y0) / H, 0, 1);
+      c.copy(lo).lerp(hi, k * k * (3 - 2 * k)); cols.set([c.r, c.g, c.b], i * 3);
+    }
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    const ms = [].concat(o.material).map(m => { // vertex-coloured twin of each shared material
+      if (!vc.has(m)) { const m2 = m.clone(); m2.vertexColors = true; vc.set(m, m2); }
+      return vc.get(m);
+    });
+    o.material = Array.isArray(o.material) ? ms : ms[0];
+  });
+}
+
 export function decorFor(label) {
   const set = SETS[label] || SETS.Meadow;
   return rnd => {
     const fn = set[Math.floor(rnd() * set.length)];
     const g = fn();
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    shadeGradient(g);
     return { obj: g, r: R.get(fn) || 0.7 };
   };
 }

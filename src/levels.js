@@ -25,7 +25,7 @@ export const THEMES = {
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: 0xfff4a0 },
   lava:   { label: 'Volcano', skyImg: 'sky-lava.webp', bg: 0x3a1410, fog: 0x6a2410, sky: 0xff4a1c, grass: 0x3a3236, drip: 0xff6a1a, dripGlow: 0xd03a00, dirt: 0x5a2a22, under: 0x3a1a16, underGlow: 0x401000, sun: 0xffb080, sunI: 1.2, hemiS: 0xff9070, hemiG: 0x401010, hemiI: 0.7,
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x5a4446, hazard: 'lava' },
-  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 1, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
+  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.82, skyMirror: true, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
 };
 const level1 = {
@@ -60,7 +60,7 @@ const STYLES = {
   candy:  { deck: { upper: 2, spring: 3, blink: 3, pillars: 1, chimney: 2 } },
   night:  { deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 }, stone: true },
   clouds: { deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
-  void:   { deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true },
+  void:   { deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.3 },
   lava:   { deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
 // how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
@@ -175,11 +175,13 @@ function generate(n, style) {
       const L = 8 + d * 6;
       ground(x, L + 4, top);
       spikes.push([x + 2, top, L]);
-      const pads = Math.max(2, Math.round(L / 3.6));
+      // few pads, set high: big hops between them, no easy stepping stones in the middle
+      const pads = Math.max(2, Math.round(L / 5.5));
       for (let i = 0; i < pads; i++) {
-        const px = x + 2 + (i + 0.5) * L / pads - 0.7;
-        solids.push([px, top + 1.8 + (i % 2) * (0.6 + d * 0.6), 1.4, 0.5, 'oneway']);
-        coins.push([px + 0.7, top + 3.6 + (i % 2) * (0.6 + d * 0.6)]);
+        const px = x + 2 + (i + 0.5) * L / pads - 0.7, edge = i === 0 || i === pads - 1;
+        const py = top + (edge ? 2.9 + d * 0.4 : 2.2);
+        solids.push([px, py, 1.4, 0.5, 'oneway']);
+        coins.push([px + 0.7, py + 1.8]);
       }
       x += L + 4 + 2.5 + r(); // then a normal gap
     },
@@ -219,7 +221,7 @@ function generate(n, style) {
     spinner(d) {
       const L = 9 + Math.round(d * 3);
       ground(x, L, top);
-      orbs.push([x + L / 2, top + 2.2, 2.6 + d * 0.6, (1.5 + d * 0.9) * (r() < 0.5 ? 1 : -1), d > 0.55 ? 2 : 1]);
+      orbs.push([x + L / 2, top + 2.2, 2.6 + d * 0.6, (1.5 + d * 0.9) * (r() < 0.5 ? 1 : -1), d > 1.1 ? 3 : d > 0.55 ? 2 : 1]);
       coins.push([x + L / 2, top + 5.6]);
       x += L + 3 + r() * (1 + d);
     },
@@ -240,11 +242,11 @@ function generate(n, style) {
 
   // ---- build: warm-up, then a run of set-pieces that never repeats back to back
   ground(x, 20, 0); x += 20; coins.push([5, 1.2]);
-  const count = 7 + Math.floor(n / 2);
+  const count = 7 + Math.floor(n / 2) + (style.hard ? 2 : 0);
   const deck = Object.entries(style.deck);
   const recent = [], uses = {}; let sinceCp = 0;
   for (k = 0; k < count; k++) {
-    const prog = k / (count - 1), d = Math.min(1, diff * (0.6 + 0.5 * prog)); // ramps up within the level
+    const prog = k / (count - 1), d = Math.min(style.hard || 1, diff * (style.hard || 1) * (0.6 + 0.5 * prog)); // ramps up within the level
     let kind;
     for (let tries = 0; tries < 12; tries++) {
       // pieces used often lose weight, so a level keeps mixing instead of settling into a loop

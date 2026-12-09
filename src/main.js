@@ -56,7 +56,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 // view, so its edges can never show; it scrolls by sliding the texture window as you progress.
 const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp');
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
-skyTex.encoding = THREE.sRGBEncoding; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
+skyTex.encoding = THREE.sRGBEncoding; skyTex.wrapS = THREE.ClampToEdgeWrapping; skyTex.wrapT = TH.skyMirror ? THREE.MirroredRepeatWrapping : THREE.ClampToEdgeWrapping; // mirrored: the area below a smaller painting reflects it instead of smearing skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 const SKY_DIST = 120, SKY_K = TH.skyK || 0.8; // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);

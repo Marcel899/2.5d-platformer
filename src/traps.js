@@ -73,7 +73,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     const rot = new THREE.Group(); g.add(rot);
     const per = Math.max(2, Math.round(len / 0.8)), balls = [];
     for (let a = 0; a < arms; a++) for (let i = 1; i <= per; i++) {
-      const rr = len * i / per, ang = a * Math.PI;
+      const rr = len * i / per, ang = a * Math.PI * 2 / arms;
       const orb = new THREE.Group(); orb.position.set(Math.cos(ang) * rr, Math.sin(ang) * rr, 0); rot.add(orb);
       const core = new THREE.Mesh(new THREE.SphereGeometry(ORB_R * (i === per ? 1.15 : 0.85), 14, 10), orbMat); core.castShadow = true; orb.add(core);
       if (i === per) for (let k = 0; k < 8; k++) { // spikes on the outer orb
