@@ -116,7 +116,7 @@ export class PlayerController {
       if (this.buffer > 0 && this.coyote > 0) {
         b.vy = d.jumpVel; this.buffer = 0; this.coyote = 0; this.jumping = true;
         b.grounded = false;
-        if (input.down && b.ground && b.ground.oneWay) { b.vy = 0; this.dropThrough = 0.2; this.jumping = false; }
+        if (input.down && b.ground && b.ground.oneWay) { b.vy = 0; this.dropThrough = 0.2; this.jumping = false; this.airJumps = 0; } // no jumping back up after a drop
         else this.events.push('jump');
       } else if (this.buffer > 0 && this.wallStick > 0) {
         b.vy = t.wallJumpY; b.vx = -this.lastWall * t.wallJumpX;
