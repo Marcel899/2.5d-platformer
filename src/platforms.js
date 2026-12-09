@@ -117,39 +117,73 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     g.position.set(s.x, s.y, z); scene.add(g); return g;
   }
 
-  // stone platforms: cut grey blocks with staggered brick seams, a slightly lighter bevelled top
-  // and a few moss tufts, so they read as built masonry rather than earth
-  const matStone = new THREE.MeshStandardMaterial({ color: 0x9a98a6, roughness: 0.85 });
-  const matStoneTop = new THREE.MeshStandardMaterial({ color: 0xb8b6c2, roughness: 0.75 });
-  const matSeam = new THREE.MeshStandardMaterial({ color: 0x5e5c6a, roughness: 1 });
-  const matMoss = new THREE.MeshStandardMaterial({ color: 0x5fa83a, roughness: 0.8 });
+  // stone platforms: painted masonry texture (irregular cut stones, mortar, speckle) on every face,
+  // UVs scaled per face so the stones stay the same size on any block; mossy tufts on top
+  const canvasTex = (draw, size = 256) => {
+    const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+  };
+  let ss = 99; const sr = () => (ss = (ss * 16807) % 2147483647) / 2147483647;
+  const stoneTex = (base, light) => canvasTex((x, S) => {
+    x.fillStyle = '#4e4c58'; x.fillRect(0, 0, S, S); // mortar
+    const rows = 4, rh = S / rows;
+    for (let r = 0; r < rows; r++) {
+      let cx = r % 2 ? -rh * 0.6 : 0;
+      while (cx < S) {
+        const w = rh * (1 + sr() * 0.9), sh = 0.85 + sr() * 0.3;
+        const col = `hsl(${245 + sr() * 15},${6 + sr() * 6}%,${base + sr() * 12}%)`;
+        for (const dx of [0, S, -S]) {
+          x.fillStyle = col; x.beginPath(); x.roundRect(cx + dx + 3, r * rh + 3, w - 6, rh - 6, 7); x.fill();
+          x.fillStyle = `rgba(255,255,255,${0.12 * light})`; x.fillRect(cx + dx + 6, r * rh + 5, w - 12, 4 * sh); // lit top edge
+          x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(cx + dx + 6, r * rh + rh - 9, w - 12, 4);             // shaded bottom edge
+        }
+        cx += w;
+      }
+    }
+    for (let i = 0; i < 900; i++) { x.fillStyle = sr() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.1)'; x.fillRect(sr() * S, sr() * S, 2, 2); }
+    for (let i = 0; i < 6; i++) { // hairline cracks
+      x.strokeStyle = 'rgba(40,38,50,0.5)'; x.lineWidth = 1.5; x.beginPath(); let px = sr() * S, py = sr() * S; x.moveTo(px, py);
+      for (let k = 0; k < 4; k++) { px += (sr() - 0.5) * 30; py += sr() * 14; x.lineTo(px, py); } x.stroke();
+    }
+  });
+  const mossTex = canvasTex((x, S) => {
+    x.fillStyle = '#4f9a32'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 1400; i++) {
+      const l = 25 + sr() * 30; x.fillStyle = `hsl(${95 + sr() * 25},55%,${l}%)`;
+      x.beginPath(); x.arc(sr() * S, sr() * S, 1 + sr() * 3.5, 0, 7); x.fill();
+    }
+  }, 128);
+  const sideTex = stoneTex(52, 1), topTex = stoneTex(62, 1.4);
+  const matStone = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.85 });
+  const matStoneTop = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.75 });
+  const matMoss = new THREE.MeshStandardMaterial({ map: mossTex, roughness: 0.9 });
+  // box spanning 0..w, 0..h, centred in z, with UVs in world units / tile
+  function texBox(w, h, d, tile) {
+    const geo = new THREE.BoxGeometry(w, h, d); geo.translate(w / 2, h / 2, 0);
+    const uv = geo.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+    for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0] / tile, uv.getY(k) * dims[f][1] / tile); }
+    return geo;
+  }
   function stoneBlock(s, d) {
     const g = new THREE.Group();
     const bottom = s.y <= -1.9 ? GROUND_BOTTOM - s.y : 0, H = s.h - bottom;
-    const body = new THREE.Mesh(roundBox(s.w, H, d, 0.12), matStone);
+    const body = new THREE.Mesh(texBox(s.w, H - 0.25, d, 2.4), matStone);
     body.position.y = bottom; body.castShadow = body.receiveShadow = true; g.add(body);
-    const cap = new THREE.Mesh(roundBox(s.w + 0.12, 0.28, d + 0.12, 0.1), matStoneTop);
-    cap.position.set(-0.06, s.h - 0.26, 0); cap.castShadow = cap.receiveShadow = true; g.add(cap);
-    // brick seams on the front face: horizontal courses, staggered vertical joints
-    const seams = [], courseH = 0.7;
-    let row = 0;
-    for (let y = s.h - 0.3 - courseH; y > Math.max(bottom, s.h - 6) + 0.05; y -= courseH, row++) {
-      seams.push([V(s.w / 2, y, d / 2 + 0.005), V(s.w - 0.1, 0.05, 0.02)]);
-      for (let x = (row % 2 ? 0.6 : 1.2); x < s.w - 0.2; x += 1.2) seams.push([V(x, y + courseH / 2, d / 2 + 0.005), V(0.05, courseH, 0.02)]);
-    }
-    if (seams.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), matSeam, seams.length), m = new THREE.Matrix4(); seams.forEach(([p, sc], i) => im.setMatrixAt(i, m.compose(p, new THREE.Quaternion(), sc))); g.add(im); }
+    const cap = new THREE.Mesh(texBox(s.w + 0.14, 0.3, d + 0.14, 2.4), matStoneTop);
+    cap.position.set(-0.07, s.h - 0.3, 0); cap.castShadow = cap.receiveShadow = true; g.add(cap);
+    // moss: soft textured mounds along the top and a few hanging over the front lip
     const moss = [];
-    for (let i = 0; i < Math.max(1, Math.round(s.w / 2)); i++) if (brnd() < 0.6) {
-      const r = 0.14 + brnd() * 0.12;
-      moss.push([V(0.3 + brnd() * (s.w - 0.6), s.h + 0.02, d / 2 - 0.1 - brnd() * 0.4), V(r * 1.6, r * 0.6, r)]);
+    for (let i = 0; i < Math.max(1, Math.round(s.w / 1.6)); i++) if (brnd() < 0.7) {
+      const r = 0.16 + brnd() * 0.14, front = brnd() < 0.4;
+      moss.push(front ? [V(0.3 + brnd() * (s.w - 0.6), s.h - 0.05, d / 2 + 0.05), V(r * 1.8, r * 0.7, r * 0.5)]
+                      : [V(0.3 + brnd() * (s.w - 0.6), s.h + 0.02, (brnd() - 0.5) * (d - 0.6)), V(r * 1.8, r * 0.55, r * 1.2)]);
     }
     if (moss.length) {
-      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), matMoss, moss.length), m = new THREE.Matrix4();
-      moss.forEach(([p, sc], i) => im.setMatrixAt(i, m.compose(p, new THREE.Quaternion(), sc))); g.add(im);
+      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 6), matMoss, moss.length), m = new THREE.Matrix4();
+      moss.forEach(([p, sc], i) => im.setMatrixAt(i, m.compose(p, new THREE.Quaternion(), sc))); im.castShadow = true; g.add(im);
     }
     g.position.set(s.x, s.y, 0); scene.add(g); return g;
   }
-
   function springPad(s) {
     const g = new THREE.Group();
     const base = new THREE.Mesh(new THREE.CylinderGeometry(s.w * 0.42, s.w * 0.5, 0.2, 20), new THREE.MeshStandardMaterial({ color: 0x5a5f6a, metalness: 0.4, roughness: 0.4 }));

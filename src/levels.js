@@ -55,7 +55,7 @@ const STYLES = {
   desert: { deck: { upper: 2, pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 }, stone: true },
   beach:  { deck: { upper: 2, mover: 3, pillars: 2, crumble: 2, spring: 2 } },
   swamp:  { deck: { upper: 2, crumble: 3, pillars: 2, mover: 2, lift: 2, spikes: 1 } },
-  snow:   { deck: { upper: 2, chimney: 3, lift: 2, pillars: 2, spikes: 1 }, stone: true, ice: true },
+  snow:   { deck: { upper: 2, chimney: 2, lift: 1, pillars: 2, spikes: 2, crumble: 2, mover: 2, spring: 1, dash: 1 }, stone: true, ice: true },
   candy:  { deck: { upper: 2, spring: 3, blink: 3, pillars: 1, chimney: 2 } },
   night:  { deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 }, stone: true },
   clouds: { deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
@@ -87,8 +87,9 @@ function generate(n, style) {
   const P = {
     // narrow pillars at changing heights over a pit: precise hops, wider and thinner later
     pillars(d) {
-      const count = 3 + Math.round(d * 2), w = Math.max(1.1, 1.9 - d * 0.7);
+      const count = 2 + Math.floor(r() * (2 + d * 2)), wBase = Math.max(1.1, 1.9 - d * 0.7);
       for (let i = 0; i < count; i++) {
+        const w = wBase * (0.7 + r() * 0.9);
         const up = [-1.5, -0.5, 0.5, 1.5, 2][Math.floor(r() * 5)];
         const ny = Math.max(isl ? -1 : 0.5, Math.min(5, top + up));
         const gap = (ny > top ? 2.4 : 2.8) + r() * (0.8 + d * 1.6);
@@ -141,7 +142,7 @@ function generate(n, style) {
     },
     // wall-jump shaft: a hanging wall and a tall pillar face each other; the only way on is up
     chimney(d) {
-      const H = 6.5 + d * 3, gapW = 2.6;
+      const H = pick(5.5, 7 + d * 3), gapW = pick(2.4, 2.9);
       ground(x, 4, top); // run-up floor
       const lx = x + 4, rx = lx + 1.2 + gapW;
       ground(lx, rx - lx, top);                                   // shaft floor
@@ -160,7 +161,7 @@ function generate(n, style) {
     },
     // elevators: ride one or two vertical lifts up to a high ledge
     lift(d) {
-      const two = d > 0.45;
+      const two = r() < 0.3 + d * 0.4;
       movers.push([x + 0.8, top + 0.4, 2.6, 0.6, 'y', 1.8, 1 + d * 0.5]);
       coins.push([x + 2.1, top + 3.5]);
       let ny = top + 3;
@@ -212,20 +213,22 @@ function generate(n, style) {
   ground(x, 20, 0); x += 20; coins.push([5, 1.2]);
   const count = 7 + Math.floor(n / 2);
   const deck = Object.entries(style.deck);
-  let last = '', sinceCp = 0;
+  const recent = [], uses = {}; let sinceCp = 0;
   for (k = 0; k < count; k++) {
     const prog = k / (count - 1), d = Math.min(1, diff * (0.6 + 0.5 * prog)); // ramps up within the level
     let kind;
     for (let tries = 0; tries < 12; tries++) {
-      const t = deck.reduce((a, [, w]) => a + w, 0); let v = r() * t;
-      kind = deck.find(([, w]) => (v -= w) < 0)[0];
-      if (kind !== last && (k > 0 || EASY.has(kind)) && !(kind === 'dash' && diff < 0.5)) break;
+      // pieces used often lose weight, so a level keeps mixing instead of settling into a loop
+      const wt = deck.map(([kk, w]) => [kk, w / (1 + 1.5 * (uses[kk] || 0))]);
+      const t = wt.reduce((a, [, w]) => a + w, 0); let v = r() * t;
+      kind = wt.find(([, w]) => (v -= w) < 0)[0];
+      if (!recent.includes(kind) && (k > 0 || EASY.has(kind)) && !(kind === 'dash' && diff < 0.5)) break;
     }
     if (isl && kind === 'chimney') kind = 'pillars';
-    last = kind;
+    recent.push(kind); if (recent.length > 3) recent.shift(); uses[kind] = (uses[kind] || 0) + 1;
     P[kind](d);
     // rest ground: a breather; checkpoints here, the odd box, rarely a single enemy
-    const w = Math.round(pick(5, 8));
+    const w = Math.round(r() < 0.3 ? pick(3, 4) : pick(5, 10));
     const ice = style.ice && k > 0 && r() < 0.6;
     ground(x, w, top, ice);
     sinceCp++;
