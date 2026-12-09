@@ -80,7 +80,7 @@ if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at
     const tmp = document.createElement('canvas'); tmp.width = Math.round(wb); tmp.height = H; const y = tmp.getContext('2d');
     y.drawImage(b, 0, 0, wb, H); y.globalCompositeOperation = 'destination-in';
     const g = y.createLinearGradient(0, 0, ov, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
-    y.fillStyle = g; y.fillRect(0, 0, ov, H); y.fillStyle = '#000'; y.fillRect(ov, 0, wb - ov, H);
+    y.fillStyle = g; y.fillRect(0, 0, wb, H); // one fill: destination-in wipes everything outside the shape drawn
     x.drawImage(tmp, wa - ov, 0);
     skyTex.image = c; skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
   });
