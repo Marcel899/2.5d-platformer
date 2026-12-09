@@ -104,7 +104,7 @@ if (TH.haze) { // milky white veil over the painting (airy sky levels)
 if (TH.skyK) { // painting drawn smaller: below it, fade into the world's haze instead of a smeared edge
   const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d');
   const fc = '#' + new THREE.Color(TH.fog).getHexString(), g = x.createLinearGradient(0, 0, 0, 64);
-  g.addColorStop(0, fc + '00'); g.addColorStop(0.35, fc + 'cc'); g.addColorStop(1, fc);
+  const solid = Math.min(0.9, 0.12 / (1 - TH.skyK + 0.12)); g.addColorStop(0, fc + '00'); g.addColorStop(solid, fc); g.addColorStop(1, fc); // solid over the painting's smeared bottom row
   x.fillStyle = g; x.fillRect(0, 0, 4, 64);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   const fade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false }));
