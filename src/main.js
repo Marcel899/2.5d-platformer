@@ -68,6 +68,7 @@ const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` 
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
 skyTex.encoding = THREE.sRGBEncoding; skyTex.minFilter = THREE.LinearMipmapLinearFilter; skyTex.magFilter = THREE.LinearFilter; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 let SKY_AR = 3; // painting width / height
+TH.skyImg2 = null; // joined panoramas ghosted at the seam (two different scenes blended): one painting per level
 if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at the seam so it reads as one sky
   const load = s => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `assets/${s}`; });
   Promise.all([load(TH.skyImg), load(TH.skyImg2)]).then(([a, b]) => {
