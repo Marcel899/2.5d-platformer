@@ -25,8 +25,9 @@ export const THEMES = {
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: 0xfff4a0 },
   lava:   { label: 'Volcano', skyImg: 'sky-lava.webp', bg: 0x3a1410, fog: 0x6a2410, sky: 0xff4a1c, grass: 0x3a3236, drip: 0xff6a1a, dripGlow: 0xd03a00, dirt: 0x5a2a22, under: 0x3a1a16, underGlow: 0x401000, sun: 0xffb080, sunI: 1.2, hemiS: 0xff9070, hemiG: 0x401010, hemiI: 0.7,
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x5a4446, hazard: 'lava' },
+  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 1, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
+    trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
 };
-
 const level1 = {
   solids: [
     [-10, -2, 30, 2], [24, -2, 14, 2], [42, -2, 22, 2], [70, -2, 44, 2],
@@ -59,10 +60,11 @@ const STYLES = {
   candy:  { deck: { upper: 2, spring: 3, blink: 3, pillars: 1, chimney: 2 } },
   night:  { deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 }, stone: true },
   clouds: { deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
+  void:   { deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true },
   lava:   { deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
 // how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
-const EASY = new Set(['upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
+const EASY = new Set(['orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
 function generate(n, style) {
   let s = n * 7919 + 13;
@@ -70,7 +72,7 @@ function generate(n, style) {
   const pick = (a, b) => a + r() * (b - a);
   const diff = Math.min(1, 0.15 + n * 0.11);
   const solids = [[-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
-  const coins = [], boxes = [], spikes = [], fires = [];
+  const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [];
   const isl = !!style.islands;
   let x = -10, top = 0, enemyCount = 0, shooters = 0, k = 0;
   const ground = (gx, w, y, ice = false) => {
@@ -92,7 +94,7 @@ function generate(n, style) {
         const w = wBase * (0.7 + r() * 0.9);
         const up = [-1.5, -0.5, 0.5, 1.5, 2][Math.floor(r() * 5)];
         const ny = Math.max(isl ? -1 : 0.5, Math.min(5, top + up));
-        const gap = (ny > top ? 2.4 : 2.8) + r() * (0.8 + d * 1.6);
+        const gap = (ny > top ? 3.0 : 3.4) + r() * (0.8 + d * 1.4);
         arc(x, x + gap, Math.max(top, ny));
         const st = style.stone || r() < 0.35;
         if (st && !isl && r() < 0.45) solids.push([x + gap, ny - 0.8, w + 0.4, 0.8, 'stone']); // floating stone slab
@@ -120,7 +122,7 @@ function generate(n, style) {
     },
     // chain of crumbling planks over a pit: they give way faster in later levels
     crumble(d) {
-      const count = 4 + Math.round(d * 2), pw = Math.max(1.3, 2.2 - d * 0.7), step = pw + 1.5 + d * 0.9;
+      const count = 3 + Math.round(r() * (1 + d)), pw = Math.max(1.3, 2.2 - d * 0.7), step = pw + 3.3 + d * 0.8; // gaps wide enough that no plank can be skipped
       const shake = Math.max(0.22, 0.5 - d * 0.28);
       for (let i = 0; i < count; i++) {
         const py = top + 0.2 + Math.sin(i * 1.3 + n) * (0.4 + d * 0.8);
@@ -131,14 +133,14 @@ function generate(n, style) {
     },
     // blink tiles on a beat over a pit, climbing or dropping
     blink(d) {
-      const count = 4 + Math.round(d * 2), dir = r() < 0.5 ? 1 : -1;
+      const count = 3 + Math.round(r() * (1 + d)), dir = r() < 0.5 ? 1 : -1, bs = 5.3; // 2-wide tiles, 3.3 gaps
       let py = top + 0.3;
       for (let i = 0; i < count; i++) {
-        solids.push([x + 1.3 + i * 3.3, py, 2, 0.7, 'blink', i % 2]);
-        if (i % 2) coins.push([x + 2.3 + i * 3.3, py + 1.8]);
+        solids.push([x + 1.3 + i * bs, py, 2, 0.7, 'blink', i % 2]);
+        if (i % 2) coins.push([x + 2.3 + i * bs, py + 1.8]);
         py = Math.max(isl ? -0.5 : 0.3, py + dir * 0.7);
       }
-      x += 1.3 + count * 3.3 + 0.4; top = Math.max(isl ? -1 : 0, Math.min(5, Math.round(py)));
+      x += 1.3 + count * bs - 3.3 + 3.3; top = Math.max(isl ? -1 : 0, Math.min(5, Math.round(py)));
     },
     // wall-jump shaft: a hanging wall and a tall pillar face each other; the only way on is up
     chimney(d) {
@@ -201,7 +203,34 @@ function generate(n, style) {
       spikes.push([x + 4.5, top, sw], [x + 4.5 + sw + 2.2, top, sw]);
       x += L;
     },
-    // a gap too wide to jump: dash at the top of the jump (the coin line shows the route)
+    // ---- Void Rift pieces
+    // orbiters: platforms circling a point over the void; ride one round to the far side
+    orbit(d) {
+      const two = d > 0.5 && r() < 0.7, rad = 2 + d * 0.8, spd = (1 + d * 0.5) * (r() < 0.5 ? 1 : -1);
+      const step = 2 * rad + 4.6;
+      for (let i = 0; i < (two ? 2 : 1); i++) {
+        const cx = x + rad + 2.6 + i * step;
+        movers.push([cx - 1.3, top + 0.3, 2.6, 0.6, 'c', rad, i ? -spd : spd]);
+        coins.push([cx, top + 1.6]);
+      }
+      x += (two ? 2 : 1) * step + 0.6;
+    },
+    // spinner: an arm of spiked void orbs sweeping round a pivot on a narrow island: time your run
+    spinner(d) {
+      const L = 9 + Math.round(d * 3);
+      ground(x, L, top);
+      orbs.push([x + L / 2, top + 2.2, 2.6 + d * 0.6, (1.5 + d * 0.9) * (r() < 0.5 ? 1 : -1), d > 0.55 ? 2 : 1]);
+      coins.push([x + L / 2, top + 5.6]);
+      x += L + 3 + r() * (1 + d);
+    },
+    // rift portals: the gap ahead is far too wide; step into the rift and come out on a far ledge
+    portal(d) {
+      ground(x, 4, top);
+      const gap = 11 + d * 5, ny = Math.max(-1, Math.min(5, top + Math.round(pick(-1, 3))));
+      portals.push([x + 2.6, top, x + 4 + gap + 1.2, ny]);
+      coins.push([x + 4 + gap * 0.5, top + 2]);
+      x += 4 + gap; top = ny;
+    },    // a gap too wide to jump: dash at the top of the jump (the coin line shows the route)
     dash(d) {
       const gap = 7 + d * 0.8;
       for (let i = 1; i < 6; i++) coins.push([x + gap * i / 6, top + 2.4]);
@@ -256,12 +285,12 @@ function generate(n, style) {
     coins.push([x + 1.2, top + 3.6], [x + 3.6, top + 5.1], [x + 6, top + 6.6]);
     goal = [x + 10, top + 4.5];
   }
-  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, goal };
+  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, goal };
 }
 
 const ORDER = [
   ['Green Hills', 'meadow'], ['Leafy Lane', 'autumn'], ['Dune Dash', 'desert'], ['Sunny Shore', 'beach'], ['Bog Hop', 'swamp'],
-  ['Frost Peaks', 'snow'], ['Sugar Rush', 'candy'], ['Moonlit Run', 'night'], ['Cloud Climb', 'clouds'], ['Magma Core', 'lava'],
+  ['Frost Peaks', 'snow'], ['Sugar Rush', 'candy'], ['Moonlit Run', 'night'], ['Cloud Climb', 'clouds'], ['Magma Core', 'lava'], ['Void Rift', 'void'],
 ];
 // Cleanup pass: nothing may spawn inside anything else.
 function sanitize(lv) {
@@ -270,7 +299,7 @@ function sanitize(lv) {
   let solids = lv.solids.map(box);
   const real = () => solids.filter(s => s.k !== 'invisible');
   // movers sweep their whole range
-  const moverZones = lv.movers.map(([x, y, w, h, axis, range]) => axis === 'x'
+  const moverZones = lv.movers.map(([x, y, w, h, axis, range]) => axis === 'c' ? { x: x - range, y: y - range, w: w + range * 2, h: h + range * 2 } : axis === 'x'
     ? { x: x - range, y, w: w + range * 2, h } : { x, y: y - range, w, h: h + range * 2 });
   // drop springs / ledges / blocks that intersect another solid or a mover's path
   solids = solids.filter((s, i) => {

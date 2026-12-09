@@ -250,6 +250,7 @@ const SETS = {
   Candy:   [torii, blossomTree, blossomTree, stoneLantern, lollipop, candyCane, () => banner(0xb05ad8, emblemBlossom(0xffd0ec))],
   Night:   [() => crystals([0xa060ff, 0x60a0ff, 0xff70e0]), () => crystals([0xa060ff, 0x60a0ff]), stoneLantern, ruinArch, () => banner(0x5a3aa8, emblemStar(0xd0c0ff))],
   Sky:     [cloudPuff, cloudPuff, () => banner(0xffffff, emblemStar(0xffc928))],
+  Void:    [() => crystals([0xa060ff, 0xff70e0, 0x7040ff]), obsidianSpires],
   Volcano: [obsidianSpires, obsidianSpires, lavaBrazier, brokenColumn, () => banner(0xc8301a, emblemFlame(0xffa020))],
 };
 // rough footprint radius of each builder for spacing

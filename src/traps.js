@@ -63,6 +63,41 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     g.position.set(x, y, 0); scene.add(g);
     return { x, y, t: off, flame, light, ring, blobs, drops, sleeve, on: false };
   });
+  // void spinners: a dark pivot stone with arms of spiked, glowing orbs sweeping round it
+  const orbMat = new THREE.MeshStandardMaterial({ color: 0x2a1640, emissive: 0x9040ff, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.3 });
+  const spikeOrbMat = new THREE.MeshStandardMaterial({ color: 0xe0c8ff, emissive: 0x8040e0, emissiveIntensity: 0.5, roughness: 0.3 });
+  const ORB_R = 0.34;
+  const spinners = (LV.orbs || []).map(([cx, cy, len, speed, arms]) => {
+    const g = new THREE.Group(); g.position.set(cx, cy, 0); scene.add(g);
+    const pivot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), orbMat); pivot.castShadow = true; g.add(pivot);
+    const rot = new THREE.Group(); g.add(rot);
+    const per = Math.max(2, Math.round(len / 0.8)), balls = [];
+    for (let a = 0; a < arms; a++) for (let i = 1; i <= per; i++) {
+      const rr = len * i / per, ang = a * Math.PI;
+      const orb = new THREE.Group(); orb.position.set(Math.cos(ang) * rr, Math.sin(ang) * rr, 0); rot.add(orb);
+      const core = new THREE.Mesh(new THREE.SphereGeometry(ORB_R * (i === per ? 1.15 : 0.85), 14, 10), orbMat); core.castShadow = true; orb.add(core);
+      if (i === per) for (let k = 0; k < 8; k++) { // spikes on the outer orb
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 6), spikeOrbMat), q = k / 8 * Math.PI * 2;
+        sp.position.set(Math.cos(q) * 0.42, Math.sin(q) * 0.42, 0); sp.rotation.z = q - Math.PI / 2; orb.add(sp);
+      }
+      balls.push({ rr, ang, r: ORB_R * (i === per ? 1.15 : 0.85) });
+    }
+    const light = new THREE.PointLight(0xa060ff, 1.2, 6); g.add(light);
+    return { cx, cy, speed, rot, balls };
+  });
+  // rift portals: swirling purple rings; entering the entry ring drops you out of the exit ring
+  const portalMat = new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.9 });
+  const swirlMat = new THREE.MeshBasicMaterial({ color: 0x6a20d0, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
+  const makeRing = (x, y) => {
+    const g = new THREE.Group(); g.position.set(x, y + 1.1, 0); scene.add(g);
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.1, 10, 32), portalMat));
+    const sw = new THREE.Mesh(new THREE.CircleGeometry(0.7, 32), swirlMat); g.add(sw);
+    const inner = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 24), portalMat); g.add(inner);
+    g.scale.set(0.9, 1.3, 1);
+    return { g, inner, sw };
+  };
+  const portals = (LV.portals || []).map(([ax, ay, bx, by]) => ({ ax, ay, bx, by, a: makeRing(ax, ay), b: makeRing(bx, by) }));
+  let warpCool = 0;
   const FIRE_CYCLE = 3.2, WARN = 0.7, BLAST = 1.3, FLAME_H = 3;
 
   let time = 0;
@@ -89,7 +124,13 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
         s.mesh.visible = on && !(warn && Math.floor(time * 12) % 2);
         const sc = on ? 1 : 0.01; s.mesh.scale.set(1, sc, 1);
       }
-      for (const f of fires) {
+      for (const s of spinners) s.rot.rotation.z = time * s.speed;
+      warpCool = Math.max(0, warpCool - dt);
+      for (const p of portals) for (const [ring, k] of [[p.a, 1], [p.b, -1]]) {
+        ring.inner.rotation.z = time * 3 * k; ring.sw.rotation.z = -time * 1.5;
+        ring.inner.scale.setScalar(1 + Math.sin(time * 4) * 0.12);
+        if (Math.random() < dt * 6) fx.sparkle(ring.g.position.x + (Math.random() - 0.5), ring.g.position.y + (Math.random() - 0.5) * 1.4, 1, 0xc890ff);
+      }      for (const f of fires) {
         f.t = (f.t + dt) % FIRE_CYCLE;
         const idle = FIRE_CYCLE - WARN - BLAST, warn = f.t > idle && f.t < idle + WARN, blast = f.t >= idle + WARN;
         if (warn && Math.random() < dt * 25) fx.ember(f.x + (Math.random() - 0.5) * 0.3, f.y + 0.5);
@@ -135,8 +176,19 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     hits(b) {
       const ov = (x, y, w, h) => b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y;
       for (const s of spikes) if (ov(s.x + 0.1, s.y, s.w - 0.2, 0.45)) return true;
+      for (const s of spinners) for (const o of s.balls) { // orb centre vs player box (circle-rect)
+        const a = o.ang + time * s.speed, ox = s.cx + Math.cos(a) * o.rr, oy = s.cy + Math.sin(a) * o.rr;
+        const nx = Math.max(b.x, Math.min(ox, b.x + b.w)), ny = Math.max(b.y, Math.min(oy, b.y + b.h));
+        if ((nx - ox) ** 2 + (ny - oy) ** 2 < (o.r * 0.9) ** 2) return true;
+      }
       for (const f of fires) if (f.on && ov(f.x - 0.35, f.y + 0.4, 0.7, FLAME_H)) return true;
       return false;
+    },
+    // returns the exit point when the player steps into an entry rift
+    portal(b) {
+      if (warpCool > 0) return null;
+      for (const p of portals) if (b.x + b.w > p.ax - 0.5 && b.x < p.ax + 0.5 && b.y < p.ay + 2 && b.y + b.h > p.ay + 0.2) { warpCool = 0.6; return [p.bx - b.w / 2, p.by]; }
+      return null;
     },
     reset() { for (const s of crumbles) if (s.state !== 'idle') this.restore(s); },
   };

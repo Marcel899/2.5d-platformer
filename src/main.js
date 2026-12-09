@@ -57,7 +57,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp');
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
 skyTex.encoding = THREE.sRGBEncoding; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
-const SKY_DIST = 120, SKY_K = 0.8; // SKY_K: share of the view height the painting covers
+const SKY_DIST = 120, SKY_K = TH.skyK || 0.8; // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
 { // aerial-perspective veil over every painting: hazy (fog-coloured) toward the horizon, deeper at the top,
@@ -435,10 +435,14 @@ function fixedStep() {
   time += DT; if (!finished) runT += DT;
   for (const m of movers) {
     const off = Math.sin(time * m.speed) * m.range;
-    const nx = m.axis === 'x' ? m.ox + off : m.ox, ny = m.axis === 'y' ? m.oy + off : m.oy;
+    const ca = time * m.speed; // 'c': circling the origin point
+    const nx = m.axis === 'x' ? m.ox + off : m.axis === 'c' ? m.ox + Math.cos(ca) * m.range : m.ox;
+    const ny = m.axis === 'y' ? m.oy + off : m.axis === 'c' ? m.oy + Math.sin(ca) * m.range : m.oy;
     m.dx = nx - m.x; m.dy = ny - m.y; m.x = nx; m.y = ny;
   }
   updateTraps(DT);
+  const warp = traps.portal(body); // rift portals: come out at the exit with your momentum
+  if (warp) { fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 2.5); Object.assign(body, { x: warp[0], y: warp[1] + 0.05 }); camX = body.x; camY = body.y; fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 3); fx.sparkle(body.x + body.w / 2, body.y + 0.8, 14, 0xd8a0ff); sfx('bonus'); }
   prevVy = body.vy; const prevVx = body.vx;
   pc.step(DT, readInput(), solids.filter(s => !s.off));
   // running: little dust kicks per stride; sharp turn: skid burst; wall slide: scraping dust
