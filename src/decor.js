@@ -174,6 +174,43 @@ function starfishShell() {
   const sh = mesh(new THREE.ConeGeometry(0.16, 0.3, 10), std(0xfff0e0), 0.45, 0.12, 0.1); sh.rotation.z = 1.2; g.add(sh);
   return g;
 }
+function coral(color) { // branching coral: forked tapering tubes with rounded tips
+  const g = new THREE.Group(), m = std(color, { roughness: 0.55 });
+  const grow = (x, y, z, ax, az, len, r, d) => {
+    const seg = mesh(cyl(r * 0.7, r, len, 8), m); seg.position.set(x, y, z); seg.rotation.set(ax, 0, az); seg.translateY(len / 2); g.add(seg);
+    const tip = new THREE.Vector3(0, len / 2, 0).applyEuler(seg.rotation).add(seg.position);
+    if (d === 0) { add(g, mesh(ball(r * 0.8, 8, 6), m, tip.x, tip.y, tip.z)); return; }
+    for (const s of [-1, 1]) grow(tip.x, tip.y, tip.z, ax + s * 0.25, az + s * (0.35 + d * 0.08), len * 0.75, r * 0.72, d - 1);
+  };
+  grow(0, 0, 0, 0, 0, 0.6, 0.11, 3);
+  return g;
+}
+function kelp() { // tall swaying ribbons of seaweed with float bulbs
+  const g = new THREE.Group(), m = std(0x3a8a4a, { side: THREE.DoubleSide, roughness: 0.6 });
+  for (let k = 0; k < 3; k++) {
+    const H = 2 + k * 0.5, geo = new THREE.PlaneGeometry(0.22, H, 1, 10), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) + H / 2; p.setX(i, p.getX(i) * (1 - y / H * 0.5) + Math.sin(y * 2 + k) * 0.18); }
+    geo.computeVertexNormals();
+    const s = mesh(geo, m, (k - 1) * 0.22, H / 2, (k % 2) * 0.1); s.rotation.y = k * 0.6; g.add(s);
+    add(g, mesh(ball(0.07, 8, 6), std(0x8ab840), (k - 1) * 0.22 + Math.sin(H * 2 + k) * 0.18, H, (k % 2) * 0.1));
+  }
+  return g;
+}
+function anemone() { // soft rounded base with a crown of wiggly tentacles
+  const g = new THREE.Group();
+  add(g, mesh(cyl(0.22, 0.28, 0.3, 14), std(0xff6a8a), 0, 0.15));
+  const tm = std(0xffb0d0, { emissive: 0xff80b0, emissiveIntensity: 0.25 });
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, rr = 0.1 + (i % 2) * 0.08;
+    const tt = mesh(cyl(0.015, 0.035, 0.32, 5), tm, Math.cos(a) * rr, 0.44, Math.sin(a) * rr); tt.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); g.add(tt); }
+  return g;
+}
+function giantClam() { // half-open ribbed shell with a pearl
+  const g = new THREE.Group(), sm = std(0xb0a0d8, { roughness: 0.45 });
+  const lo = mesh(ball(0.4, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), sm, 0, 0.25); lo.scale.set(1, 0.6, 0.8); g.add(lo);
+  const hi = mesh(ball(0.4, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), sm, 0, 0.25); hi.scale.set(1, 0.6, 0.8); hi.rotation.x = -0.5; hi.position.z = -0.1; g.add(hi);
+  add(g, mesh(ball(0.1, 12, 8), std(0xfff8f0, { roughness: 0.1, metalness: 0.3, emissive: 0x403840 }), 0, 0.3, 0.08));
+  return g;
+}
 function mushroomCluster() { // generic toadstools: tan stems, spotted caps
   const g = new THREE.Group();
   for (let i = 0; i < 3; i++) {
@@ -251,6 +288,7 @@ const SETS = {
   Night:   [() => crystals([0xa060ff, 0x60a0ff, 0xff70e0]), () => crystals([0xa060ff, 0x60a0ff]), stoneLantern, ruinArch, () => banner(0x5a3aa8, emblemStar(0xd0c0ff))],
   Sky:     [cloudPuff, cloudPuff, () => banner(0xffffff, emblemStar(0xffc928))],
   Blossom: [torii, blossomTree, blossomTree, blossomTree, stoneLantern, stoneLantern, () => banner(0xd8322a, emblemBlossom(0xffd0ec))],
+  Reef:    [() => coral(0xff7a5a), () => coral(0xb070e0), () => coral(0xffb04a), kelp, kelp, anemone, giantClam, starfishShell],
   Void:    [() => crystals([0xa060ff, 0xff70e0, 0x7040ff]), obsidianSpires],
   Volcano: [obsidianSpires, obsidianSpires, lavaBrazier, brokenColumn, () => banner(0xc8301a, emblemFlame(0xffa020))],
 };

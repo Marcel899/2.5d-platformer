@@ -110,7 +110,34 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
   };
   const portals = (LV.portals || []).map(([ax, ay, bx, by]) => ({ ax, ay, bx, by, a: makeRing(ax, ay), b: makeRing(bx, by) }));
   let warpCool = 0;
-  const FIRE_CYCLE = 3.2, WARN = 0.7, BLAST = 1.3, FLAME_H = 3;
+  // water zones [x,y,w,h,fx,fy]: bubble vents (push up) and side currents, drawn as a scrolling streak column
+  const streakTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * 64, y = Math.random() * 128, r = 1.5 + Math.random() * 4;
+      g.strokeStyle = 'rgba(230,250,255,0.85)'; g.lineWidth = 1.4; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.arc(x - r * 0.35, y - r * 0.35, r * 0.25, 0, Math.PI * 2); g.fill();
+    }
+    const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx;
+  })();
+  const ventRock = new THREE.MeshStandardMaterial({ color: 0x3c5a6a, roughness: 0.9, flatShading: true });
+  const zones = (LV.zones || []).map(([x, y, w, h, fxx, fyy]) => {
+    const tex = streakTex.clone(); tex.needsUpdate = true;
+    const vert = Math.abs(fyy) >= Math.abs(fxx);
+    tex.repeat.set(vert ? w / 2 : h / 2, vert ? h / 4 : w / 4);
+    if (!vert) tex.rotation = Math.PI / 2;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, color: 0xbfefff });
+    const glow = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.1, depthWrite: false });
+    const g = new THREE.Group(); g.position.set(x + w / 2, y + h / 2, 0.05); scene.add(g);
+    g.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow));
+    g.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat));
+    if (fyy > 0) { // vent: cracked rock chimney at the base
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.32, w * 0.5, 0.6, 7, 1, true), ventRock);
+      base.position.set(0, -h / 2 + 0.3, 0); g.add(base);
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(w * 0.32, 0.09, 6, 14), ventRock); lip.rotation.x = Math.PI / 2; lip.position.y = -h / 2 + 0.6; g.add(lip);
+    }
+    return { x, y, w, h, fx: fxx, fy: fyy, tex, vert };
+  });  const FIRE_CYCLE = 3.2, WARN = 0.7, BLAST = 1.3, FLAME_H = 3;
 
   let time = 0;
   return {
@@ -141,7 +168,10 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
         for (const o of s.balls) if (o.mace) o.mace.rotation.z = -time * s.speed * 2; // mace spins against the arm
       }
       warpCool = Math.max(0, warpCool - dt);
-      for (const p of portals) for (const [ring, k] of [[p.a, 1], [p.b, -1]]) {
+      for (const z of zones) {
+        if (z.vert) z.tex.offset.y -= dt * Math.sign(z.fy) * 0.9; else z.tex.offset.y += dt * Math.sign(z.fx) * 0.9;
+        if (Math.random() < dt * 3) fx.sparkle(z.x + Math.random() * z.w, z.y + Math.random() * z.h, 1, 0xe0faff);
+      }      for (const p of portals) for (const [ring, k] of [[p.a, 1], [p.b, -1]]) {
         ring.inner.rotation.z = time * 3 * k; ring.sw.rotation.z = -time * 1.5;
         ring.inner.scale.setScalar(1 + Math.sin(time * 4) * 0.12);
         if (Math.random() < dt * 6) fx.sparkle(ring.g.position.x + (Math.random() - 0.5), ring.g.position.y + (Math.random() - 0.5) * 1.4, 1, 0xc890ff);
@@ -205,6 +235,13 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
       for (const p of portals) if (b.x + b.w > p.ax - 0.5 && b.x < p.ax + 0.5 && b.y < p.ay + 2 && b.y + b.h > p.ay + 0.2) { warpCool = 0.6; return [p.bx - b.w / 2, p.by]; }
       return null;
     },
-    reset() { for (const s of crumbles) if (s.state !== 'idle') this.restore(s); },
+    // water zones accelerate the player; vents also refill the dash so you can chain them
+    push(b, dt) {
+      for (const z of zones) if (b.x < z.x + z.w && b.x + b.w > z.x && b.y < z.y + z.h && b.y + b.h > z.y) {
+        if (z.fy > 0) b.vy += z.fy * dt; // vent: real lift
+        else { b.x += z.fx * 0.06 * dt; b.y += z.fy * 0.06 * dt; } // undertow: drags you back and down whatever you do
+        if (z.fy > 0 && b.vy > 10) b.vy = 10;
+      }
+    },    reset() { for (const s of crumbles) if (s.state !== 'idle') this.restore(s); },
   };
 }

@@ -29,6 +29,8 @@ export const THEMES = {
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffb0d0, tint: 0xffd0e8 },
   void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.7, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
+  reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.7, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
+    trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },
 };
 const level1 = {
   solids: [
@@ -63,6 +65,7 @@ const STYLES = {
   night:  { foes: 'night', deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 }, stone: true },
   clouds: { foes: 'clouds', deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
   blossom: { foes: 'blossom', deck: { upper: 2, pillars: 2, chimney: 2, mover: 2, crumble: 2, blink: 1, spring: 2, lift: 1, dash: 1 }, stone: true, hard: 1.1 },
+  reef:   { foes: 'reef', deck: { vent: 3, current: 3, pillars: 2, mover: 2, crumble: 2, upper: 1, spikes: 1 }, stone: true, hard: 1.35 },
   void:   { foes: 'void', deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.3 },
   lava:   { foes: 'lava', deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
@@ -79,8 +82,9 @@ const FOES = {
   lava:   { ground: ['golem'], air: ['bat'] },
   blossom:{ ground: ['walker', 'slime'], air: ['crow'] },
   void:   { ground: ['slime', 'golem'], air: ['jelly', 'ghost'] },
+  reef:   { ground: ['slime'], air: ['puffer', 'puffer', 'jelly'] },
 };// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
-const EASY = new Set(['orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
+const EASY = new Set(['vent', 'orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
 function generate(n, style) {
   let s = n * 7919 + 13;
@@ -88,7 +92,7 @@ function generate(n, style) {
   const pick = (a, b) => a + r() * (b - a);
   const diff = Math.min(1, 0.15 + n * 0.11);
   const solids = [[-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
-  const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [];
+  const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [], zones = [];
   const isl = !!style.islands;
   let x = -10, top = 0, enemyCount = 0, airCount = 0, shooters = 0, k = 0;
   const ground = (gx, w, y, ice = false) => {
@@ -248,7 +252,25 @@ function generate(n, style) {
       portals.push([x + 2.6, top, x + 4 + gap + 1.2, ny]);
       coins.push([x + 4 + gap * 0.5, top + 2]);
       x += 4 + gap; top = ny;
-    },    // a gap too wide to jump: dash at the top of the jump (the coin line shows the route)
+    },
+    // ---- Deep Reef pieces (swim physics)
+    // bubble vent: a column of rising water over a pit lifts you to a ledge far too high to swim to
+    vent(d) {
+      ground(x, 3.5, top);
+      const vw = 2.2, gapR = 2.4 + d * 1.2, ny = Math.min(7, top + 5 + Math.round(r() * (1 + d)));
+      zones.push([x + 3.5 + 0.6, top - 6, vw, ny - top + 8.2, 0, 80]);
+      for (let y = top + 1.5; y < ny + 1; y += 1.8) coins.push([x + 3.5 + 0.6 + vw / 2, y]);
+      x += 3.5 + 0.6 + vw + gapR; top = ny;
+    },
+    // undertow: a wide trench whose current drags you back and down; stroke hard and keep moving
+    current(d) {
+      const gap = 7 + d * 1.5, mid = d > 0.6 && r() < 0.6;
+      zones.push([x, top - 6, gap, 12, -(26 + d * 16), -(14 + d * 8)]);
+      if (mid) { solids.push([x + gap / 2 - 0.8, top + 0.4, 1.6, 0.6, 'crumble', 0.35]); coins.push([x + gap / 2, top + 2]); }
+      for (let i = 1; i < 4; i++) coins.push([x + gap * i / 4, top + 3.2]);
+      x += gap;
+    },
+    // a gap too wide to jump: dash at the top of the jump (the coin line shows the route)
     dash(d) {
       const gap = 7 + d * 0.8;
       for (let i = 1; i < 6; i++) coins.push([x + gap * i / 6, top + 2.4]);
@@ -286,7 +308,7 @@ function generate(n, style) {
     }
     else if (airCount < 2 + Math.round(diff) && k > 1 && FOES[style.foes]?.air && r() < 0.45) { // flying foe above the rest area
       const a = FOES[style.foes].air, kind = a[Math.floor(r() * a.length)];
-      const y = kind === 'crow' ? top + 4.2 : kind === 'bat' ? top + 3.6 : kind === 'jelly' ? top + 2.6 : top + 1.6;
+      const y = kind === 'crow' ? top + 4.2 : kind === 'puffer' ? top + 2.4 : kind === 'bat' ? top + 3.6 : kind === 'jelly' ? top + 2.6 : top + 1.6;
       enemies.push([kind, x + w / 2, y, x - 1, x + w + 1]); airCount++;
     }
     else if (diff > 0.5 && shooters < 1 && k > 2 && r() < 0.3) { enemies.push(['shooter', x + w - 1.2, top]); shooters++; }
@@ -311,12 +333,12 @@ function generate(n, style) {
     coins.push([x + 1.2, top + 3.6], [x + 3.6, top + 5.1], [x + 6, top + 6.6]);
     goal = [x + 10, top + 4.5];
   }
-  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, goal };
+  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, goal };
 }
 
 const ORDER = [
   ['Green Hills', 'meadow'], ['Leafy Lane', 'autumn'], ['Dune Dash', 'desert'], ['Sunny Shore', 'beach'], ['Bog Hop', 'swamp'],
-  ['Frost Peaks', 'snow'], ['Sugar Rush', 'candy'], ['Moonlit Run', 'night'], ['Cloud Climb', 'clouds'], ['Magma Core', 'lava'], ['Blossom Peaks', 'blossom'], ['Void Rift', 'void'],
+  ['Frost Peaks', 'snow'], ['Sugar Rush', 'candy'], ['Moonlit Run', 'night'], ['Cloud Climb', 'clouds'], ['Magma Core', 'lava'], ['Blossom Peaks', 'blossom'], ['Void Rift', 'void'], ['Deep Reef', 'reef'],
 ];
 // Cleanup pass: nothing may spawn inside anything else.
 function sanitize(lv) {

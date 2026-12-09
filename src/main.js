@@ -1,4 +1,4 @@
-import { Body, PlayerController, TUNING } from './physics.js';
+import { Body, PlayerController, TUNING, derived } from './physics.js';
 import { createCheckpoints, createPowerBoxes, POWERS } from './props.js';
 import { createTraps } from './traps.js';
 import { buildNature, buildCoins } from './nature.js';
@@ -259,6 +259,11 @@ const goal = new THREE.Group();
 // player visuals
 const body = new Body(CHECKPOINTS[0][0], CHECKPOINTS[0][1]);
 const pc = new PlayerController(body);
+// underwater: floaty, slower, heavy drag on falls, and two swim strokes in the air (refilled on landing)
+const SWIM = TH.underwater ? { jumpHeight: 3.0, timeToApex: 0.5, fallGravityMult: 1.15, maxFall: 7, maxRun: 7.2, groundAccel: 80, airAccel: 45, airDecel: 18, dashSpeed: 15, wallJumpY: 12.5, wallJumpX: 8, wallSlideMax: 1.6 } : null;
+if (SWIM) { Object.assign(pc.t, SWIM); pc.d = derived(pc.t); }
+const BASE = { ...pc.t }, BASE_AIR = SWIM ? 2 : 0;
+pc.maxAirJumps = pc.airJumps = BASE_AIR;
 const pGroup = new THREE.Group();
 const pMat = new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0x2a1000, roughness: 0.45 });
 // same orange block character, now with soft rounded edges, expressive eyes, blush and little feet
@@ -329,13 +334,13 @@ function givePower(type) {
   sfx('power');
   if (type === 'shield') { power.shield = true; }
   else { clearPower(); power.type = type; power.t = P.time; }
-  if (type === 'double') pc.maxAirJumps = pc.airJumps = 1;
+  if (type === 'double') pc.maxAirJumps = pc.airJumps = BASE_AIR + 1;
   if (type === 'speed') { pc.t.maxRun = 14; pc.t.groundAccel = 170; pc.t.airAccel = 100; }
   showBanner(`${ICONS[type]} ${P.name}!`, P.color);
 }
 function clearPower() {
-  if (power.type === 'double') pc.maxAirJumps = pc.airJumps = 0;
-  if (power.type === 'speed') { pc.t.maxRun = TUNING.maxRun; pc.t.groundAccel = TUNING.groundAccel; pc.t.airAccel = TUNING.airAccel; }
+  if (power.type === 'double') pc.maxAirJumps = pc.airJumps = BASE_AIR;
+  if (power.type === 'speed') { pc.t.maxRun = BASE.maxRun; pc.t.groundAccel = BASE.groundAccel; pc.t.airAccel = BASE.airAccel; }
   power.type = null; power.t = 0;
 }
 function showBanner(text, color) {
@@ -449,6 +454,7 @@ function fixedStep() {
     m.dx = nx - m.x; m.dy = ny - m.y; m.x = nx; m.y = ny;
   }
   updateTraps(DT);
+  traps.push(body, DT); // water currents and bubble vents
   const warp = traps.portal(body); // rift portals: come out at the exit with your momentum
   if (warp) { fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 2.5); Object.assign(body, { x: warp[0], y: warp[1] + 0.05 }); camX = body.x; camY = body.y; fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 3); fx.sparkle(body.x + body.w / 2, body.y + 0.8, 14, 0xd8a0ff); sfx('bonus'); }
   prevVy = body.vy; const prevVx = body.vx;
@@ -475,6 +481,7 @@ function fixedStep() {
   else if (hit === 'hit') damage();
   if (trapHit()) damage(true);
   for (const ev of pc.events) if (ev === 'doublejump') {
+    if (SWIM) { for (let i = 0; i < 6; i++) fx.sparkle(body.x + body.w / 2 + (Math.random() - 0.5) * 0.6, body.y + Math.random() * 0.4, 1, 0xd8f4ff); }
     sfx('jump'); squash = 1.3; fx.ring(body.x + body.w / 2, body.y, 0x4fc3ff, 1.8); fx.sparkle(body.x + body.w / 2, body.y, 6, 0x4fc3ff);
   }
   const box = powerBoxes.update(DT, body);
@@ -531,6 +538,72 @@ const petals = TH.label === 'Blossom' && (() => {
     e.set(pt.p * 2, pt.p * 1.4, pt.p); q.setFromEuler(e); sc.setScalar(pt.s);
     im.setMatrixAt(i, m.compose(new THREE.Vector3(pt.x, pt.y, pt.z), q, sc));
   }) || (im.instanceMatrix.needsUpdate = true);
+})();
+// Void: glowing nebula clouds and twinkling stars layered over the painting, slowly drifting and breathing
+const nebula = TH.label === 'Void' && (() => {
+  const cloud = (h1, h2, seed) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    x.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 46; i++) { // many soft blobs along a curling filament
+      const t = i / 46, px = 128 + Math.cos(t * 5 + seed) * 70 * t + (r() - 0.5) * 50, py = 128 + Math.sin(t * 4 + seed) * 60 * t + (r() - 0.5) * 50, rad = 20 + r() * 50;
+      const g = x.createRadialGradient(px, py, 0, px, py, rad), hue = h1 + (h2 - h1) * r();
+      g.addColorStop(0, `hsla(${hue},85%,60%,0.09)`); g.addColorStop(1, `hsla(${hue},90%,50%,0)`);
+      x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    }
+    const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; return tx;
+  };
+  const layers = [[280, 320, 7, -0.28, 0.28, 0.45], [190, 240, 31, 0.32, 0.3, 0.4], [300, 340, 113, 0.05, 0.18, 0.5]].map(([h1, h2, sd, x, y, sz]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: cloud(h1, h2, sd), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false }));
+    m.position.set(x, y, 0.03); m.scale.set(sz, sz * 1.6, 1); m.renderOrder = -8; sky.add(m);
+    return { m, x, y, ph: sd };
+  });
+  const sc = document.createElement('canvas'); sc.width = sc.height = 32; const sx = sc.getContext('2d');
+  const sg = sx.createRadialGradient(16, 16, 0, 16, 16, 16); sg.addColorStop(0, '#fff'); sg.addColorStop(0.2, 'rgba(230,210,255,0.8)'); sg.addColorStop(1, 'rgba(200,160,255,0)');
+  sx.fillStyle = sg; sx.fillRect(0, 0, 32, 32);
+  const starMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false });
+  const stars = Array.from({ length: 60 }, () => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), starMat.clone()); m.position.set(Math.random() - 0.5, Math.random() * 0.9 - 0.4, 0.04);
+    m.renderOrder = -8; sky.add(m); return { m, s: 0.004 + Math.random() * 0.01, p: Math.random() * 9, f: 1 + Math.random() * 3 };
+  });
+  let t = 0;
+  return dt => {
+    t += dt; const asp = sky.scale.y / sky.scale.x;
+    for (const L of layers) {
+      L.m.rotation.z = Math.sin(t * 0.05 + L.ph) * 0.15;
+      L.m.position.x = L.x + Math.sin(t * 0.03 + L.ph) * 0.03; L.m.position.y = L.y + Math.cos(t * 0.04 + L.ph) * 0.02;
+      L.m.material.opacity = 0.5 + Math.sin(t * 0.4 + L.ph) * 0.2;
+    }
+    for (const s of stars) { const k = 0.5 + 0.5 * Math.sin(t * s.f + s.p); s.m.scale.set(s.s * asp * (0.6 + k), s.s * (0.6 + k), 1); s.m.material.opacity = 0.3 + k * 0.7; }
+  };
+})();
+// Reef: shafts of sunlight swaying down through the water and bubbles rising past the camera
+const reefFx = TH.underwater && (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(220,250,255,0.5)'); g.addColorStop(1, 'rgba(220,250,255,0)');
+  x.fillStyle = g; x.beginPath(); x.moveTo(20, 0); x.lineTo(44, 0); x.lineTo(64, 256); x.lineTo(0, 256); x.fill();
+  const rayTex = new THREE.CanvasTexture(c);
+  const rays = Array.from({ length: 6 }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false, opacity: 0.35 }));
+    m.position.set(-0.45 + i * 0.18, 0.2, 0.03); m.scale.set(0.08 + (i % 3) * 0.03, 1.1, 1); m.renderOrder = -8; sky.add(m); return { m, p: i * 1.7 };
+  });
+  const N = 60, geo = new THREE.SphereGeometry(0.07, 8, 6);
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xe0f8ff, transparent: true, opacity: 0.55 }), N);
+  im.frustumCulled = false; scene.add(im);
+  const list = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 18, z: -5 + Math.random() * 10, s: 0.5 + Math.random() * 1.4, p: Math.random() * 6 }));
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3();
+  let t = 0;
+  return dt => {
+    t += dt;
+    for (const r of rays) { r.m.rotation.z = Math.sin(t * 0.3 + r.p) * 0.08; r.m.material.opacity = 0.22 + Math.sin(t * 0.7 + r.p) * 0.12; }
+    list.forEach((b, i) => {
+      b.p += dt; b.y += dt * (0.8 + b.s * 0.5); b.x += Math.sin(b.p * 3) * dt * 0.3;
+      if (b.y > camY + 10) { b.y = camY - 8; b.x = camX + (Math.random() - 0.5) * 36; }
+      if (b.x < camX - 22) b.x += 44; else if (b.x > camX + 22) b.x -= 44;
+      sc.setScalar(b.s); im.setMatrixAt(i, m4.compose(v.set(b.x, b.y, b.z), q, sc));
+    });
+    im.instanceMatrix.needsUpdate = true;
+  };
 })();
 function resize() {
   renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitSky();
@@ -615,6 +688,8 @@ function frame(now) {
   }
   updateHazard(now / 1000, dt);
   if (petals) petals(dt);
+  if (nebula) nebula(dt);
+  if (reefFx) reefFx(dt);
 
   // dash afterimages + blink while invulnerable
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
