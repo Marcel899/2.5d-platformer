@@ -711,19 +711,28 @@ const ruinsFx = TH.label === 'Ruins' && (() => {
 })();
 // Haunted Hollow: low fog banks rolling along behind the path, and blue will-o'-wisps bobbing about
 const graveFx = TH.label === 'Graveyard' && (() => {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-  for (let i = 0; i < 90; i++) { const px = Math.random() * 256, py = 26 + Math.random() * 12, r = 16 + Math.random() * 14, g = x.createRadialGradient(px, py, 0, px, py, r);
-    g.addColorStop(0, 'rgba(190,180,255,0.14)'); g.addColorStop(1, 'rgba(190,180,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 64); }
-  x.globalCompositeOperation = 'destination-in'; { const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, '#000'); g.addColorStop(0.7, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 64); }
-  for (let i = 0; i < 2; i++) { const im = x.getImageData(0, 0, 256, 64); x.clearRect(0, 0, 256, 64); x.globalCompositeOperation = 'source-over'; x.filter = 'blur(4px)'; const tmp = document.createElement('canvas'); tmp.width = 256; tmp.height = 64; tmp.getContext('2d').putImageData(im, 0, 0); x.drawImage(tmp, 0, 0); x.filter = 'none'; }
-  const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping;
-  const L = LV.goal[0] + 40, banks = [];
-  for (const [z, y, sp] of [[-5, -1.2, 0.15], [-10, 0, 0.08]]) {
-    const tx = tex.clone(); tx.needsUpdate = true; tx.repeat.x = L / 30;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(L, 3.2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, opacity: 0.6 }));
-    m.position.set(L / 2 - 20, y, z); scene.add(m); banks.push({ tx, sp });
-  }
-  const N = 26, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8ad0ff }), N);
+  // seamless wispy fog strip: hundreds of soft puffs (wrapped at the edges so it tiles), layered at
+  // two scales, feathered top and bottom, then blurred smooth
+  const fogTex = (seed, tint) => {
+    const W = 512, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const puff = (px, py, rad, a) => { for (const ox of [-W, 0, W]) { const g = x.createRadialGradient(px + ox, py, 0, px + ox, py, rad); g.addColorStop(0, `rgba(${tint},${a})`); g.addColorStop(1, `rgba(${tint},0)`); x.fillStyle = g; x.fillRect(px + ox - rad, py - rad, rad * 2, rad * 2); } };
+    for (let i = 0; i < 70; i++) puff(r() * W, 64 + (r() - 0.5) * 30, 40 + r() * 40, 0.08);   // broad body
+    for (let i = 0; i < 160; i++) puff(r() * W, 60 + (r() - 0.5) * 50, 10 + r() * 18, 0.07); // curly wisps
+    x.globalCompositeOperation = 'destination-in';
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, '#000'); g.addColorStop(0.75, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const o = document.createElement('canvas'); o.width = W; o.height = H; const ox = o.getContext('2d'); ox.filter = 'blur(3px)';
+    for (const dx of [-W, 0, W]) ox.drawImage(c, dx, 0); // blur across the wrap so the tile edge stays seamless
+    const tx = new THREE.CanvasTexture(o); tx.wrapS = THREE.RepeatWrapping; return tx;
+  };
+  const L = LV.goal[0] + 60, banks = [];
+  // [z, y, height, speed, opacity, seed, tint]: far, mid and near-back layers drifting at different speeds
+  for (const [z, y, h, sp, op, sd, tint] of [[-16, 1.2, 6, 0.04, 0.55, 3, '170,160,240'], [-10, -0.2, 4.5, 0.08, 0.6, 11, '190,180,255'], [-5, -1.3, 3.2, 0.14, 0.55, 29, '210,200,255'], [-2.2, -2.4, 2.4, 0.2, 0.45, 47, '220,215,255']]) {
+    const tx = fogTex(sd, tint); tx.repeat.x = L / (h * 5);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(L, h), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, opacity: op, fog: false }));
+    m.position.set(L / 2 - 30, y, z); scene.add(m); banks.push({ tx, sp, m, op, p: sd });
+  }  const N = 26, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8ad0ff }), N);
   const halo = new THREE.InstancedMesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0x4a90ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }), N);
   im.frustumCulled = halo.frustumCulled = false; scene.add(im, halo);
   const w = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 7, z: -6 + Math.random() * 8, p: Math.random() * 9 }));
@@ -736,7 +745,7 @@ const graveFx = TH.label === 'Graveyard' && (() => {
   const bats = Array.from({ length: 7 }, () => { const m = new THREE.Mesh(batGeo, new THREE.MeshBasicMaterial({ color: 0x140a28, side: THREE.DoubleSide })); scene.add(m); return { m, x: camX + (Math.random() - 0.5) * 50, y: 4 + Math.random() * 6, z: -8 - Math.random() * 8, sp: 2 + Math.random() * 2, p: Math.random() * 9 }; });
   const m4 = new THREE.Matrix4(), v = new THREE.Vector3(); let t = 0;
   return dt => {
-    t += dt; for (const b of banks) b.tx.offset.x += dt * b.sp * 0.1;
+    t += dt; for (const b of banks) { b.tx.offset.x += dt * b.sp * 0.1; b.m.material.opacity = b.op * (0.85 + Math.sin(t * 0.3 + b.p) * 0.15); b.m.position.y += Math.sin(t * 0.25 + b.p) * dt * 0.05; }
     // lightning: a double flicker over the sky with a jagged bolt, every few seconds
     nextStrike -= dt;
     if (nextStrike <= 0) { strikeT = 0.45; nextStrike = 5 + Math.random() * 7; bolt.position.x = (Math.random() - 0.5) * 0.7; bolt.rotation.z = (Math.random() - 0.5) * 0.3; }
