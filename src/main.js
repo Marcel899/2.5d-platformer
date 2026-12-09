@@ -68,6 +68,7 @@ const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` 
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
 skyTex.encoding = THREE.sRGBEncoding; skyTex.minFilter = THREE.LinearMipmapLinearFilter; skyTex.magFilter = THREE.LinearFilter; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 let SKY_AR = 3; // painting width / height
+TH.skyImg2 = null; // one still painting per level, shown whole-height and centred
 if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at the seam so it reads as one sky
   const load = s => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `assets/${s}`; });
   Promise.all([load(TH.skyImg), load(TH.skyImg2)]).then(([a, b]) => {
@@ -122,7 +123,7 @@ if (SKY_K < 1) { // painting drawn smaller: below it, fade into the world's haze
   // liquid levels show the whole picture so its hills sit higher, above the waterline
   // show the painting at its natural proportions (no extra zoom: stays crisp)
   // painting drawn ~20% smaller and lifted: it fills the top of the view, the clamped bottom row runs on below
-  { const k = Math.min(0.92, Math.max(SKY_K + 0.15, camera.aspect / SKY_AR)); /* reaches lower: less plain haze */ skyTex.repeat.set(camera.aspect / SKY_AR / k, 1 / k); // painting always as wide as the screen, true proportions
+  { const k = 1; /* whole screen, true proportions, fixed in place */ skyTex.repeat.set(camera.aspect / SKY_AR / k, 1 / k); // painting always as wide as the screen, true proportions
     if (skyFade) { const hgt = (1 - k) / 0.7 + 0.02; skyFade.scale.y = hgt; skyFade.position.y = -0.5 + hgt / 2; skyFade.visible = k < 1; } }
 }
 
@@ -914,7 +915,7 @@ function frame(now) {
   camera.lookAt(camX, camY + 0.9 - drop, 0);
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
-  skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
+  skyTex.offset.x = (1 - skyTex.repeat.x) / 2;
   // climbing: the painting slides down the screen (as if the horizon drops away below you); above it the
   // clamped top row of the painting (plain sky) fills in, and the haze under it slides down with it
   skyTex.offset.y = 1 - skyTex.repeat.y;
