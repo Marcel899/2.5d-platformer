@@ -59,7 +59,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 // browser's high-quality resampler (much smoother than the GPU's bilinear), within the GPU's size limit
 const smoothUp = src => {
   const max = renderer.capabilities.maxTextureSize, k = Math.min(2, max / src.width, max / src.height);
-  if (k <= 1.05) return src;
+  if (k > 0.97 && k <= 1.05) return src; // already about right (too-big panoramas get scaled down to fit)
   const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
   const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
   return c;
