@@ -55,9 +55,18 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 
 // painted sky backdrop (tinted per theme). It is attached to the camera and always exactly fills the
 // view, so its edges can never show; it scrolls by sliding the texture window as you progress.
-const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp');
+// paintings are only ~2000px wide but get stretched across the whole screen: upscale them once with the
+// browser's high-quality resampler (much smoother than the GPU's bilinear), within the GPU's size limit
+const smoothUp = src => {
+  const max = renderer.capabilities.maxTextureSize, k = Math.min(2, max / src.width, max / src.height);
+  if (k <= 1.05) return src;
+  const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+};
+const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp', tx => { if (!TH.skyImg2) { tx.image = smoothUp(tx.image); tx.needsUpdate = true; } });
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
-skyTex.encoding = THREE.sRGBEncoding; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
+skyTex.encoding = THREE.sRGBEncoding; skyTex.minFilter = THREE.LinearMipmapLinearFilter; skyTex.magFilter = THREE.LinearFilter; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 let SKY_AR = 3; // painting width / height
 if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at the seam so it reads as one sky
   const load = s => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `assets/${s}`; });
@@ -70,7 +79,7 @@ if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at
     const g = y.createLinearGradient(0, 0, ov, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
     y.fillStyle = g; y.fillRect(0, 0, ov, H); y.fillStyle = '#000'; y.fillRect(ov, 0, wb - ov, H);
     x.drawImage(tmp, wa - ov, 0);
-    skyTex.image = c; skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
+    skyTex.image = smoothUp(c); skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
   });
 }
 const SKY_DIST = 120, SKY_K = TH.skyK || 0.8; // SKY_K: share of the view height the painting covers
@@ -717,21 +726,22 @@ const graveFx = TH.label === 'Graveyard' && (() => {
     const W = 512, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
     let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const puff = (px, py, rad, a) => { for (const ox of [-W, 0, W]) { const g = x.createRadialGradient(px + ox, py, 0, px + ox, py, rad); g.addColorStop(0, `rgba(${tint},${a})`); g.addColorStop(1, `rgba(${tint},0)`); x.fillStyle = g; x.fillRect(px + ox - rad, py - rad, rad * 2, rad * 2); } };
-    for (let i = 0; i < 70; i++) puff(r() * W, 64 + (r() - 0.5) * 30, 40 + r() * 40, 0.08);   // broad body
-    for (let i = 0; i < 160; i++) puff(r() * W, 60 + (r() - 0.5) * 50, 10 + r() * 18, 0.07); // curly wisps
+    for (let i = 0; i < 90; i++) puff(r() * W, 64 + (r() - 0.5) * 44, 40 + r() * 40, 0.07);   // broad body
+    for (let i = 0; i < 200; i++) puff(r() * W, 64 + (r() - 0.5) * 70, 10 + r() * 18, 0.05); // curly wisps
     x.globalCompositeOperation = 'destination-in';
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, '#000'); g.addColorStop(0.75, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
     const o = document.createElement('canvas'); o.width = W; o.height = H; const ox = o.getContext('2d'); ox.filter = 'blur(3px)';
     for (const dx of [-W, 0, W]) ox.drawImage(c, dx, 0); // blur across the wrap so the tile edge stays seamless
     const tx = new THREE.CanvasTexture(o); tx.wrapS = THREE.RepeatWrapping; return tx;
   };
   const L = LV.goal[0] + 60, banks = [];
-  // [z, y, height, speed, opacity, seed, tint]: far, mid and near-back layers drifting at different speeds
-  for (const [z, y, h, sp, op, sd, tint] of [[-16, 1.2, 6, 0.04, 0.55, 3, '170,160,240'], [-10, -0.2, 4.5, 0.08, 0.6, 11, '190,180,255'], [-5, -1.3, 3.2, 0.14, 0.55, 29, '210,200,255'], [-2.2, -2.4, 2.4, 0.2, 0.45, 47, '220,215,255']]) {
-    const tx = fogTex(sd, tint); tx.repeat.x = L / (h * 5);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(L, h), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, opacity: op, fog: false }));
-    m.position.set(L / 2 - 30, y, z); scene.add(m); banks.push({ tx, sp, m, op, p: sd });
+  // one continuous fog body behind the path (tall, feathered top and bottom), plus a second copy of the
+  // same strip sliding the other way inside it so the wisps churn instead of reading as separate lanes
+  for (const [sp, op, sd] of [[0.1, 0.7, 11], [-0.06, 0.45, 29]]) {
+    const tx = fogTex(sd, '195,185,255'); tx.repeat.x = L / 40;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(L, 9), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, opacity: op, fog: false }));
+    m.position.set(L / 2 - 30, -0.5, sp > 0 ? -6 : -6.05); scene.add(m); banks.push({ tx, sp, m, op, p: sd });
   }  const N = 26, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8ad0ff }), N);
   const halo = new THREE.InstancedMesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0x4a90ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }), N);
   im.frustumCulled = halo.frustumCulled = false; scene.add(im, halo);
@@ -745,7 +755,7 @@ const graveFx = TH.label === 'Graveyard' && (() => {
   const bats = Array.from({ length: 7 }, () => { const m = new THREE.Mesh(batGeo, new THREE.MeshBasicMaterial({ color: 0x140a28, side: THREE.DoubleSide })); scene.add(m); return { m, x: camX + (Math.random() - 0.5) * 50, y: 4 + Math.random() * 6, z: -8 - Math.random() * 8, sp: 2 + Math.random() * 2, p: Math.random() * 9 }; });
   const m4 = new THREE.Matrix4(), v = new THREE.Vector3(); let t = 0;
   return dt => {
-    t += dt; for (const b of banks) { b.tx.offset.x += dt * b.sp * 0.1; b.m.material.opacity = b.op * (0.85 + Math.sin(t * 0.3 + b.p) * 0.15); b.m.position.y += Math.sin(t * 0.25 + b.p) * dt * 0.05; }
+    t += dt; for (const b of banks) { b.tx.offset.x += dt * b.sp * 0.1; b.m.material.opacity = b.op * (0.85 + Math.sin(t * 0.3 + b.p) * 0.15); }
     // lightning: a double flicker over the sky with a jagged bolt, every few seconds
     nextStrike -= dt;
     if (nextStrike <= 0) { strikeT = 0.45; nextStrike = 5 + Math.random() * 7; bolt.position.x = (Math.random() - 0.5) * 0.7; bolt.rotation.z = (Math.random() - 0.5) * 0.3; }
