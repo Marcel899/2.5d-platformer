@@ -555,7 +555,7 @@ const petals = TH.label === 'Blossom' && (() => {
   }) || (im.instanceMatrix.needsUpdate = true);
 })();
 // Void: glowing nebula clouds and twinkling stars layered over the painting, slowly drifting and breathing
-const nebula = TH.label === 'Void' && (() => {
+const nebula = false && (() => {
   const cloud = (h1, h2, seed) => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
     let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -594,15 +594,28 @@ const nebula = TH.label === 'Void' && (() => {
 })();
 // Reef: shafts of sunlight swaying down through the water and bubbles rising past the camera
 const reefFx = TH.underwater && (() => {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, 'rgba(220,250,255,0.5)'); g.addColorStop(1, 'rgba(220,250,255,0)');
-  x.fillStyle = g; x.beginPath(); x.moveTo(20, 0); x.lineTo(44, 0); x.lineTo(64, 256); x.lineTo(0, 256); x.fill();
+  // god rays: soft-edged beams (feathered sides, fading with depth) that sway, breathe and flicker independently
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512; const x = c.getContext('2d');
+  for (let i = 0; i < 128; i++) { // each column: bright core, feathered edges; beam widens toward the bottom
+    const u = Math.abs(i / 127 - 0.5) * 2, a = Math.pow(1 - u, 2.2);
+    const g = x.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, `rgba(235,252,255,${0.75 * a})`); g.addColorStop(0.45, `rgba(200,245,255,${0.35 * a})`); g.addColorStop(1, 'rgba(200,245,255,0)');
+    x.fillStyle = g; x.fillRect(i, 0, 1, 512);
+  }
   const rayTex = new THREE.CanvasTexture(c);
-  const rays = Array.from({ length: 6 }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false, opacity: 0.35 }));
-    m.position.set(-0.45 + i * 0.18, 0.2, 0.03); m.scale.set(0.08 + (i % 3) * 0.03, 1.1, 1); m.renderOrder = -8; sky.add(m); return { m, p: i * 1.7 };
+  const rayGeo = new THREE.PlaneGeometry(1, 1); { const p = rayGeo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setX(i, p.getX(i) * 2.4); } // fan out downward
+  const rays = Array.from({ length: 9 }, (_, i) => {
+    const m = new THREE.Mesh(rayGeo, new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false, opacity: 0.3 }));
+    const w = 0.04 + Math.random() * 0.07;
+    m.position.set(-0.5 + i * 0.12 + Math.random() * 0.05, 0.12, 0.03); m.scale.set(w, 1.05, 1); m.rotation.z = -0.18; m.renderOrder = -8; sky.add(m);
+    return { m, p: Math.random() * 9, f: 0.4 + Math.random() * 0.6, x0: m.position.x };
   });
-  const N = 60, geo = new THREE.SphereGeometry(0.07, 8, 6);
+  // shimmering glow where the light enters at the surface
+  const sc2 = document.createElement('canvas'); sc2.width = 4; sc2.height = 128; const sx2 = sc2.getContext('2d');
+  const sg2 = sx2.createLinearGradient(0, 0, 0, 128); sg2.addColorStop(0, 'rgba(220,250,255,0.55)'); sg2.addColorStop(1, 'rgba(220,250,255,0)');
+  sx2.fillStyle = sg2; sx2.fillRect(0, 0, 4, 128);
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false }));
+  surf.position.set(0, 0.35, 0.03); surf.renderOrder = -8; sky.add(surf);  const N = 60, geo = new THREE.SphereGeometry(0.07, 8, 6);
   const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xe0f8ff, transparent: true, opacity: 0.55 }), N);
   im.frustumCulled = false; scene.add(im);
   const list = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 18, z: -5 + Math.random() * 10, s: 0.5 + Math.random() * 1.4, p: Math.random() * 6 }));
@@ -610,7 +623,11 @@ const reefFx = TH.underwater && (() => {
   let t = 0;
   return dt => {
     t += dt;
-    for (const r of rays) { r.m.rotation.z = Math.sin(t * 0.3 + r.p) * 0.08; r.m.material.opacity = 0.22 + Math.sin(t * 0.7 + r.p) * 0.12; }
+    for (const r of rays) {
+      r.m.rotation.z = -0.18 + Math.sin(t * 0.25 * r.f + r.p) * 0.05; r.m.position.x = r.x0 + Math.sin(t * 0.15 + r.p) * 0.02;
+      r.m.material.opacity = Math.max(0, 0.2 + Math.sin(t * 0.6 * r.f + r.p) * 0.14 + Math.sin(t * 3.1 + r.p * 2) * 0.03);
+    }
+    surf.material.opacity = 0.8 + Math.sin(t * 1.3) * 0.15;
     list.forEach((b, i) => {
       b.p += dt; b.y += dt * (0.8 + b.s * 0.5); b.x += Math.sin(b.p * 3) * dt * 0.3;
       if (b.y > camY + 10) { b.y = camY - 8; b.x = camX + (Math.random() - 0.5) * 36; }
