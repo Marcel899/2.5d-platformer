@@ -29,9 +29,9 @@ export const THEMES = {
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffb0d0, tint: 0xffd0e8 },
   void:   { label: 'Void', skyImg: 'sky-void.webp', skyImg2: 'sky-void2.webp', skyK: 0.7, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0xb08af0, drip: 0xc88aff, dripGlow: 0x8a40e0, dirt: 0x6a5498, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
-  grave:  { label: 'Graveyard', skyImg: 'sky-grave.webp', skyImg2: 'sky-grave2.webp', skyK: 0.7, bg: 0x1a1440, fog: 0x2a2060, sky: 0x5040c0, grass: 0x4a6a7a, drip: 0x3a5a6a, dirt: 0x4a3e66, under: 0x2a2244, sun: 0xb0a8ff, sunI: 0.95, hemiS: 0x7060d0, hemiG: 0x201840, hemiI: 0.7,
+  grave:  { label: 'Graveyard', skyImg: 'sky-grave.webp', skyImg2: 'sky-grave2.webp', skyK: 0.6, bg: 0x1a1440, fog: 0x2a2060, sky: 0x5040c0, grass: 0x4a6a7a, drip: 0x3a5a6a, dirt: 0x4a3e66, under: 0x2a2244, sun: 0xb0a8ff, sunI: 0.95, hemiS: 0x7060d0, hemiG: 0x201840, hemiI: 0.7,
     trees: 'none', bushes: false, grassTufts: true, rocks: true, flower: null, tint: 0x8a80c8 },
-  reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.7, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
+  reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.6, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },
 };
 const level1 = {

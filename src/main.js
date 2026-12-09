@@ -495,6 +495,7 @@ function fixedStep() {
   else if (hit === 'bonk') sfx('stomp');
   else if (hit === 'hit') damage();
   if (trapHit()) damage(true);
+  if (SWIM && pc.events.includes('dash') && !body.grounded) pc.airJumps = 0; // a dash in water spends your swim stroke
   for (const ev of pc.events) if (ev === 'doublejump') {
     if (SWIM) { for (let i = 0; i < 6; i++) fx.sparkle(body.x + body.w / 2 + (Math.random() - 0.5) * 0.6, body.y + Math.random() * 0.4, 1, 0xd8f4ff); }
     sfx('jump'); squash = 1.3; fx.ring(body.x + body.w / 2, body.y, 0x4fc3ff, 1.8); fx.sparkle(body.x + body.w / 2, body.y, 6, 0x4fc3ff);
