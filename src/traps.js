@@ -135,11 +135,19 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     const vert = Math.abs(fyy) >= Math.abs(fxx);
     tex.repeat.set(vert ? w / 2 : h / 2, vert ? h / 4 : w / 4);
     if (!vert) tex.rotation = Math.PI / 2;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.28, depthWrite: false, color: 0xbfefff });
+    // bubbles scroll inside, but the column itself feathers out at every edge (no hard rectangle)
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex }, rep: { value: new THREE.Vector2(tex.repeat.x, tex.repeat.y) }, off: { value: tex.offset }, rot: { value: vert ? 0 : 1 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform sampler2D map; uniform vec2 rep; uniform vec2 off; uniform float rot; varying vec2 vUv;
+        void main(){ vec2 q = rot > 0.5 ? vec2(vUv.y, vUv.x) : vUv; vec4 c = texture2D(map, fract(q * rep + off));
+          float e = smoothstep(0.0, 0.3, vUv.x) * smoothstep(1.0, 0.7, vUv.x) * smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.75, vUv.y);
+          gl_FragColor = vec4(vec3(0.75, 0.94, 1.0), c.a * e * 0.45); }`,
+      transparent: true, depthWrite: false });
     const glow = new THREE.MeshBasicMaterial({ map: softTex, color: 0x9fe8ff, transparent: true, opacity: 0.22, depthWrite: false });
     const g = new THREE.Group(); g.position.set(x + w / 2, y + h / 2, 0.05); scene.add(g);
     g.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow));
-    const st = new THREE.Mesh(new THREE.PlaneGeometry(vert ? w * 0.7 : w * 0.9, vert ? h * 0.9 : h * 0.7), mat); g.add(st);
+    g.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat));
     if (fyy > 0) { // vent: cracked rock chimney at the base
       const base = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.32, w * 0.5, 0.6, 7, 1, true), ventRock);
       base.position.set(0, -h / 2 + 0.3, 0); g.add(base);

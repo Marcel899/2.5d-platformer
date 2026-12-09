@@ -211,6 +211,46 @@ function giantClam() { // half-open ribbed shell with a pearl
   add(g, mesh(ball(0.1, 12, 8), std(0xfff8f0, { roughness: 0.1, metalness: 0.3, emissive: 0x403840 }), 0, 0.3, 0.08));
   return g;
 }
+function tombstone(kind = 0) { // rounded headstone or stone cross, tilted, with a mossy base and a crack
+  const g = new THREE.Group(), m = std(0x8a88a8, { roughness: 0.85 }), mo = std(0x4a7a5a, { roughness: 1 });
+  if (kind === 0) {
+    add(g, mesh(box(0.6, 0.6, 0.16), m, 0, 0.3));
+    const top = add(g, mesh(cyl(0.3, 0.3, 0.16, 16, 1, false), m, 0, 0.6)); top.rotation.x = Math.PI / 2;
+    add(g, mesh(box(0.06, 0.28, 0.02), std(0x4a4866), 0, 0.5, 0.09));
+    add(g, mesh(box(0.18, 0.05, 0.02), std(0x4a4866), 0, 0.56, 0.09));
+  } else {
+    add(g, mesh(box(0.14, 0.95, 0.14), m, 0, 0.47)); add(g, mesh(box(0.55, 0.14, 0.14), m, 0, 0.7));
+  }
+  const base = add(g, mesh(box(0.8, 0.12, 0.4), m, 0, 0.06)); base.rotation.y = 0.1;
+  add(g, mesh(ball(0.18, 8, 6), mo, -0.25, 0.1, 0.1)).scale.set(1.2, 0.5, 1);
+  g.rotation.z = (Math.random() - 0.5) * 0.25;
+  return g;
+}
+function ironFence() { // short run of spiked iron railings
+  const g = new THREE.Group(), m = std(0x2a2638, { roughness: 0.5, metalness: 0.4 });
+  for (let i = 0; i < 6; i++) { add(g, mesh(cyl(0.025, 0.025, 0.9, 6), m, -0.75 + i * 0.3, 0.45)); add(g, mesh(new THREE.ConeGeometry(0.05, 0.14, 6), m, -0.75 + i * 0.3, 0.96)); }
+  add(g, mesh(box(1.7, 0.05, 0.05), m, 0, 0.75)); add(g, mesh(box(1.7, 0.05, 0.05), m, 0, 0.25));
+  g.rotation.z = (Math.random() - 0.5) * 0.12;
+  return g;
+}
+function soulBrazier() { // stone bowl with a ghostly blue flame
+  const g = new THREE.Group(), s = std(0x5a5878, { roughness: 0.9 });
+  add(g, mesh(cyl(0.12, 0.18, 0.5, 8), s, 0, 0.25)); add(g, mesh(cyl(0.3, 0.16, 0.18, 10), s, 0, 0.58));
+  const f1 = add(g, mesh(new THREE.ConeGeometry(0.17, 0.5, 10), glow(0x4aa8ff, 1.6), 0, 0.9)); f1.castShadow = false;
+  const f2 = add(g, mesh(new THREE.ConeGeometry(0.09, 0.32, 8), glow(0xd0f0ff, 2), 0, 0.85)); f2.castShadow = false;
+  const l = new THREE.PointLight(0x5ab0ff, 1.2, 4); l.position.y = 1; g.add(l);
+  return g;
+}
+function deadTree() { // gnarled bare trunk with crooked branches
+  const g = new THREE.Group(), m = std(0x2e2440, { roughness: 0.9 });
+  const limb = (x, y, z, rz, len, r, d) => {
+    const s = mesh(cyl(r * 0.6, r, len, 6), m); s.position.set(x, y, z); s.rotation.z = rz; s.translateY(len / 2); g.add(s);
+    const tip = new THREE.Vector3(0, len / 2, 0).applyEuler(s.rotation).add(s.position);
+    if (d > 0) { limb(tip.x, tip.y, tip.z, rz + 0.6, len * 0.65, r * 0.6, d - 1); limb(tip.x, tip.y, tip.z, rz - 0.5, len * 0.7, r * 0.6, d - 1); }
+  };
+  limb(0, 0, 0, 0.1, 1.3, 0.16, 3);
+  return g;
+}
 function mushroomCluster() { // generic toadstools: tan stems, spotted caps
   const g = new THREE.Group();
   for (let i = 0; i < 3; i++) {
@@ -288,6 +328,7 @@ const SETS = {
   Night:   [() => crystals([0xa060ff, 0x60a0ff, 0xff70e0]), () => crystals([0xa060ff, 0x60a0ff]), stoneLantern, ruinArch, () => banner(0x5a3aa8, emblemStar(0xd0c0ff))],
   Sky:     [cloudPuff, cloudPuff, () => banner(0xffffff, emblemStar(0xffc928))],
   Blossom: [torii, blossomTree, blossomTree, blossomTree, stoneLantern, stoneLantern, () => banner(0xd8322a, emblemBlossom(0xffd0ec))],
+  Graveyard: [() => tombstone(0), () => tombstone(1), () => tombstone(0), ironFence, ironFence, soulBrazier, deadTree],
   Reef:    [() => coral(0xff7a5a), () => coral(0xb070e0), () => coral(0xffb04a), kelp, kelp, anemone, giantClam, starfishShell],
   Void:    [() => crystals([0xa060ff, 0xff70e0, 0x7040ff]), obsidianSpires],
   Volcano: [obsidianSpires, obsidianSpires, lavaBrazier, brokenColumn, () => banner(0xc8301a, emblemFlame(0xffa020))],
