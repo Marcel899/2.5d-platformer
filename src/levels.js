@@ -51,18 +51,18 @@ const level1 = {
 // Challenges test platforming (precise gaps, wall jumps, timing), not enemy spam.
 // Every crumbling / blinking tile hangs over a pit (void or liquid), so a slip costs something.
 const STYLES = {
-  autumn: { deck: { pillars: 3, mover: 2, crumble: 2, chimney: 1, spikes: 2 } },
-  desert: { deck: { pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 } },
-  beach:  { deck: { mover: 3, pillars: 2, crumble: 2, spring: 2 } },
-  swamp:  { deck: { crumble: 3, pillars: 2, mover: 2, lift: 2, spikes: 1 } },
-  snow:   { deck: { chimney: 3, lift: 2, pillars: 2, spikes: 1 }, ice: true },
-  candy:  { deck: { spring: 3, blink: 3, pillars: 1, chimney: 2 } },
-  night:  { deck: { blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 } },
+  autumn: { deck: { upper: 2, pillars: 3, mover: 2, crumble: 2, chimney: 1, spikes: 2 } },
+  desert: { deck: { upper: 2, pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 } },
+  beach:  { deck: { upper: 2, mover: 3, pillars: 2, crumble: 2, spring: 2 } },
+  swamp:  { deck: { upper: 2, crumble: 3, pillars: 2, mover: 2, lift: 2, spikes: 1 } },
+  snow:   { deck: { upper: 2, chimney: 3, lift: 2, pillars: 2, spikes: 1 }, ice: true },
+  candy:  { deck: { upper: 2, spring: 3, blink: 3, pillars: 1, chimney: 2 } },
+  night:  { deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 } },
   clouds: { deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
-  lava:   { deck: { fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 } },
+  lava:   { deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 } },
 };
 // how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
-const EASY = new Set(['pillars', 'mover', 'spring', 'lift', 'spikes']);
+const EASY = new Set(['upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
 function generate(n, style) {
   let s = n * 7919 + 13;
@@ -183,6 +183,18 @@ function generate(n, style) {
       for (let i = 0; i < count; i++) fires.push([x + 3 + i * 3.4, top, i * (0.55 - d * 0.15)]);
       coins.push([x + L / 2, top + 4]);
       x += L + 2.8 + r() * d * 2;
+    },
+    // two routes: floating islands up top (coins), or the ground below with spike strips to hop
+    upper(d) {
+      const L = 14 + Math.round(d * 4);
+      ground(x, L, top);
+      solids.push([x + 0.8, top + 2.6, 2.4, 0.6, 'oneway']);
+      for (let ix = x + 3.8; ix + 2.4 <= x + L + 0.5; ix += 3.4 + d * 0.6) {
+        solids.push([ix, top + 5.2, 2.4, 0.7, 'oneway']); coins.push([ix + 0.8, top + 6.6], [ix + 1.6, top + 6.6]);
+      }
+      const sw = 1.4 + d * 0.8; // ground route: two spike strips with a safe spot between
+      spikes.push([x + 4.5, top, sw], [x + 4.5 + sw + 2.2, top, sw]);
+      x += L;
     },
     // a gap too wide to jump: dash at the top of the jump (the coin line shows the route)
     dash(d) {
