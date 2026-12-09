@@ -137,7 +137,7 @@ scene.add(sun, sun.target);
 const DEPTH = 4;
 const terraces = buildPlatforms(scene, solids, TH, DEPTH);
 // liquid hazard filling the pits (lava / sea / bog): touching it sends you back
-const HAZARD_Y = -2; // liquid sits down in the pits
+const HAZARD_Y = TH.hazard === 'water' ? -1.3 : -2; // liquid sits down in the pits
 let hazard = null;
 if (TH.hazard) {
   // [surface, shallow, deep] colours; everything opaque so there are no see-through sorting artefacts
