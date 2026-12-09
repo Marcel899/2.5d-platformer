@@ -83,7 +83,7 @@ if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at
   });
 }
 let skyFade = null;
-const SKY_DIST = 120, SKY_K = TH.skyK || 0.8; // SKY_K: share of the view height the painting covers
+const SKY_DIST = 120, SKY_K = TH.skyK || 0.62; // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
 { // aerial-perspective veil over every painting: hazy (fog-coloured) toward the horizon, deeper at the top,
@@ -101,14 +101,14 @@ if (TH.haze) { // milky white veil over the painting (airy sky levels)
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: TH.haze, fog: false, depthWrite: false }));
   veil.renderOrder = -9; veil.position.z = -SKY_DIST + 1; sky.add(veil); veil.position.z = 0.01; veil.scale.set(1, 1, 1);
 }
-if (TH.skyK) { // painting drawn smaller: below it, fade into the world's haze instead of a smeared edge
+if (SKY_K < 1) { // painting drawn smaller: below it, fade into the world's haze instead of a smeared edge
   const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d');
   const fc = '#' + new THREE.Color(TH.fog).getHexString(), g = x.createLinearGradient(0, 0, 0, 64);
   g.addColorStop(0, fc + '00'); g.addColorStop(0.35, fc + 'cc'); g.addColorStop(1, fc);
   x.fillStyle = g; x.fillRect(0, 0, 4, 64);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   const fade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false }));
-  const hgt = 1 - TH.skyK + 0.12; fade.scale.y = hgt; fade.position.set(0, -0.5 + hgt / 2, 0.015); fade.renderOrder = -9; sky.add(fade);
+  const hgt = 1 - SKY_K + 0.12; fade.scale.y = hgt; fade.position.set(0, -0.5 + hgt / 2, 0.015); fade.renderOrder = -9; sky.add(fade);
   skyFade = fade; skyFade.userData.y0 = fade.position.y;
 }function fitSky() {
   const h = 2 * SKY_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02, w = h * camera.aspect;
