@@ -27,7 +27,7 @@ export const THEMES = {
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x5a4446, hazard: 'lava' },
   blossom: { label: 'Blossom', skyImg: 'sky-blossom.webp', skyK: 0.7, bg: 0xb8a8f0, fog: 0xe8d8ff, sky: 0xffffff, grass: 0x8ac86a, drip: 0x6aa84a, dirt: 0xc89a7a, under: 0x9a7068, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f4, hemiG: 0x806a8a, hemiI: 0.8,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffb0d0, tint: 0xffd0e8 },
-  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.7, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0xb08af0, drip: 0xc88aff, dripGlow: 0x8a40e0, dirt: 0x6a5498, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
+  void:   { label: 'Void', skyImg: 'sky-void.webp', skyImg2: 'sky-void2.webp', skyK: 0.7, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0xb08af0, drip: 0xc88aff, dripGlow: 0x8a40e0, dirt: 0x6a5498, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
   reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.7, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },

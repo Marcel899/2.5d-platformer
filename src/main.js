@@ -57,6 +57,21 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp');
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
 skyTex.encoding = THREE.sRGBEncoding; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
+let SKY_AR = 3; // painting width / height
+if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at the seam so it reads as one sky
+  const load = s => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `assets/${s}`; });
+  Promise.all([load(TH.skyImg), load(TH.skyImg2)]).then(([a, b]) => {
+    const H = a.height, wa = a.width, wb = b.width * H / b.height, ov = Math.round(wa * 0.22);
+    const c = document.createElement('canvas'); c.width = Math.round(wa + wb - ov); c.height = H; const x = c.getContext('2d');
+    x.drawImage(a, 0, 0, wa, H);
+    const tmp = document.createElement('canvas'); tmp.width = Math.round(wb); tmp.height = H; const y = tmp.getContext('2d');
+    y.drawImage(b, 0, 0, wb, H); y.globalCompositeOperation = 'destination-in';
+    const g = y.createLinearGradient(0, 0, ov, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
+    y.fillStyle = g; y.fillRect(0, 0, ov, H); y.fillStyle = '#000'; y.fillRect(ov, 0, wb - ov, H);
+    x.drawImage(tmp, wa - ov, 0);
+    skyTex.image = c; skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
+  });
+}
 const SKY_DIST = 120, SKY_K = TH.skyK || 0.8; // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
@@ -92,7 +107,7 @@ if (TH.skyK) { // painting drawn smaller: below it, fade into the world's haze i
   // liquid levels show the whole picture so its hills sit higher, above the waterline
   // show the painting at its natural proportions (no extra zoom: stays crisp)
   // painting drawn ~20% smaller and lifted: it fills the top of the view, the clamped bottom row runs on below
-  skyTex.repeat.set(Math.min(1, camera.aspect / 3 / SKY_K), 1 / SKY_K);
+  skyTex.repeat.set(Math.min(1, camera.aspect / SKY_AR / SKY_K), 1 / SKY_K);
 }
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
