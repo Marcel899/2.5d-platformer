@@ -119,7 +119,8 @@ if (SKY_K < 1) { // painting drawn smaller: below it, fade into the world's haze
   // liquid levels show the whole picture so its hills sit higher, above the waterline
   // show the painting at its natural proportions (no extra zoom: stays crisp)
   // painting drawn ~20% smaller and lifted: it fills the top of the view, the clamped bottom row runs on below
-  skyTex.repeat.set(Math.min(1, camera.aspect / SKY_AR / SKY_K), 1 / SKY_K);
+  { const k = Math.min(1, Math.max(SKY_K, camera.aspect / SKY_AR)); skyTex.repeat.set(camera.aspect / SKY_AR / k, 1 / k); // painting always as wide as the screen, true proportions
+    if (skyFade) { const hgt = 1 - k + 0.12; skyFade.scale.y = hgt; skyFade.position.y = -0.5 + hgt / 2; skyFade.visible = k < 1; } }
 }
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
@@ -913,9 +914,7 @@ function frame(now) {
   skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
   // climbing: the painting slides down the screen (as if the horizon drops away below you); above it the
   // clamped top row of the painting (plain sky) fills in, and the haze under it slides down with it
-  const skyDrop = THREE.MathUtils.clamp((1 - SKY_K) * 0.2, 0, (1 - SKY_K) * 0.95);
-  skyTex.offset.y = (1 - skyTex.repeat.y) + skyDrop * skyTex.repeat.y;
-  if (skyFade) skyFade.position.y = skyFade.userData.y0 - skyDrop;
+  skyTex.offset.y = 1 - skyTex.repeat.y;
   for (const s of solids) if (s.spring) {
     s.squish = Math.max(0, (s.squish || 0) - dt);
     s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
