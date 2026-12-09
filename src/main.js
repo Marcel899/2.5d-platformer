@@ -897,10 +897,11 @@ function frame(now) {
   camX += (body.x + lookAhead - camX) * Math.min(1, dt * 8);
   // vertical: calm while jumping, but catches up fast when you fall or climb far from centre
   const dy = body.y + 2 - camY, far = Math.abs(dy) > 3;
-  camY += dy * Math.min(1, dt * (far ? 9 : body.grounded ? 4 : (dy > 0 ? 0 : 1.5)));
+  if (!body.grounded && dy > 0) camY += Math.max(0, dy - 1.2) * Math.min(1, dt * 3); // gentle: only the part of the jump past a small dead zone
+  else camY += dy * Math.min(1, dt * (far ? 6 : body.grounded ? 4 : 2));
   // hard limits: the player never leaves the middle band of the screen
   camX = THREE.MathUtils.clamp(camX, body.x - 6, body.x + 6);
-  camY = THREE.MathUtils.clamp(camY, body.y - 3, body.y + 5);
+  camY = THREE.MathUtils.clamp(camY, body.y - 3.5, body.y + 6);
   // low, side-on framing: ground fills the bottom third, world reads like a diorama
   camShake = Math.max(0, camShake - dt); const sh = camShake * 1.2;
   // with on-screen buttons covering the bottom, frame the hero a bit higher
