@@ -232,7 +232,7 @@ buildNature(scene, solids, DEPTH, TH, terraces);
 // top of the highest static solid directly below (x, y), or null
 const groundAt = (x, y) => {
   let top = null;
-  for (const s of solids) if (!s.hidden && !s.moving && !s.spring && x > s.x && x < s.x + s.w && s.y + s.h <= y && (top === null || s.y + s.h > top)) top = s.y + s.h;
+  for (const s of solids) if (!s.hidden && !s.moving && !s.spring && !s.blink && !s.crumble && x > s.x && x < s.x + s.w && s.y + s.h <= y && (top === null || s.y + s.h > top)) top = s.y + s.h;
   return top;
 };
 const coins = buildCoins(scene, LV.coins, groundAt);
@@ -638,6 +638,46 @@ const reefFx = TH.underwater && (() => {
     im.instanceMatrix.needsUpdate = true;
   };
 })();
+// Sky Ruins: floating islands with ruined pillars and waterfalls drifting in the distance, plus puffy clouds
+const ruinsFx = TH.label === 'Ruins' && (() => {
+  const L = LV.goal[0] + 30, rnd = (() => { let s = 99; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const grassM = new THREE.MeshStandardMaterial({ color: 0x4aa88a, roughness: 0.8, flatShading: true });
+  const rockM = new THREE.MeshStandardMaterial({ color: 0x7a6ab0, roughness: 0.9, flatShading: true });
+  const stoneM = new THREE.MeshStandardMaterial({ color: 0xa8a0d0, roughness: 0.85, flatShading: true });
+  const crysM = new THREE.MeshStandardMaterial({ color: 0x70d8ff, emissive: 0x40a0ff, emissiveIntensity: 1, roughness: 0.3 });
+  const cloudM = new THREE.MeshStandardMaterial({ color: 0xf0e8ff, roughness: 1, emissive: 0x6a60b0, emissiveIntensity: 0.25 });
+  const wc = document.createElement('canvas'); wc.width = 32; wc.height = 128; const wx = wc.getContext('2d');
+  for (let i = 0; i < 40; i++) { wx.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; wx.fillRect(Math.random() * 32, Math.random() * 128, 1 + Math.random() * 3, 10 + Math.random() * 30); }
+  const wTex = new THREE.CanvasTexture(wc); wTex.wrapT = THREE.RepeatWrapping;
+  const waterM = new THREE.MeshBasicMaterial({ map: wTex, color: 0xb0e0ff, transparent: true, opacity: 0.85, depthWrite: false });
+  const items = [];
+  const island = (x, y, z, s) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); scene.add(g);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(2, 1.9, 0.4, 9), grassM); g.add(top);
+    const rock = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.2, 9), rockM); rock.rotation.x = Math.PI; rock.position.y = -1.8; g.add(rock);
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5, 0), rockM); b.position.set(-1 + i, -0.5 - rnd() * 0.5, 0.8); g.add(b); }
+    const kind = rnd();
+    if (kind < 0.55) { // ruined colonnade
+      for (let i = 0; i < 3; i++) { const h = 0.8 + rnd() * 1.6; const c = new THREE.Mesh(new THREE.BoxGeometry(0.35, h, 0.35), stoneM); c.position.set(-1.1 + i * 1.1, 0.2 + h / 2, -0.3); g.add(c); }
+      if (rnd() < 0.6) { const lint = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.3, 0.4), stoneM); lint.position.set(-0.55, 2.4, -0.3); g.add(lint); }
+    } else { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), crysM); c.scale.y = 1.8; c.position.set(0.4, 1, 0); g.add(c); }
+    if (rnd() < 0.5) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 6), waterM); w.position.set(0.6, -3, 1.6); g.add(w); }
+    items.push({ g, y, p: rnd() * 6 });
+  };
+  const cloud = (x, y, z, s) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); scene.add(g);
+    for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.8 + rnd() * 0.6, 12, 8), cloudM); b.position.set(-1.6 + i * 0.8, Math.sin(i) * 0.3, rnd() * 0.4); b.scale.y = 0.75; g.add(b); }
+    items.push({ g, y, p: rnd() * 6, cloud: true, x });
+  };
+  for (let x = -20; x < L; x += 10 + rnd() * 10) island(x, 2 + rnd() * 10, -22 - rnd() * 20, 0.8 + rnd() * 1.2);
+  for (let x = -20; x < L; x += 7 + rnd() * 8) cloud(x, -6 + rnd() * 18, -10 - rnd() * 30, 1 + rnd() * 1.5);
+  for (let x = -20; x < L; x += 14 + rnd() * 10) cloud(x, -7 - rnd() * 2, -3 - rnd() * 4, 1.5 + rnd()); // low clouds below the path
+  let t = 0;
+  return dt => {
+    t += dt; wTex.offset.y += dt * 1.2;
+    for (const it of items) { it.g.position.y = it.y + Math.sin(t * 0.5 + it.p) * (it.cloud ? 0.2 : 0.4); if (it.cloud) it.g.position.x = it.x + Math.sin(t * 0.1 + it.p) * 1.5; }
+  };
+})();
 function resize() {
   renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitSky();
   const viewH = THREE.MathUtils.clamp(25 / camera.aspect, 11.5, 19);
@@ -723,6 +763,7 @@ function frame(now) {
   if (petals) petals(dt);
   if (nebula) nebula(dt);
   if (reefFx) reefFx(dt);
+  if (ruinsFx) ruinsFx(dt);
 
   // dash afterimages + blink while invulnerable
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
