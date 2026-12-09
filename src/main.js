@@ -509,6 +509,21 @@ scene.traverse(o => [].concat(o.material || []).forEach(m => {
 // camera distance adapts to the screen: keep ~25 units of level visible across, within sane height limits,
 // so phones in landscape aren't zoomed way out (tiny hero) and portrait isn't a narrow keyhole
 let camDist = 19;
+// Blossom level: pink petals drifting down and sideways across the view, tumbling as they fall
+const petals = TH.label === 'Blossom' && (() => {
+  const N = 70, geo = new THREE.CircleGeometry(0.09, 6); geo.scale(1.6, 1, 1);
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffb8d8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }), N);
+  im.frustumCulled = false; scene.add(im);
+  const list = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 18, z: -6 + Math.random() * 12, s: 0.6 + Math.random() * 0.8, p: Math.random() * 6 }));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
+  return dt => list.forEach((pt, i) => {
+    pt.p += dt; pt.y -= dt * (0.6 + pt.s * 0.4); pt.x += dt * (0.5 + Math.sin(pt.p * 1.3) * 0.6);
+    if (pt.y < camY - 8) { pt.y = camY + 10; pt.x = camX + (Math.random() - 0.4) * 36; }
+    if (pt.x < camX - 22) pt.x += 44; else if (pt.x > camX + 22) pt.x -= 44;
+    e.set(pt.p * 2, pt.p * 1.4, pt.p); q.setFromEuler(e); sc.setScalar(pt.s);
+    im.setMatrixAt(i, m.compose(new THREE.Vector3(pt.x, pt.y, pt.z), q, sc));
+  }) || (im.instanceMatrix.needsUpdate = true);
+})();
 function resize() {
   renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); fitSky();
   const viewH = THREE.MathUtils.clamp(25 / camera.aspect, 11.5, 19);
@@ -591,6 +606,7 @@ function frame(now) {
     s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
   }
   updateHazard(now / 1000, dt);
+  if (petals) petals(dt);
 
   // dash afterimages + blink while invulnerable
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }

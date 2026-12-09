@@ -29,7 +29,7 @@ export const TUNING = {
 
   dashSpeed: 22,
   dashTime: 0.14,
-  dashCooldown: 0.25,
+  dashCooldown: 0.65,
 };
 
 export const derived = (t = TUNING) => {
