@@ -180,19 +180,33 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     }
     g.position.set(s.x, s.y, 0); scene.add(g); return g;
   }
+  // jump pad: bolted steel base, a real coiled spring, and a squashy red cushion with a white rim
+  // and yellow up-chevrons; the cushion group bobs when you bounce (userData.pad)
   function springPad(s) {
-    const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(s.w * 0.42, s.w * 0.5, 0.2, 20), new THREE.MeshStandardMaterial({ color: 0x5a5f6a, metalness: 0.4, roughness: 0.4 }));
-    base.position.y = 0.1; g.add(base);
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(s.w * 0.3, 0.05, 8, 20), new THREE.MeshStandardMaterial({ color: 0xc8ccd6, metalness: 0.7, roughness: 0.3 }));
-    coil.rotation.x = Math.PI / 2; coil.position.y = 0.27; g.add(coil);
+    const g = new THREE.Group(), R = s.w * 0.5;
+    const steel = new THREE.MeshStandardMaterial({ color: 0x5a6070, metalness: 0.5, roughness: 0.35 });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dce6, metalness: 0.8, roughness: 0.25 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, R, 0.16, 24), steel); base.position.y = 0.08; g.add(base);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 0.92, 0.04, 8, 28), chrome); rim.rotation.x = Math.PI / 2; rim.position.y = 0.16; g.add(rim);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), chrome); bolt.position.set(Math.cos(a) * R * 0.75, 0.17, Math.sin(a) * R * 0.75); g.add(bolt); }
+    const helix = new (class extends THREE.Curve { getPoint(u) { const a = u * Math.PI * 2 * 3.5; return new THREE.Vector3(Math.cos(a) * R * 0.5, 0.16 + u * 0.2, Math.sin(a) * R * 0.5); } })();
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(helix, 80, 0.035, 6), chrome));
     const pad = new THREE.Group(); pad.position.y = 0.38;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(s.w * 0.5, s.w * 0.5, 0.16, 24), new THREE.MeshStandardMaterial({ color: 0xff4f6e, roughness: 0.4 }));
-    pad.add(top); g.add(pad); g.userData.pad = pad;
+    const cushion = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xff3f5e, roughness: 0.35 }));
+    cushion.scale.y = 0.3; pad.add(cushion);
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.06, 28), new THREE.MeshStandardMaterial({ color: 0xc82a48, roughness: 0.5 })); plate.position.y = -0.02; pad.add(plate);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R * 0.98, 0.05, 8, 28), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; pad.add(ring);
+    const chevMat = new THREE.MeshStandardMaterial({ color: 0xffd84a, emissive: 0x806000, emissiveIntensity: 0.5, roughness: 0.4 });
+    for (let k = 0; k < 2; k++) { // two up-chevrons on the front of the cushion
+      for (const sd of [-1, 1]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(R * 0.4, 0.05, 0.05), chevMat);
+        bar.position.set(sd * R * 0.16, 0.06 + k * 0.05, R * (0.62 - k * 0.22)); bar.rotation.y = sd * 0.6; bar.rotation.x = -0.6; pad.add(bar);
+      }
+    }
+    g.add(pad); g.userData.pad = pad;
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     g.position.set(s.x + s.w / 2, s.y, 0); scene.add(g); return g;
   }
-
   const isGround = s => !s.oneWay && !s.moving && !s.spring && s.y <= -1.9;
   for (const s of solids) {
     if (s.hidden) continue;

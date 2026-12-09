@@ -1,3 +1,4 @@
+import { shadeGradient } from './decor.js';
 // Checkpoint lantern-posts and power-up boxes.
 import { roundBox } from './platforms.js';
 const THREE = window.THREE;
@@ -37,6 +38,7 @@ export function createCheckpoints(scene, list, fx) {
     const light = new THREE.PointLight(0xffc070, 0, 5); light.position.copy(lan.position); g.add(light);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     g.position.set(x + 0.4, y, -1.1); scene.add(g);
+    shadeGradient(g, [orbMat, flagMat]); // dark foot, bright top, like the scenery props
     return { g, lan, orbMat, flag, flagMat, light, lit: false, glow: 0 };
   });
   let t = 0;

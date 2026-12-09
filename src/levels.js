@@ -25,9 +25,9 @@ export const THEMES = {
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: 0xfff4a0 },
   lava:   { label: 'Volcano', skyImg: 'sky-lava.webp', bg: 0x3a1410, fog: 0x6a2410, sky: 0xff4a1c, grass: 0x3a3236, drip: 0xff6a1a, dripGlow: 0xd03a00, dirt: 0x5a2a22, under: 0x3a1a16, underGlow: 0x401000, sun: 0xffb080, sunI: 1.2, hemiS: 0xff9070, hemiG: 0x401010, hemiI: 0.7,
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x5a4446, hazard: 'lava' },
-  blossom: { label: 'Blossom', skyImg: 'sky-blossom.webp', bg: 0xb8a8f0, fog: 0xe8d8ff, sky: 0xffffff, grass: 0x8ac86a, drip: 0x6aa84a, dirt: 0xc89a7a, under: 0x9a7068, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f4, hemiG: 0x806a8a, hemiI: 0.8,
+  blossom: { label: 'Blossom', skyImg: 'sky-blossom.webp', skyK: 0.7, skyMirror: true, bg: 0xb8a8f0, fog: 0xe8d8ff, sky: 0xffffff, grass: 0x8ac86a, drip: 0x6aa84a, dirt: 0xc89a7a, under: 0x9a7068, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f4, hemiG: 0x806a8a, hemiI: 0.8,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffb0d0, tint: 0xffd0e8 },
-  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.82, skyMirror: true, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
+  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.7, skyMirror: true, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
 };
 const level1 = {

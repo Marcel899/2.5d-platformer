@@ -260,12 +260,12 @@ const R = new Map([[ruinArch, 1.4], [torii, 1.5], [blossomTree, 1.2], [palm, 1.1
 // painterly vertical shading on a whole prop: cool and darker at the foot, warm and bright at the top,
 // baked into vertex colours (materials multiply by them)
 const vc = new Map();
-function shadeGradient(g) {
+export function shadeGradient(g, skip = []) {
   g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(g), y0 = box.min.y, H = Math.max(0.3, box.max.y - y0);
-  const v = new THREE.Vector3(), lo = new THREE.Color(0.62, 0.6, 0.78), hi = new THREE.Color(1.12, 1.07, 0.98), c = new THREE.Color();
+  const v = new THREE.Vector3(), lo = new THREE.Color(0.42, 0.42, 0.6), hi = new THREE.Color(1.2, 1.13, 1.0), c = new THREE.Color();
   g.traverse(o => {
-    if (!o.isMesh || o.isInstancedMesh) return; // spines etc. keep their flat colour
+    if (!o.isMesh || o.isInstancedMesh || skip.includes(o.material)) return; // spines, animated parts keep their own colour
     o.geometry = o.geometry.clone();
     const p = o.geometry.attributes.position, cols = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
