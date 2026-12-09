@@ -343,6 +343,15 @@ function generate(n, style) {
     coins.push([x + 1.2, top + 3.6], [x + 3.6, top + 5.1], [x + 6, top + 6.6]);
     goal = [x + 10, top + 4.5];
   }
+  // merge plain ground blocks that touch side by side at the same height: no seam (and no grass drip) between them
+  solids.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < solids.length; i++) {
+    const a = solids[i]; if (a[4]) continue;
+    for (let j = i + 1; j < solids.length; j++) {
+      const b = solids[j]; if (b[4] || Math.abs(b[1] - a[1]) > 1e-6 || Math.abs(b[3] - a[3]) > 1e-6) continue;
+      if (b[0] <= a[0] + a[2] + 0.01 && b[0] >= a[0] - 0.01) { a[2] = Math.max(a[2], b[0] + b[2] - a[0]); solids.splice(j, 1); j = i; }
+    }
+  }
   return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, goal, seq };
 }
 

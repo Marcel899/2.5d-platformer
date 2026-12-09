@@ -137,17 +137,37 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     const light = new THREE.PointLight(0xa060ff, 1.4, 7); g.add(light);
     return { cx, cy, speed, rot, balls, halo, pivot };
   });  // rift portals: swirling purple rings; entering the entry ring drops you out of the exit ring
-  const portalMat = new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.9 });
-  const swirlMat = new THREE.MeshBasicMaterial({ color: 0x6a20d0, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
-  const makeRing = (x, y) => {
-    const g = new THREE.Group(); g.position.set(x, y + 1.1, 0); scene.add(g);
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.1, 10, 32), portalMat));
-    const sw = new THREE.Mesh(new THREE.CircleGeometry(0.7, 32), swirlMat); g.add(sw);
-    const inner = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 6, 24), portalMat); g.add(inner);
-    g.scale.set(0.9, 1.3, 1);
-    return { g, inner, sw };
-  };
-  const portals = (LV.portals || []).map(([ax, ay, bx, by]) => ({ ax, ay, bx, by, a: makeRing(ax, ay), b: makeRing(bx, by) }));
+  // rift gate: a stone ring of carved blocks holding a swirling vortex (spiral texture, two counter-spinning
+  // layers, glowing rim), runes, orbiting sparks and a coloured light. Entry gates are violet, exits cyan.
+  const spiralTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    x.globalCompositeOperation = 'destination-out';
+    for (let arm = 0; arm < 3; arm++) { x.beginPath(); for (let k = 0; k < 60; k++) { const r = k, a = arm * 2.094 + k * 0.09; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.lineWidth = 9; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.stroke(); }
+    return new THREE.CanvasTexture(c);
+  })();
+  const gateStone = new THREE.MeshStandardMaterial({ color: 0x8a82b8, roughness: 0.85, flatShading: true });
+  const gateDark = new THREE.MeshStandardMaterial({ color: 0x5a5288, roughness: 0.9, flatShading: true });
+  const makeRing = (x, y, exit) => {
+    const col = exit ? 0x5ae0ff : 0xc070ff, deep = exit ? 0x1a6aa0 : 0x5a20b0;
+    const g = new THREE.Group(); g.position.set(x, y + 1.15, 0); scene.add(g);
+    for (let i = 0; i < 12; i++) { // carved stone blocks around the rim, keystone on top
+      const a = i / 12 * Math.PI * 2, b = new THREE.Mesh(new THREE.BoxGeometry(i === 3 ? 0.42 : 0.34, 0.3, 0.36), i % 2 ? gateDark : gateStone);
+      b.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0); b.rotation.z = a + Math.PI / 2; b.castShadow = true; g.add(b);
+    }
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: col })); g.add(rim);
+    const back = new THREE.Mesh(new THREE.CircleGeometry(0.7, 32), new THREE.MeshBasicMaterial({ color: deep })); back.position.z = -0.02; g.add(back);
+    const mk = (o, c) => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.69, 32), new THREE.MeshBasicMaterial({ map: spiralTex, color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false })); g.add(m); return m; };
+    const sw = mk(0.9, col), sw2 = mk(0.6, 0xffffff); sw2.position.z = 0.01; sw2.scale.setScalar(0.7);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); inner.position.z = 0.02; g.add(inner);
+    const runes = [0, 1, 2, 3].map(i => { const r = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.01), new THREE.MeshBasicMaterial({ color: col })); const a = i / 4 * Math.PI * 2 + 0.4; r.position.set(Math.cos(a) * 0.86, Math.sin(a) * 0.86, 0.19); r.rotation.z = a; g.add(r); return r; });
+    const sparks = [0, 1, 2, 3, 4].map(i => { const s = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: col })); g.add(s); return { s, a: i * 1.26, r: 0.95 + (i % 2) * 0.15 }; });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.22, 8), gateDark); base.position.y = -1.08; g.add(base);
+    const light = new THREE.PointLight(col, 1.2, 5); light.position.z = 0.5; g.add(light);
+    g.scale.set(0.95, 1.15, 1);
+    return { g, inner, sw, sw2, sparks, runes, light };
+  };  const portals = (LV.portals || []).map(([ax, ay, bx, by]) => ({ ax, ay, bx, by, a: makeRing(ax, ay, false), b: makeRing(bx, by, true) }));
   let warpCool = 0;
   // water zones [x,y,w,h,fx,fy]: bubble vents (push up) and side currents, drawn as a scrolling streak column
   const streakTex = (() => {
@@ -228,8 +248,10 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
         if (z.vert) z.tex.offset.y -= dt * Math.sign(z.fy) * 0.9; else z.tex.offset.y += dt * Math.sign(z.fx) * 0.9;
         if (Math.random() < dt * 3) fx.sparkle(z.x + Math.random() * z.w, z.y + Math.random() * z.h, 1, 0xe0faff);
       }      for (const p of portals) for (const [ring, k] of [[p.a, 1], [p.b, -1]]) {
-        ring.inner.rotation.z = time * 3 * k; ring.sw.rotation.z = -time * 1.5;
-        ring.inner.scale.setScalar(1 + Math.sin(time * 4) * 0.12);
+        ring.sw.rotation.z = -time * 2.2 * k; ring.sw2.rotation.z = time * 3.4 * k;
+        ring.inner.scale.setScalar(1 + Math.sin(time * 5) * 0.25); ring.light.intensity = 1.1 + Math.sin(time * 4) * 0.3;
+        for (const s of ring.sparks) { s.a += 0.016 * 2.5 * k; s.s.position.set(Math.cos(s.a) * s.r, Math.sin(s.a) * s.r, 0.15); }
+        ring.runes.forEach((r, i) => { r.material.opacity = 1; r.scale.x = 0.7 + Math.max(0, Math.sin(time * 3 + i * 1.5)) * 0.6; });
         if (Math.random() < dt * 6) fx.sparkle(ring.g.position.x + (Math.random() - 0.5), ring.g.position.y + (Math.random() - 0.5) * 1.4, 1, 0xc890ff);
       }      for (const f of fires) {
         f.t = (f.t + dt) % FIRE_CYCLE;
