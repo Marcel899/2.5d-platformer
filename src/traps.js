@@ -63,29 +63,41 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     g.position.set(x, y, 0); scene.add(g);
     return { x, y, t: off, flame, light, ring, blobs, drops, sleeve, on: false };
   });
-  // void spinners: a dark pivot stone with arms of spiked, glowing orbs sweeping round it
-  const orbMat = new THREE.MeshStandardMaterial({ color: 0x2a1640, emissive: 0x9040ff, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.3 });
-  const spikeOrbMat = new THREE.MeshStandardMaterial({ color: 0xe0c8ff, emissive: 0x8040e0, emissiveIntensity: 0.5, roughness: 0.3 });
-  const ORB_R = 0.34;
+  // void spinners: a glowing crystal pivot inside a spinning halo; a glowing rod with chain links
+  // sweeps round it, ending in a heavy spiked mace. Every part of the arm hurts.
+  const linkMat = new THREE.MeshStandardMaterial({ color: 0x3a2060, emissive: 0x7a30ff, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.4 });
+  const rodMat = new THREE.MeshBasicMaterial({ color: 0xc890ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  const maceMat = new THREE.MeshStandardMaterial({ color: 0x2a1840, emissive: 0x5a18c0, emissiveIntensity: 0.5, roughness: 0.25, metalness: 0.6 });
+  const maceSpikeMat = new THREE.MeshStandardMaterial({ color: 0xf0e4ff, emissive: 0x9a60ff, emissiveIntensity: 0.4, roughness: 0.25, metalness: 0.5 });
+  const crystalMat = new THREE.MeshStandardMaterial({ color: 0xd0a0ff, emissive: 0xa050ff, emissiveIntensity: 0.9, roughness: 0.15, flatShading: true });
   const spinners = (LV.orbs || []).map(([cx, cy, len, speed, arms]) => {
     const g = new THREE.Group(); g.position.set(cx, cy, 0); scene.add(g);
-    const pivot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), orbMat); pivot.castShadow = true; g.add(pivot);
+    const pivot = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), crystalMat); pivot.scale.y = 1.35; pivot.castShadow = true; g.add(pivot);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.05, 8, 32), crystalMat); g.add(halo);
     const rot = new THREE.Group(); g.add(rot);
-    const per = Math.max(2, Math.round(len / 0.8)), balls = [];
-    for (let a = 0; a < arms; a++) for (let i = 1; i <= per; i++) {
-      const rr = len * i / per, ang = a * Math.PI * 2 / arms;
-      const orb = new THREE.Group(); orb.position.set(Math.cos(ang) * rr, Math.sin(ang) * rr, 0); rot.add(orb);
-      const core = new THREE.Mesh(new THREE.SphereGeometry(ORB_R * (i === per ? 1.15 : 0.85), 14, 10), orbMat); core.castShadow = true; orb.add(core);
-      if (i === per) for (let k = 0; k < 8; k++) { // spikes on the outer orb
-        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 6), spikeOrbMat), q = k / 8 * Math.PI * 2;
-        sp.position.set(Math.cos(q) * 0.42, Math.sin(q) * 0.42, 0); sp.rotation.z = q - Math.PI / 2; orb.add(sp);
+    const per = Math.max(3, Math.round(len / 0.55)), balls = [];
+    for (let a = 0; a < arms; a++) {
+      const ang = a * Math.PI * 2 / arms, arm = new THREE.Group(); arm.rotation.z = ang; rot.add(arm);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 8), rodMat); rod.rotation.z = -Math.PI / 2; rod.position.x = len / 2; arm.add(rod);
+      for (let i = 1; i < per; i++) { // chain links, alternating orientation
+        const rr = len * i / per, link = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.055, 8, 16), linkMat);
+        link.position.x = rr; link.rotation.y = i % 2 ? Math.PI / 2 : 0; link.rotation.z = Math.PI / 2; link.castShadow = true; arm.add(link);
+        balls.push({ rr, ang, r: 0.2 });
       }
-      balls.push({ rr, ang, r: ORB_R * (i === per ? 1.15 : 0.85) });
+      const mace = new THREE.Group(); mace.position.x = len; arm.add(mace);
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.38, 1), maceMat); core.castShadow = true; mace.add(core);
+      const dirs = new THREE.IcosahedronGeometry(1, 0).attributes.position, seen = new Set();
+      for (let k = 0; k < dirs.count; k++) { // a spike on every icosahedron vertex, pointing outward
+        const v = new THREE.Vector3().fromBufferAttribute(dirs, k).normalize(), key = v.toArray().map(n => n.toFixed(2)).join();
+        if (seen.has(key)) continue; seen.add(key);
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 6), maceSpikeMat);
+        sp.position.copy(v).multiplyScalar(0.45); sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); mace.add(sp);
+      }
+      balls.push({ rr: len, ang, r: 0.5, mace });
     }
-    const light = new THREE.PointLight(0xa060ff, 1.2, 6); g.add(light);
-    return { cx, cy, speed, rot, balls };
-  });
-  // rift portals: swirling purple rings; entering the entry ring drops you out of the exit ring
+    const light = new THREE.PointLight(0xa060ff, 1.4, 7); g.add(light);
+    return { cx, cy, speed, rot, balls, halo, pivot };
+  });  // rift portals: swirling purple rings; entering the entry ring drops you out of the exit ring
   const portalMat = new THREE.MeshBasicMaterial({ color: 0xc070ff, transparent: true, opacity: 0.9 });
   const swirlMat = new THREE.MeshBasicMaterial({ color: 0x6a20d0, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
   const makeRing = (x, y) => {
@@ -124,7 +136,10 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
         s.mesh.visible = on && !(warn && Math.floor(time * 12) % 2);
         const sc = on ? 1 : 0.01; s.mesh.scale.set(1, sc, 1);
       }
-      for (const s of spinners) s.rot.rotation.z = time * s.speed;
+      for (const s of spinners) {
+        s.rot.rotation.z = time * s.speed; s.halo.rotation.x = time * 1.3; s.halo.rotation.y = time * 0.9; s.pivot.rotation.y = time * 2;
+        for (const o of s.balls) if (o.mace) o.mace.rotation.z = -time * s.speed * 2; // mace spins against the arm
+      }
       warpCool = Math.max(0, warpCool - dt);
       for (const p of portals) for (const [ring, k] of [[p.a, 1], [p.b, -1]]) {
         ring.inner.rotation.z = time * 3 * k; ring.sw.rotation.z = -time * 1.5;
@@ -179,7 +194,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
       for (const s of spinners) for (const o of s.balls) { // orb centre vs player box (circle-rect)
         const a = o.ang + time * s.speed, ox = s.cx + Math.cos(a) * o.rr, oy = s.cy + Math.sin(a) * o.rr;
         const nx = Math.max(b.x, Math.min(ox, b.x + b.w)), ny = Math.max(b.y, Math.min(oy, b.y + b.h));
-        if ((nx - ox) ** 2 + (ny - oy) ** 2 < (o.r * 0.9) ** 2) return true;
+        if ((nx - ox) ** 2 + (ny - oy) ** 2 < (o.r * 0.85) ** 2) return true;
       }
       for (const f of fires) if (f.on && ov(f.x - 0.35, f.y + 0.4, 0.7, FLAME_H)) return true;
       return false;

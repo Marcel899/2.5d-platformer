@@ -129,11 +129,114 @@ function makeShooter() {
   return g;
 }
 
+// ---- more enemies
+// slime: wobbly see-through jelly cube with glowing eyes; hops along its patrol
+function makeSlime() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const skin = std(0x3aa8ff, { transparent: true, opacity: 0.82, roughness: 0.15, emissive: 0x0a3a80, emissiveIntensity: 0.4 });
+  const geo = new THREE.BoxGeometry(0.9, 0.75, 0.8, 6, 6, 6), p = geo.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); v.lerp(n.multiplyScalar(0.55), 0.35); p.setXYZ(i, v.x, v.y, v.z); } // soften into a rounded cube
+  geo.computeVertexNormals(); geo.translate(0, 0.38, 0);
+  const b = new THREE.Mesh(geo, skin); b.castShadow = true; body.add(b);
+  const core = new THREE.Mesh(sphere(0.18, 12, 8), std(0x9ae0ff, { emissive: 0x4ab0ff, emissiveIntensity: 0.6 })); core.position.set(-0.1, 0.3, -0.05); body.add(core);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xeaffff });
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 8), eyeM); e.position.set(s * 0.14, 0.46, 0.41); body.add(e); }
+  for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(sphere(0.06 + i * 0.02, 8, 6), skin); d.position.set(-0.3 + i * 0.3, 0.85 + (i % 2) * 0.08, 0); body.add(d); }
+  Object.assign(g.userData, { body, pupils: [], skin });
+  return g;
+}
+// rock golem: lumpy boulders stacked into a hunched body with glowing eyes; slow, takes two stomps
+function makeGolem() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const rock = std(0x7a7884, { roughness: 0.85, flatShading: true }), rockD = std(0x5a5866, { roughness: 0.9, flatShading: true });
+  const blob = (r, x, y, z, m = rock) => { const b = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), m); b.position.set(x, y, z); b.rotation.set(x * 3, y * 2, z); b.castShadow = true; body.add(b); return b; };
+  blob(0.5, 0, 0.62, 0); blob(0.36, 0, 1.08, 0.05);                     // torso, head-boulder
+  for (const s of [-1, 1]) { blob(0.26, s * 0.52, 0.55, 0.05, rockD); blob(0.22, s * 0.6, 0.25, 0.1, rockD); blob(0.2, s * 0.22, 0.15, 0, rockD); } // arms, fists, feet
+  const glow = new THREE.MeshBasicMaterial({ color: 0xffd23a });
+  const eyesM = [-1, 1].map(s => { const e = new THREE.Mesh(sphere(0.06, 8, 6), glow); e.scale.set(1.3, 0.8, 0.5); e.position.set(s * 0.13, 1.08, 0.33); body.add(e); return e; });
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.12), rockD); brow.position.set(0, 1.18, 0.3); body.add(brow);
+  for (let i = 0; i < 2; i++) blob(0.08, 0.45 + i * 0.15, 1.35 + i * 0.12, -0.1, rockD); // floating pebbles
+  Object.assign(g.userData, { body, pupils: [], skin: rock, eyes: eyesM });
+  return g;
+}
+// bat: round purple body, big pointed ears, membrane wings that flap; swoops at you
+function makeBat() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const skin = std(0x5a3a9a, { roughness: 0.5 });
+  const b = new THREE.Mesh(sphere(0.36, 20, 14), skin); b.position.y = 0.45; b.castShadow = true; body.add(b);
+  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 8), skin); ear.position.set(s * 0.2, 0.82, 0); ear.rotation.z = -s * 0.3; body.add(ear);
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 8), std(0xd85a7a)); inner.position.set(s * 0.2, 0.8, 0.06); inner.rotation.z = -s * 0.3; body.add(inner); }
+  const pupils = eyes(body, 0.52, 0.28, 0.12, 0.09, 0.4);
+  for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 6), std(0xffffff)); f.rotation.x = Math.PI; f.position.set(s * 0.06, 0.33, 0.33); body.add(f); }
+  const wm = std(0x3a2470, { side: THREE.DoubleSide, roughness: 0.6 });
+  const wings = [-1, 1].map(s => { // scalloped membrane
+    const sh = new THREE.Shape(); sh.moveTo(0, 0.1); sh.lineTo(0.75, 0.25); sh.quadraticCurveTo(0.65, 0, 0.6, -0.15); sh.quadraticCurveTo(0.45, -0.02, 0.38, -0.18); sh.quadraticCurveTo(0.22, -0.05, 0, -0.1); sh.closePath();
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.25, 0.5, 0); pivot.scale.x = s;
+    pivot.add(new THREE.Mesh(new THREE.ShapeGeometry(sh), wm)); body.add(pivot); return pivot;
+  });
+  Object.assign(g.userData, { body, wings, pupils, skin });
+  return g;
+}
+// ghost: soft translucent sheet with a wavy hem and an angry face; floats after you
+function makeGhost() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const skin = std(0xdfe6ff, { transparent: true, opacity: 0.8, emissive: 0x6a7aff, emissiveIntensity: 0.25, roughness: 0.3 });
+  const geo = new THREE.SphereGeometry(0.45, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.75), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 0) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, y * 2.2 + Math.sin(a * 5) * 0.06); } } // stretch into a hem with waves
+  geo.computeVertexNormals();
+  const b = new THREE.Mesh(geo, skin); b.position.y = 0.7; body.add(b);
+  for (const s of [-1, 1]) { const arm = new THREE.Mesh(sphere(0.12, 10, 8), skin); arm.scale.set(1.4, 0.7, 0.8); arm.position.set(s * 0.48, 0.6, 0.05); arm.rotation.z = s * 0.6; body.add(arm); }
+  const dark = new THREE.MeshBasicMaterial({ color: 0x2a2050 });
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(sphere(0.07, 10, 8), dark); e.scale.set(1, 1.3, 0.4); e.position.set(s * 0.14, 0.8, 0.42); e.rotation.z = s * 0.5; body.add(e); }
+  const mouth = new THREE.Mesh(sphere(0.07, 10, 8), dark); mouth.scale.set(0.9, 1.2, 0.4); mouth.position.set(0, 0.6, 0.44); body.add(mouth);
+  Object.assign(g.userData, { body, pupils: [], skin });
+  return g;
+}
+// jellyfish: glowing dome with a lighter rim and waving tentacles; electric, so it can't be stomped
+function makeJelly() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const skin = std(0x5a7aff, { transparent: true, opacity: 0.78, emissive: 0x3050ff, emissiveIntensity: 0.6, roughness: 0.2 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), skin); dome.scale.y = 0.85; dome.position.y = 0.8; body.add(dome);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.06, 8, 28), std(0x9ab8ff, { emissive: 0x6a8aff, emissiveIntensity: 0.6 })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.8; body.add(rim);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xe8f4ff });
+  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.02), eyeM); e.position.set(s * 0.14, 1.0, 0.38); e.rotation.z = s * 0.35; body.add(e); }
+  const tentM = std(0x6a9aff, { transparent: true, opacity: 0.7, emissive: 0x3a6aff, emissiveIntensity: 0.5 });
+  const tents = [];
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2, t = new THREE.Group(); t.position.set(Math.cos(a) * 0.28, 0.78, Math.sin(a) * 0.22); body.add(t);
+    let parent = t;
+    for (let k = 0; k < 4; k++) { const seg = new THREE.Group(); seg.position.y = k ? -0.17 : 0; parent.add(seg); const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04 - k * 0.007, 0.035 - k * 0.007, 0.18, 6), tentM); m.position.y = -0.09; seg.add(m); parent = seg; tents.push({ seg, k, i }); }
+  }
+  Object.assign(g.userData, { body, pupils: [], skin, tents });
+  return g;
+}
+// crow: dark round bird with a big yellow beak, flapping feathered wings; patrols the sky
+function makeCrow() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const skin = std(0x3a2a5a, { roughness: 0.55 });
+  const b = new THREE.Mesh(sphere(0.38, 20, 14), skin); b.scale.set(1.25, 0.95, 0.9); b.position.y = 0.45; b.castShadow = true; body.add(b);
+  const head = new THREE.Mesh(sphere(0.26, 16, 12), skin); head.position.set(0.36, 0.68, 0); body.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 8), std(0xffb02a, { roughness: 0.4 })); beak.rotation.z = -Math.PI / 2; beak.position.set(0.65, 0.64, 0); body.add(beak);
+  const pupils = eyes(head, 0.06, 0.2, 0.1, 0.07, 0.45);
+  for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.35, 6), skin); f.rotation.z = Math.PI / 2 + (i - 1) * 0.25; f.position.set(-0.55, 0.45 + (i - 1) * 0.06, 0); body.add(f); }
+  const legM = std(0xe8902a);
+  for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), legM); l.position.set(0.05, 0.12, s * 0.12); body.add(l); }
+  const wm = std(0x2a1e48, { side: THREE.DoubleSide });
+  const wings = [-1, 1].map(s => {
+    const pivot = new THREE.Group(); pivot.position.set(0, 0.62, s * 0.3);
+    for (let k = 0; k < 4; k++) { const fe = new THREE.Mesh(sphere(0.2, 8, 6), wm); fe.scale.set(0.5, 0.06, 1.2); fe.position.set(-k * 0.13, 0, s * (0.25 + k * 0.08)); pivot.add(fe); }
+    body.add(pivot); return pivot;
+  });
+  Object.assign(g.userData, { body, wings, pupils, skin });
+  return g;
+}
 // defs: ['walker', x, y, minX, maxX] | ['flyer', x, y] | ['shooter', x, y]
 export function createEnemies(scene, fx, defs, sfx) {
   const list = defs.map(([kind, x, y, a, b]) => {
-    const m = kind === 'walker' ? makeWalker() : kind === 'shooter' ? makeShooter() : makeFlyer(); scene.add(m);
-    return { kind, x, y, x0: x, y0: y, a, b, dir: -1, w: 0.9, h: kind === 'shooter' ? 1.55 : 0.85, alive: true, m,
+    const MAKE = { walker: makeWalker, shooter: makeShooter, flyer: makeFlyer, slime: makeSlime, golem: makeGolem, bat: makeBat, ghost: makeGhost, jelly: makeJelly, crow: makeCrow };
+    const H = { shooter: 1.55, golem: 1.35, ghost: 1.1, jelly: 1.1 };
+    const m = (MAKE[kind] || makeFlyer)(); scene.add(m);
+    return { kind, x, y, x0: x, y0: y, a: a ?? x - 3, b: b ?? x + 3, dir: -1, w: kind === 'golem' ? 1.1 : 0.9, h: H[kind] || 0.85, alive: true, m, hp: kind === 'golem' ? 2 : 1,
       t: Math.random() * 6, squish: 0, state: 'patrol', stateT: 0, vy: 0, hop: 0, cool: 1.5 + Math.random() };
   });
   // seed projectiles (pooled)
@@ -213,7 +316,67 @@ export function createEnemies(scene, fx, defs, sfx) {
           ud.head.scale.set(puff - spring * 0.12, puff * (1 - ease * 0.1) + spring * 0.15, puff - spring * 0.12);
           ud.skin.emissive.setHex(warn && Math.floor(e.t * (8 + k * 16)) % 2 ? 0x603000 : 0x000000);
           ud.snout.scale.set(1 - ease * 0.35 + Math.max(0, spring) * 0.9, 1 + ease * 0.25 - Math.max(0, spring) * 0.3, 1 + ease * 0.25 - Math.max(0, spring) * 0.3);
-        } else {
+        } else if (e.kind === 'slime') {
+          // hop, hop, pause: squash before each hop, stretch in the air, splat on landing
+          e.hopT = (e.hopT ?? Math.random()) + dt;
+          const cyc = e.hopT % 1.3, air = cyc > 0.45 && cyc < 1.05, u = (cyc - 0.45) / 0.6;
+          if (air) { e.x += e.dir * 2.4 * dt; }
+          if (near && cyc < 0.05) e.dir = px > e.x ? 1 : -1;
+          if (e.x < e.a) { e.x = e.a; e.dir = 1; } if (e.x > e.b) { e.x = e.b; e.dir = -1; }
+          const hy = air ? Math.sin(u * Math.PI) * 0.9 : 0;
+          const sq = air ? 1 + Math.sin(u * Math.PI) * 0.15 : cyc < 0.45 ? 1 - Math.sin(cyc / 0.45 * Math.PI) * 0.25 : 1 - Math.sin((cyc - 1.05) / 0.25 * Math.PI) * 0.3;
+          ud.body.position.y = hy; ud.body.scale.set(2 - sq, sq, 2 - sq);
+          e.m.rotation.y = e.dir * 0.4;
+          if (cyc > 1.05 && cyc - dt <= 1.05) fx.dust(e.x, e.y + 0.05, 4, 1.5, 0x9ad8ff);
+        } else if (e.kind === 'golem') {
+          // lumbering patrol; each step thuds; turns toward you and speeds up a little when close
+          const speed = near ? 1.4 : 0.8;
+          if (near) e.dir = px > e.x ? 1 : -1;
+          e.x += e.dir * speed * dt;
+          if (e.x < e.a) { e.x = e.a; e.dir = 1; } if (e.x > e.b) { e.x = e.b; e.dir = -1; }
+          const st = e.t * (3 + speed * 2);
+          ud.body.position.y = Math.abs(Math.sin(st)) * 0.06; ud.body.rotation.z = Math.sin(st) * 0.06;
+          e.m.rotation.y = e.dir > 0 ? 0.5 : -0.5;
+          ud.eyes.forEach(m => m.scale.y = 0.8 * (Math.sin(e.t * 0.7) > 0.97 ? 0.1 : 1));
+          if (e.hp < 2) ud.skin.emissive.setHex(Math.floor(e.t * 6) % 2 ? 0x301000 : 0x000000); // cracked: flickers
+        } else if (e.kind === 'bat') {
+          // flutter in a lazy figure-eight; when you come close, swoop down at you, then climb back
+          if (!e.swoop && Math.abs(px - e.x) < 4.5 && p.y < e.y && p.y > e.y - 6 && (e.cool -= dt) <= 0) { e.swoop = 1.2; e.sx = px; e.sy = p.y + 0.4; e.cool = 2.5; sfx && sfx('monster'); }
+          if (e.swoop > 0) {
+            e.swoop -= dt; const k = 1 - e.swoop / 1.2, dip = Math.sin(k * Math.PI);
+            e.x += (e.sx - e.x) * Math.min(1, dt * 2.2); e.y = e.y0 + (e.sy - e.y0) * dip;
+            if (e.swoop <= 0) e.swoop = 0;
+          } else {
+            e.x += (e.x0 + Math.sin(e.t * 0.9) * 2.5 - e.x) * Math.min(1, dt * 2); e.y = e.y0 + Math.sin(e.t * 1.8) * 0.5;
+          }
+          ud.wings.forEach((w, i) => { w.rotation.y = Math.sin(e.t * 22) * 0.7 * (i ? 1 : -1); });
+          e.m.rotation.y = (px > e.x ? 1 : -1) * 0.3;
+          ud.body.rotation.z = Math.sin(e.t * 4) * 0.1;
+        } else if (e.kind === 'ghost') {
+          // drifts after you slowly through anything, fading in and out; never strays far from home
+          const tx = THREE.MathUtils.clamp(px, e.x0 - 7, e.x0 + 7), ty = THREE.MathUtils.clamp(p.y + 0.3, e.y0 - 2, e.y0 + 3);
+          e.x += THREE.MathUtils.clamp(tx - e.x, -1, 1) * (near ? 1.3 : 0.6) * dt;
+          e.y += THREE.MathUtils.clamp(ty - e.y, -1, 1) * 0.9 * dt + Math.sin(e.t * 2) * 0.004;
+          ud.skin.opacity = 0.55 + Math.sin(e.t * 1.5) * 0.25;
+          e.m.rotation.y = (px > e.x ? 1 : -1) * 0.35; ud.body.rotation.z = Math.sin(e.t * 2.2) * 0.12;
+        } else if (e.kind === 'jelly') {
+          // pulses up and sinks slowly in a tall column; tentacles trail and wave
+          const ph = (e.t * 0.55) % 1, push = ph < 0.2;
+          e.vy = push ? 3.2 : Math.max(e.vy - dt * 4, -1.2);
+          e.y = THREE.MathUtils.clamp(e.y + e.vy * dt, e.y0 - 2.5, e.y0 + 2.5);
+          const pulse = push ? Math.sin(ph / 0.2 * Math.PI) : 0;
+          ud.body.scale.set(1 - pulse * 0.15, 1 + pulse * 0.12, 1 - pulse * 0.15);
+          ud.tents.forEach(({ seg, k, i }) => { seg.rotation.z = Math.sin(e.t * 3 + i + k * 0.8) * (0.2 + k * 0.1) + pulse * 0.3 * (k ? 1 : 0); });
+          ud.skin.emissiveIntensity = 0.5 + pulse * 0.6;
+        } else if (e.kind === 'crow') {
+          // glides back and forth across its patrol span with flaps and a slight dip
+          e.x += e.dir * 2.6 * dt;
+          if (e.x < e.a) { e.x = e.a; e.dir = 1; } if (e.x > e.b) { e.x = e.b; e.dir = -1; }
+          e.y = e.y0 + Math.sin(e.t * 2.4) * 0.35;
+          const flap = Math.sin(e.t * 12);
+          ud.wings.forEach((w, i) => { w.rotation.x = flap * 0.7 * (i ? 1 : -1); });
+          e.m.scale.x = e.dir; e.m.rotation.y = 0.2 * e.dir;
+          ud.body.rotation.z = -flap * 0.05;        } else {
           // drift toward the player (bounded) and bob
           const target = near ? THREE.MathUtils.clamp(px, e.x0 - 3.5, e.x0 + 3.5) : e.x0;
           e.x += THREE.MathUtils.clamp(target - e.x, -1, 1) * 1.6 * dt;
@@ -235,7 +398,8 @@ export function createEnemies(scene, fx, defs, sfx) {
           if (opts.invincible) {
             e.alive = false; e.knock = true; e.vy = 9; e.squish = 1.2; res = res || 'bonk';
             fx.sparkle(e.x, e.y + 0.5, 12, 0xffffff);
-          } else if (p.vy < 0 && p.y > e.y + e.h * 0.45) {
+          } else if (p.vy < 0 && p.y > e.y + e.h * 0.45 && e.kind !== 'jelly') {
+            if (--e.hp > 0) { res = 'stomp'; fx.dust(e.x, e.y + e.h, 10, 3, 0x8a8894); continue; } // golem cracks, survives once
             e.alive = false; e.squish = 0.35; res = 'stomp';
             fx.poof(e.x, e.y + 0.4, e.kind === 'walker' ? 0xff8f73 : 0xc6a4ff);
           } else if (!res) res = 'hit';
@@ -255,7 +419,7 @@ export function createEnemies(scene, fx, defs, sfx) {
     reset() {
       for (const s of seeds) { s.live = false; s.m.visible = false; }
       for (const e of list) {
-        Object.assign(e, { x: e.x0, y: e.y0, alive: true, squish: 0, dir: -1, state: 'patrol', knock: false, vy: 0 });
+        Object.assign(e, { x: e.x0, y: e.y0, alive: true, squish: 0, dir: -1, state: 'patrol', knock: false, vy: 0, hp: e.kind === 'golem' ? 2 : 1, swoop: 0 });
         e.m.visible = true; e.m.scale.set(1, 1, 1); e.m.rotation.z = 0;
       }
     },

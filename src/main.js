@@ -56,7 +56,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 // view, so its edges can never show; it scrolls by sliding the texture window as you progress.
 const skyTex = new THREE.TextureLoader().load(TH.skyImg ? `assets/${TH.skyImg}` : 'assets/sky.webp');
 if (TH.skyImg) TH.sky = 0xffffff; // themed paintings are already coloured: no tint
-skyTex.encoding = THREE.sRGBEncoding; skyTex.wrapS = THREE.ClampToEdgeWrapping; skyTex.wrapT = TH.skyMirror ? THREE.MirroredRepeatWrapping : THREE.ClampToEdgeWrapping; // mirrored: the area below a smaller painting reflects it instead of smearing skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
+skyTex.encoding = THREE.sRGBEncoding; skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping; skyTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); // crisp when scaled
 const SKY_DIST = 120, SKY_K = TH.skyK || 0.8; // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
@@ -75,7 +75,15 @@ if (TH.haze) { // milky white veil over the painting (airy sky levels)
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: TH.haze, fog: false, depthWrite: false, depthTest: false }));
   veil.renderOrder = -9; veil.position.z = -SKY_DIST + 1; sky.add(veil); veil.position.z = 0.01; veil.scale.set(1, 1, 1);
 }
-function fitSky() {
+if (TH.skyK) { // painting drawn smaller: below it, fade into the world's haze instead of a smeared edge
+  const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d');
+  const fc = '#' + new THREE.Color(TH.fog).getHexString(), g = x.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, fc + '00'); g.addColorStop(0.35, fc + 'cc'); g.addColorStop(1, fc);
+  x.fillStyle = g; x.fillRect(0, 0, 4, 64);
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+  const fade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false, depthTest: false }));
+  const hgt = 1 - TH.skyK + 0.12; fade.scale.y = hgt; fade.position.set(0, -0.5 + hgt / 2, 0.015); fade.renderOrder = -9; sky.add(fade);
+}function fitSky() {
   const h = 2 * SKY_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02, w = h * camera.aspect;
   sky.scale.set(w, h, 1);
   // show the image's landscape band just above the stage; below it the clamped bottom row (grass)

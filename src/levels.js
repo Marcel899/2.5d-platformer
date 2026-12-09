@@ -25,9 +25,9 @@ export const THEMES = {
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: 0xfff4a0 },
   lava:   { label: 'Volcano', skyImg: 'sky-lava.webp', bg: 0x3a1410, fog: 0x6a2410, sky: 0xff4a1c, grass: 0x3a3236, drip: 0xff6a1a, dripGlow: 0xd03a00, dirt: 0x5a2a22, under: 0x3a1a16, underGlow: 0x401000, sun: 0xffb080, sunI: 1.2, hemiS: 0xff9070, hemiG: 0x401010, hemiI: 0.7,
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x5a4446, hazard: 'lava' },
-  blossom: { label: 'Blossom', skyImg: 'sky-blossom.webp', skyK: 0.7, skyMirror: true, bg: 0xb8a8f0, fog: 0xe8d8ff, sky: 0xffffff, grass: 0x8ac86a, drip: 0x6aa84a, dirt: 0xc89a7a, under: 0x9a7068, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f4, hemiG: 0x806a8a, hemiI: 0.8,
+  blossom: { label: 'Blossom', skyImg: 'sky-blossom.webp', skyK: 0.7, bg: 0xb8a8f0, fog: 0xe8d8ff, sky: 0xffffff, grass: 0x8ac86a, drip: 0x6aa84a, dirt: 0xc89a7a, under: 0x9a7068, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f4, hemiG: 0x806a8a, hemiI: 0.8,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffb0d0, tint: 0xffd0e8 },
-  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.7, skyMirror: true, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
+  void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.7, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0x6a4aa8, drip: 0x9a5af0, dripGlow: 0x5a18b0, dirt: 0x3a2a58, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
 };
 const level1 = {
@@ -54,19 +54,32 @@ const level1 = {
 // Challenges test platforming (precise gaps, wall jumps, timing), not enemy spam.
 // Every crumbling / blinking tile hangs over a pit (void or liquid), so a slip costs something.
 const STYLES = {
-  autumn: { deck: { upper: 2, pillars: 3, mover: 2, crumble: 2, chimney: 1, spikes: 2 } },
-  desert: { deck: { upper: 2, pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 }, stone: true },
-  beach:  { deck: { upper: 2, mover: 3, pillars: 2, crumble: 2, spring: 2 } },
-  swamp:  { deck: { upper: 2, crumble: 3, pillars: 2, mover: 2, lift: 2, spikes: 1 } },
-  snow:   { deck: { upper: 2, chimney: 2, lift: 1, pillars: 2, spikes: 2, crumble: 2, mover: 2, spring: 1, dash: 1 }, stone: true, ice: true },
-  candy:  { deck: { upper: 2, spring: 3, blink: 3, pillars: 1, chimney: 2 } },
-  night:  { deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 }, stone: true },
-  clouds: { deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
-  blossom: { deck: { upper: 2, pillars: 2, chimney: 2, mover: 2, crumble: 2, blink: 1, spring: 2, lift: 1, dash: 1 }, stone: true, hard: 1.1 },
-  void:   { deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.3 },
-  lava:   { deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
+  autumn: { foes: 'autumn', deck: { upper: 2, pillars: 3, mover: 2, crumble: 2, chimney: 1, spikes: 2 } },
+  desert: { foes: 'desert', deck: { upper: 2, pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 }, stone: true },
+  beach:  { foes: 'beach', deck: { upper: 2, mover: 3, pillars: 2, crumble: 2, spring: 2 } },
+  swamp:  { foes: 'swamp', deck: { upper: 2, crumble: 3, pillars: 2, mover: 2, lift: 2, spikes: 1 } },
+  snow:   { foes: 'snow', deck: { upper: 2, chimney: 2, lift: 1, pillars: 2, spikes: 2, crumble: 2, mover: 2, spring: 1, dash: 1 }, stone: true, ice: true },
+  candy:  { foes: 'candy', deck: { upper: 2, spring: 3, blink: 3, pillars: 1, chimney: 2 } },
+  night:  { foes: 'night', deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 }, stone: true },
+  clouds: { foes: 'clouds', deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
+  blossom: { foes: 'blossom', deck: { upper: 2, pillars: 2, chimney: 2, mover: 2, crumble: 2, blink: 1, spring: 2, lift: 1, dash: 1 }, stone: true, hard: 1.1 },
+  void:   { foes: 'void', deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.3 },
+  lava:   { foes: 'lava', deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
-// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
+// each world's enemy roster: ground patrollers and flyers
+const FOES = {
+  autumn: { ground: ['walker', 'slime'], air: ['crow'] },
+  desert: { ground: ['golem', 'walker'], air: ['crow'] },
+  beach:  { ground: ['slime'], air: ['jelly'] },
+  swamp:  { ground: ['slime', 'walker'], air: ['bat'] },
+  snow:   { ground: ['golem'], air: ['crow', 'ghost'] },
+  candy:  { ground: ['slime'], air: ['bat', 'ghost'] },
+  night:  { ground: ['golem', 'walker'], air: ['ghost', 'bat'] },
+  clouds: { ground: ['slime'], air: ['crow'] },
+  lava:   { ground: ['golem'], air: ['bat'] },
+  blossom:{ ground: ['walker', 'slime'], air: ['crow'] },
+  void:   { ground: ['slime', 'golem'], air: ['jelly', 'ghost'] },
+};// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
 const EASY = new Set(['orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
 function generate(n, style) {
@@ -77,7 +90,7 @@ function generate(n, style) {
   const solids = [[-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
   const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [];
   const isl = !!style.islands;
-  let x = -10, top = 0, enemyCount = 0, shooters = 0, k = 0;
+  let x = -10, top = 0, enemyCount = 0, airCount = 0, shooters = 0, k = 0;
   const ground = (gx, w, y, ice = false) => {
     const sec = isl ? [gx, y - 1, w, 1] : [gx, -2, w, y + 2];
     if (ice) sec.push('ice');
@@ -225,7 +238,7 @@ function generate(n, style) {
       const L = 9 + Math.round(d * 3);
       ground(x, L, top);
       orbs.push([x + L / 2, top + 2.2, 2.6 + d * 0.6, (1.5 + d * 0.9) * (r() < 0.5 ? 1 : -1), d > 1.1 ? 3 : d > 0.55 ? 2 : 1]);
-      coins.push([x + L / 2, top + 5.6]);
+      coins.push([x + 1.6, top + 1.4], [x + L - 1.6, top + 1.4]); // either side of the sweep
       x += L + 3 + r() * (1 + d);
     },
     // rift portals: the gap ahead is far too wide; step into the rift and come out on a far ledge
@@ -267,7 +280,15 @@ function generate(n, style) {
     ground(x, w, top, ice);
     sinceCp++;
     if (sinceCp >= 3 && k < count - 1) { checkpoints.push([x + 1.2, top]); sinceCp = 0; }
-    else if (w >= 7 && enemyCount < 2 && k > 1 && r() < 0.35) { enemies.push(['walker', x + w / 2, top, x + 1.5, x + w - 0.5]); enemyCount++; }
+    else if (w >= 7 && enemyCount < 2 && k > 1 && r() < 0.4) { // ground foe from this world's roster
+      const g = FOES[style.foes]?.ground || ['walker'];
+      enemies.push([g[Math.floor(r() * g.length)], x + w / 2, top, x + 1.5, x + w - 0.5]); enemyCount++;
+    }
+    else if (airCount < 2 + Math.round(diff) && k > 1 && FOES[style.foes]?.air && r() < 0.45) { // flying foe above the rest area
+      const a = FOES[style.foes].air, kind = a[Math.floor(r() * a.length)];
+      const y = kind === 'crow' ? top + 4.2 : kind === 'bat' ? top + 3.6 : kind === 'jelly' ? top + 2.6 : top + 1.6;
+      enemies.push([kind, x + w / 2, y, x - 1, x + w + 1]); airCount++;
+    }
     else if (diff > 0.5 && shooters < 1 && k > 2 && r() < 0.3) { enemies.push(['shooter', x + w - 1.2, top]); shooters++; }
     if (k % 3 === 1) boxes.push([x + w / 2, top + 3.3]);
     x += w;
