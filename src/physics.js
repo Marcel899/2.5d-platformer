@@ -21,11 +21,11 @@ export const TUNING = {
   coyoteTime: 0.12,
   jumpBuffer: 0.15,
 
-  wallSlideMax: 3.5,
+  wallSlideMax: 2.4,     // slower slide: more time to react
   wallJumpX: 10.5,
-  wallJumpY: 16,
-  wallJumpLock: 0.14,     // seconds of reduced air control after wall jump
-  wallStickTime: 0.08,    // grace period to press away & still wall-jump
+  wallJumpY: 17.5,
+  wallJumpLock: 0.1,      // seconds of reduced air control after wall jump
+  wallStickTime: 0.18,   // grace period to press away & still wall-jump
 
   dashSpeed: 22,
   dashTime: 0.14,

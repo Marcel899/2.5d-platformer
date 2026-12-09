@@ -117,6 +117,39 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     g.position.set(s.x, s.y, z); scene.add(g); return g;
   }
 
+  // stone platforms: cut grey blocks with staggered brick seams, a slightly lighter bevelled top
+  // and a few moss tufts, so they read as built masonry rather than earth
+  const matStone = new THREE.MeshStandardMaterial({ color: 0x9a98a6, roughness: 0.85 });
+  const matStoneTop = new THREE.MeshStandardMaterial({ color: 0xb8b6c2, roughness: 0.75 });
+  const matSeam = new THREE.MeshStandardMaterial({ color: 0x5e5c6a, roughness: 1 });
+  const matMoss = new THREE.MeshStandardMaterial({ color: 0x5fa83a, roughness: 0.8 });
+  function stoneBlock(s, d) {
+    const g = new THREE.Group();
+    const bottom = s.y <= -1.9 ? GROUND_BOTTOM - s.y : 0, H = s.h - bottom;
+    const body = new THREE.Mesh(roundBox(s.w, H, d, 0.12), matStone);
+    body.position.y = bottom; body.castShadow = body.receiveShadow = true; g.add(body);
+    const cap = new THREE.Mesh(roundBox(s.w + 0.12, 0.28, d + 0.12, 0.1), matStoneTop);
+    cap.position.set(-0.06, s.h - 0.26, 0); cap.castShadow = cap.receiveShadow = true; g.add(cap);
+    // brick seams on the front face: horizontal courses, staggered vertical joints
+    const seams = [], courseH = 0.7;
+    let row = 0;
+    for (let y = s.h - 0.3 - courseH; y > Math.max(bottom, s.h - 6) + 0.05; y -= courseH, row++) {
+      seams.push([V(s.w / 2, y, d / 2 + 0.005), V(s.w - 0.1, 0.05, 0.02)]);
+      for (let x = (row % 2 ? 0.6 : 1.2); x < s.w - 0.2; x += 1.2) seams.push([V(x, y + courseH / 2, d / 2 + 0.005), V(0.05, courseH, 0.02)]);
+    }
+    if (seams.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), matSeam, seams.length), m = new THREE.Matrix4(); seams.forEach(([p, sc], i) => im.setMatrixAt(i, m.compose(p, new THREE.Quaternion(), sc))); g.add(im); }
+    const moss = [];
+    for (let i = 0; i < Math.max(1, Math.round(s.w / 2)); i++) if (brnd() < 0.6) {
+      const r = 0.14 + brnd() * 0.12;
+      moss.push([V(0.3 + brnd() * (s.w - 0.6), s.h + 0.02, d / 2 - 0.1 - brnd() * 0.4), V(r * 1.6, r * 0.6, r)]);
+    }
+    if (moss.length) {
+      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), matMoss, moss.length), m = new THREE.Matrix4();
+      moss.forEach(([p, sc], i) => im.setMatrixAt(i, m.compose(p, new THREE.Quaternion(), sc))); g.add(im);
+    }
+    g.position.set(s.x, s.y, 0); scene.add(g); return g;
+  }
+
   function springPad(s) {
     const g = new THREE.Group();
     const base = new THREE.Mesh(new THREE.CylinderGeometry(s.w * 0.42, s.w * 0.5, 0.2, 20), new THREE.MeshStandardMaterial({ color: 0x5a5f6a, metalness: 0.4, roughness: 0.4 }));
@@ -134,6 +167,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   for (const s of solids) {
     if (s.hidden) continue;
     if (s.spring) { s.mesh = springPad(s); continue; }
+    if (s.stone) { s.mesh = stoneBlock(s, s.y <= -1.9 ? DEPTH : 2.4); continue; }
     const d = s.oneWay ? 2.2 : s.moving ? 2.4 : DEPTH;
     const supported = solids.some(t => t !== s && !t.hidden && Math.abs(t.y + t.h - s.y) < 0.01 && t.x < s.x + s.w && t.x + t.w > s.x);
     s.mesh = block(s, d, 0, { deep: isGround(s), under: !isGround(s) && !supported && s.h <= 3 });

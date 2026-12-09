@@ -33,7 +33,7 @@ const menu = initMenu(LEVELS, levelIdx, !params.has('level'));
 const CHECKPOINTS = LV.checkpoints;
 const solids = LV.solids.map(([x, y, w, h, k, p]) => ({ x, y, w, h,
   oneWay: k === 'oneway' || k === 'spring' || k === 'crumble' || k === 'blink', hidden: k === 'invisible', spring: k === 'spring',
-  crumble: k === 'crumble', blink: k === 'blink', phase: p || 0, ice: k === 'ice' }));
+  crumble: k === 'crumble', blink: k === 'blink', stone: k === 'stone', phase: p || 0, ice: k === 'ice' }));
 // moving platforms are one-way (jump up through, ride on top) so they can never shove or crush the player
 const movers = LV.movers.map(([x, y, w, h, axis, range, speed]) => {
   const s = { x, y, w, h, oneWay: true, moving: true, dx: 0, dy: 0, ox: x, oy: y, axis, range, speed };

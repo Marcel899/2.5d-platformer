@@ -1,3 +1,4 @@
+import { decorFor } from './decor.js';
 // Sunny-world scenery: KayKit Forest Nature Pack (Kay Lousberg, CC0) + simple sky dressing.
 const THREE = window.THREE;
 const BASE = 'assets/kaykit/';
@@ -66,7 +67,17 @@ export function buildNature(scene, solids, depth, theme, terraces) {
     if (!free(x, z, r, y, h)) return false;
     taken.push({ x, z, r }); place(scene, name, x, y, z, h, noShadow); return true;
   }
-  // forest on the terraces: a back row of big round trees, bushes and flowers in front (no shadows: perf)
+  // hand-modelled world props first (they claim their spots before trees and bushes fill in)
+  const decor = decorFor(theme.label);
+  for (const t of terraces) {
+    for (let x = t.x + 2 + rnd() * 3; x < t.x + t.w - 1.5; x += 6 + rnd() * 6) {
+      const { obj, r: r0 } = decor(rnd), r = r0 * 1.4, z = t.z1 - 1.8 - rnd() * 2.2;
+      obj.scale.setScalar(1.4);
+      if (tall.some(s => x + r > s.x - 0.3 && x - r < s.x + s.w + 0.3 && s.y + s.h > t.top + 1)) continue;
+      if (!free(x, z, r, t.top, 3)) continue;
+      taken.push({ x, z, r }); obj.position.set(x, t.top, z); obj.rotation.y = (rnd() - 0.5) * 0.8; scene.add(obj);
+    }
+  }  // forest on the terraces: a back row of big round trees, bushes and flowers in front (no shadows: perf)
   for (const t of terraces) {
     for (let x = t.x + 1.5 + rnd() * 2; x < t.x + t.w - 1.5; x += 3.2 + rnd() * 2.5) {
       const h = 4 + rnd() * 2.5;

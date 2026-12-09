@@ -52,14 +52,14 @@ const level1 = {
 // Every crumbling / blinking tile hangs over a pit (void or liquid), so a slip costs something.
 const STYLES = {
   autumn: { deck: { upper: 2, pillars: 3, mover: 2, crumble: 2, chimney: 1, spikes: 2 } },
-  desert: { deck: { upper: 2, pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 } },
+  desert: { deck: { upper: 2, pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 }, stone: true },
   beach:  { deck: { upper: 2, mover: 3, pillars: 2, crumble: 2, spring: 2 } },
   swamp:  { deck: { upper: 2, crumble: 3, pillars: 2, mover: 2, lift: 2, spikes: 1 } },
-  snow:   { deck: { upper: 2, chimney: 3, lift: 2, pillars: 2, spikes: 1 }, ice: true },
+  snow:   { deck: { upper: 2, chimney: 3, lift: 2, pillars: 2, spikes: 1 }, stone: true, ice: true },
   candy:  { deck: { upper: 2, spring: 3, blink: 3, pillars: 1, chimney: 2 } },
-  night:  { deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 } },
+  night:  { deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 }, stone: true },
   clouds: { deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
-  lava:   { deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 } },
+  lava:   { deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
 // how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
 const EASY = new Set(['upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
@@ -93,7 +93,11 @@ function generate(n, style) {
         const ny = Math.max(isl ? -1 : 0.5, Math.min(5, top + up));
         const gap = (ny > top ? 2.4 : 2.8) + r() * (0.8 + d * 1.6);
         arc(x, x + gap, Math.max(top, ny));
-        ground(x + gap, w, ny); x += gap + w; top = ny;
+        const st = style.stone || r() < 0.35;
+        if (st && !isl && r() < 0.45) solids.push([x + gap, ny - 0.8, w + 0.4, 0.8, 'stone']); // floating stone slab
+        else if (st && !isl) solids.push([x + gap, -2, w, ny + 2, 'stone']);                  // stone column
+        else ground(x + gap, w, ny);
+        x += gap + w; top = ny;
       }
       x += 2.6 + r() * (1 + d);
     },
@@ -141,8 +145,8 @@ function generate(n, style) {
       ground(x, 4, top); // run-up floor
       const lx = x + 4, rx = lx + 1.2 + gapW;
       ground(lx, rx - lx, top);                                   // shaft floor
-      solids.push([lx, top + 2.3, 1.2, H - 2.3]);                  // hanging wall: walk under it into the shaft
-      if (isl) solids.push([rx, top - 1, 2.4, H + 1]); else solids.push([rx, -2, 2.4, top + H + 2]); // tall pillar
+      solids.push([lx, top + 2.3, 1.2, H - 2.3, 'stone']);                  // hanging wall: walk under it into the shaft
+      if (isl) solids.push([rx, top - 1, 2.4, H + 1]); else solids.push([rx, -2, 2.4, top + H + 2, 'stone']); // tall stone pillar
       for (let y = top + 2; y < top + H; y += 1.6) coins.push([lx + 1.2 + gapW / 2, y]);
       coins.push([rx + 1.2, top + H + 1]);
       x = rx + 2.4 + 2.5 + r() * 1.5; top = Math.max(isl ? -1 : 0, Math.min(5, top + H - 4));
