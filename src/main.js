@@ -83,11 +83,11 @@ sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(ca
   g.addColorStop(0.7, fc + '00'); g.addColorStop(0.9, fc + '38'); g.addColorStop(1, fc + '55');
   x.fillStyle = g; x.fillRect(0, 0, 4, 256);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-  const air = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false, depthTest: false }));
+  const air = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false }));
   air.renderOrder = -9; air.position.z = 0.02; sky.add(air);
 }
 if (TH.haze) { // milky white veil over the painting (airy sky levels)
-  const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: TH.haze, fog: false, depthWrite: false, depthTest: false }));
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: TH.haze, fog: false, depthWrite: false }));
   veil.renderOrder = -9; veil.position.z = -SKY_DIST + 1; sky.add(veil); veil.position.z = 0.01; veil.scale.set(1, 1, 1);
 }
 if (TH.skyK) { // painting drawn smaller: below it, fade into the world's haze instead of a smeared edge
@@ -96,7 +96,7 @@ if (TH.skyK) { // painting drawn smaller: below it, fade into the world's haze i
   g.addColorStop(0, fc + '00'); g.addColorStop(0.35, fc + 'cc'); g.addColorStop(1, fc);
   x.fillStyle = g; x.fillRect(0, 0, 4, 64);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-  const fade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false, depthTest: false }));
+  const fade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false }));
   const hgt = 1 - TH.skyK + 0.12; fade.scale.y = hgt; fade.position.set(0, -0.5 + hgt / 2, 0.015); fade.renderOrder = -9; sky.add(fade);
 }function fitSky() {
   const h = 2 * SKY_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02, w = h * camera.aspect;
@@ -570,14 +570,14 @@ const nebula = false && (() => {
     const tx = new THREE.CanvasTexture(c); tx.encoding = THREE.sRGBEncoding; return tx;
   };
   const layers = [[280, 320, 7, -0.28, 0.28, 0.45], [190, 240, 31, 0.32, 0.3, 0.4], [300, 340, 113, 0.05, 0.18, 0.5]].map(([h1, h2, sd, x, y, sz]) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: cloud(h1, h2, sd), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: cloud(h1, h2, sd), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false }));
     m.position.set(x, y, 0.03); m.scale.set(sz, sz * 1.6, 1); m.renderOrder = -8; sky.add(m);
     return { m, x, y, ph: sd };
   });
   const sc = document.createElement('canvas'); sc.width = sc.height = 32; const sx = sc.getContext('2d');
   const sg = sx.createRadialGradient(16, 16, 0, 16, 16, 16); sg.addColorStop(0, '#fff'); sg.addColorStop(0.2, 'rgba(230,210,255,0.8)'); sg.addColorStop(1, 'rgba(200,160,255,0)');
   sx.fillStyle = sg; sx.fillRect(0, 0, 32, 32);
-  const starMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false });
+  const starMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false });
   const stars = Array.from({ length: 60 }, () => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), starMat.clone()); m.position.set(Math.random() - 0.5, Math.random() * 0.9 - 0.4, 0.04);
     m.renderOrder = -8; sky.add(m); return { m, s: 0.004 + Math.random() * 0.01, p: Math.random() * 9, f: 1 + Math.random() * 3 };
@@ -606,7 +606,7 @@ const reefFx = TH.underwater && (() => {
   const rayTex = new THREE.CanvasTexture(c);
   const rayGeo = new THREE.PlaneGeometry(1, 1); { const p = rayGeo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setX(i, p.getX(i) * 2.4); } // fan out downward
   const rays = Array.from({ length: 9 }, (_, i) => {
-    const m = new THREE.Mesh(rayGeo, new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false, opacity: 0.3 }));
+    const m = new THREE.Mesh(rayGeo, new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, opacity: 0.3 }));
     const w = 0.04 + Math.random() * 0.07;
     m.position.set(-0.5 + i * 0.12 + Math.random() * 0.05, 0.12, 0.03); m.scale.set(w, 1.05, 1); m.rotation.z = -0.18; m.renderOrder = -8; sky.add(m);
     return { m, p: Math.random() * 9, f: 0.4 + Math.random() * 0.6, x0: m.position.x };
@@ -615,7 +615,7 @@ const reefFx = TH.underwater && (() => {
   const sc2 = document.createElement('canvas'); sc2.width = 4; sc2.height = 128; const sx2 = sc2.getContext('2d');
   const sg2 = sx2.createLinearGradient(0, 0, 0, 128); sg2.addColorStop(0, 'rgba(220,250,255,0.55)'); sg2.addColorStop(1, 'rgba(220,250,255,0)');
   sx2.fillStyle = sg2; sx2.fillRect(0, 0, 4, 128);
-  const surf = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, depthTest: false }));
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false }));
   surf.position.set(0, 0.35, 0.03); surf.renderOrder = -8; sky.add(surf);  const N = 60, geo = new THREE.SphereGeometry(0.07, 8, 6);
   const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xe0f8ff, transparent: true, opacity: 0.55 }), N);
   im.frustumCulled = false; scene.add(im);
