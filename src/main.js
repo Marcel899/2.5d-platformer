@@ -122,7 +122,7 @@ if (SKY_K < 1) { // painting drawn smaller: below it, fade into the world's haze
   // liquid levels show the whole picture so its hills sit higher, above the waterline
   // show the painting at its natural proportions (no extra zoom: stays crisp)
   // painting drawn ~20% smaller and lifted: it fills the top of the view, the clamped bottom row runs on below
-  { const k = Math.min(1, Math.max(SKY_K, camera.aspect / SKY_AR)); skyTex.repeat.set(camera.aspect / SKY_AR / k, 1 / k); // painting always as wide as the screen, true proportions
+  { const k = Math.min(0.92, Math.max(SKY_K + 0.15, camera.aspect / SKY_AR)); /* reaches lower: less plain haze */ skyTex.repeat.set(camera.aspect / SKY_AR / k, 1 / k); // painting always as wide as the screen, true proportions
     if (skyFade) { const hgt = (1 - k) / 0.7 + 0.02; skyFade.scale.y = hgt; skyFade.position.y = -0.5 + hgt / 2; skyFade.visible = k < 1; } }
 }
 
