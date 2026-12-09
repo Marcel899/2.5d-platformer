@@ -108,7 +108,7 @@ if (TH.haze) { // milky white veil over the painting (airy sky levels)
 if (SKY_K < 1) { // painting drawn smaller: below it, fade into the world's haze instead of a smeared edge
   const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d');
   const fc = '#' + new THREE.Color(TH.fog).getHexString(), g = x.createLinearGradient(0, 0, 0, 64);
-  g.addColorStop(0, fc + '00'); g.addColorStop(0.35, fc + 'cc'); g.addColorStop(1, fc);
+  g.addColorStop(0, fc + '00'); g.addColorStop(0.3, fc); g.addColorStop(1, fc); // fully solid over the painting's clamped (streaky) bottom
   x.fillStyle = g; x.fillRect(0, 0, 4, 64);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   const fade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false }));
@@ -124,7 +124,7 @@ if (SKY_K < 1) { // painting drawn smaller: below it, fade into the world's haze
   // show the painting at its natural proportions (no extra zoom: stays crisp)
   // painting drawn ~20% smaller and lifted: it fills the top of the view, the clamped bottom row runs on below
   { const k = Math.min(1, Math.max(SKY_K, camera.aspect / SKY_AR)); skyTex.repeat.set(camera.aspect / SKY_AR / k, 1 / k); // painting always as wide as the screen, true proportions
-    if (skyFade) { const hgt = 1 - k + 0.12; skyFade.scale.y = hgt; skyFade.position.y = -0.5 + hgt / 2; skyFade.visible = k < 1; } }
+    if (skyFade) { const hgt = (1 - k) / 0.7 + 0.02; skyFade.scale.y = hgt; skyFade.position.y = -0.5 + hgt / 2; skyFade.visible = k < 1; } }
 }
 
 // lighting: key sun, sky/ground bounce, cool front fill, soft shadows
