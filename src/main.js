@@ -82,6 +82,7 @@ if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at
     skyTex.image = smoothUp(c); skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
   });
 }
+let skyFade = null;
 const SKY_DIST = 120, SKY_K = TH.skyK || 0.8; // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
@@ -108,6 +109,7 @@ if (TH.skyK) { // painting drawn smaller: below it, fade into the world's haze i
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   const fade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, depthWrite: false }));
   const hgt = 1 - TH.skyK + 0.12; fade.scale.y = hgt; fade.position.set(0, -0.5 + hgt / 2, 0.015); fade.renderOrder = -9; sky.add(fade);
+  skyFade = fade; skyFade.userData.y0 = fade.position.y;
 }function fitSky() {
   const h = 2 * SKY_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.02, w = h * camera.aspect;
   sky.scale.set(w, h, 1);
@@ -908,7 +910,11 @@ function frame(now) {
   sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
   skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
-  skyTex.offset.y = (1 - skyTex.repeat.y) + THREE.MathUtils.clamp(camY * 0.008, 0, 0.06); // lifted; gentle parallax going up
+  // climbing: the painting slides down the screen (as if the horizon drops away below you); above it the
+  // clamped top row of the painting (plain sky) fills in, and the haze under it slides down with it
+  const skyDrop = THREE.MathUtils.clamp((1 - SKY_K) * 0.45 + (camY - 1) * 0.03, 0, (1 - SKY_K) * 0.95);
+  skyTex.offset.y = (1 - skyTex.repeat.y) + skyDrop * skyTex.repeat.y;
+  if (skyFade) skyFade.position.y = skyFade.userData.y0 - skyDrop;
   for (const s of solids) if (s.spring) {
     s.squish = Math.max(0, (s.squish || 0) - dt);
     s.mesh.userData.pad.position.y = 0.38 - Math.sin((s.squish / 0.25) * Math.PI) * 0.18;
