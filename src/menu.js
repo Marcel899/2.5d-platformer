@@ -84,46 +84,38 @@ export function initMenu(levels, current, openAtStart) {
     x.putImageData(img, 0, 0);
     return (mapURL = c.toDataURL());
   }
+  // painted world map: the art already carries the land, paths and numbered spots; we overlay
+  // clickable spots, earned stars, a pulse on the current level, the hero and the sign.
+  const MP = [[155, 580], [388, 670], [315, 492], [500, 420], [618, 620], [787, 715], [835, 492], [693, 325], [549, 208], [1025, 600], [998, 385], [1162, 312], [1236, 705], [1363, 500], [1388, 225]];
   function render() {
-    const prog = load(), N = levels.length;
-    const P = levels.map((_, i) => POS[i] || [150 + (i % 8) * 180, 200 + Math.floor(i / 8) * 300]);
-    let land = '', deco = '', path = '', nodes = '';
-    levels.forEach((lv, i) => {
-      const [x, y] = P[i], t = lv.theme;
-      (LAND[t.label] || LAND.Meadow).forEach((ic, k) => { const [n, ...a] = Array.isArray(ic) ? ic : [ic]; deco += ICON[n](x + OFF[k][0], y + OFF[k][1], ...a); });
-    });
-    land = `<image href="${paintMap(P)}" width="1600" height="900"/>`;    for (let i = 0; i < N - 1; i++) { const [x0, y0] = P[i], [x1, y1] = P[i + 1], mx = (x0 + x1) / 2 + (y1 - y0) * 0.2, my = (y0 + y1) / 2 - (x1 - x0) * 0.2;
-      const unlocked = prog[i]; path += `<path d="M${x0} ${y0}Q${mx} ${my} ${x1} ${y1}" stroke="#a87a44" stroke-width="20" fill="none" stroke-linecap="round" opacity=".55"/><path d="M${x0} ${y0}Q${mx} ${my} ${x1} ${y1}" stroke="${unlocked ? '#f4d890' : '#e8d4a8'}" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${unlocked ? '0' : '2 14'}"/>`; }
-    levels.forEach((lv, i) => {
-      const [x, y] = P[i], p = prog[i], stars = p ? 1 + (p.coins / p.total >= 0.5) + (p.coins >= p.total) : 0;
-      nodes += `<g class="node${i === current ? ' cur' : ''}${p ? ' won' : ''}" data-i="${i}" transform="translate(${x} ${y})">
-        <ellipse rx="34" ry="14" cy="8" fill="#000" opacity=".25"/><ellipse class="ring" rx="30" ry="17" fill="${p ? '#ffd24a' : '#e8e0d0'}" stroke="#8a5a1a" stroke-width="4"/><ellipse rx="19" ry="10" fill="#2a2030"/>
-        <text y="-24" class="num">${i + 1}</text>${stars ? `<text y="34" class="st">${'★'.repeat(stars)}</text>` : ''}</g>`;
-    });
-    const [hx, hy] = P[current];
-    const hero = `<g transform="translate(${hx} ${hy - 4})"><g class="hero"><rect x="-12" y="-46" width="24" height="42" rx="12" fill="#f08a2a"/><circle cx="-5" cy="-32" r="2.5" fill="#1a1020"/><circle cx="5" cy="-32" r="2.5" fill="#1a1020"/><circle cx="-8" cy="-26" r="3" fill="#ff6a6a" opacity=".6"/><circle cx="8" cy="-26" r="3" fill="#ff6a6a" opacity=".6"/></g></g>`;
-    const clouds = [[60, 90, 1.4], [1500, 80, 1.2], [80, 860, 1.6], [1540, 860, 1.5], [800, 880, 1.3], [1320, 140, 0.9]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})" opacity=".95">${ICON.cloud(0, 0)}</g>`).join('');
-    root.innerHTML = `<div class="wm"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet">
-      <defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ad0ff"/><stop offset="1" stop-color="#2a8ad8"/></linearGradient></defs>
-      <rect width="1600" height="900" fill="url(#sea)"/>${[...Array(14)].map((_, k) => `<path d="M${(k * 137) % 1600} ${(k * 251) % 900}q12 -8 24 0t24 0" stroke="#fff" stroke-width="3" fill="none" opacity=".35"/>`).join('')}
-      ${land}${path}${deco}${nodes}${hero}${clouds}</svg>
-      <div class="sign"><b class="sn"></b><span class="sname"></span><span class="sstars"></span></div>
-      <div class="wbtns"><button class="close">Keep playing ✕</button></div>
-      <div class="hint">Click a level to play · Esc / M toggles the map</div></div>`;
+    const prog = load();
+    const nodes = levels.map((lv, i) => {
+      const [x, y] = MP[i] || [100 + i * 60, 900], p = prog[i], stars = p ? 1 + (p.coins / p.total >= 0.5) + (p.coins >= p.total) : 0;
+      return `<g class="node${i === current ? ' cur' : ''}" data-i="${i}" transform="translate(${x} ${y})">
+        <ellipse class="hit" rx="44" ry="30" cy="-6" fill="#fff" opacity="0"/><ellipse class="ring" rx="36" ry="20" fill="none" stroke="#fff8c0" stroke-width="5"/>
+        ${stars ? `<text y="40" class="st">${'★'.repeat(stars)}<tspan fill="#0005">${'★'.repeat(3 - stars)}</tspan></text>` : ''}${p ? '<circle cx="30" cy="-30" r="11" fill="#3fbf5a" stroke="#fff" stroke-width="3"/><path d="M24 -30l4 4l8 -8" stroke="#fff" stroke-width="3" fill="none"/>' : ''}</g>`;
+    }).join('');
+    const [hx, hy] = MP[current] || [0, 0];
+    const hero = `<g transform="translate(${hx} ${hy - 10})"><g class="hero"><ellipse cy="4" rx="16" ry="5" fill="#0004"/><rect x="-13" y="-48" width="26" height="46" rx="13" fill="#f08a2a" stroke="#8a4a10" stroke-width="3"/><circle cx="-5" cy="-33" r="3" fill="#1a1020"/><circle cx="5" cy="-33" r="3" fill="#1a1020"/><circle cx="-9" cy="-25" r="3" fill="#ff6a6a" opacity=".6"/><circle cx="9" cy="-25" r="3" fill="#ff6a6a" opacity=".6"/></g></g>`;
+    root.innerHTML = `<div class="wm"><svg viewBox="0 0 1525 1031" preserveAspectRatio="xMidYMid meet">
+      <image href="assets/worldmap.webp" width="1525" height="1031"/>
+      ${nodes}${hero}
+      <g class="signg"><rect x="34" y="20" width="338" height="156" rx="20" fill="#c58a4a" stroke="#6a3e16" stroke-width="6"/><rect x="46" y="32" width="314" height="132" rx="14" fill="#d9a060"/>
+        <text x="100" y="74" class="sn"></text><text x="100" y="110" class="sname"></text><text x="100" y="150" class="sstars"></text></g>
+      <g class="close"><rect x="1262" y="20" width="242" height="60" rx="30" fill="#2a3a6a"/><text x="1383" y="59" class="kp">Keep playing ✕</text></g>
+    </svg><div class="hint">Click a level to play · Esc / M toggles the map</div></div>`;
     showSign(sel);
-  }
-  function showSign(i) {
+  }  function showSign(i) {
     const lv = levels[i], p = load()[i], st = p ? 1 + (p.coins / p.total >= 0.5) + (p.coins >= p.total) : 0;
     root.querySelector('.sn').textContent = 'Level ' + (i + 1);
-    root.querySelector('.sname').textContent = lv.name;
-    root.querySelector('.sstars').innerHTML = '★'.repeat(st) + `<i>${'★'.repeat(3 - st)}</i>` + (best(i) ? ` <small>⏱ ${fmt(best(i))}</small>` : '');
-  }
-  root.addEventListener('mouseover', e => { const n = e.target.closest('.node'); if (n) { sel = +n.dataset.i; showSign(sel); } });
+    root.querySelector('.sname').textContent = lv.name + (best(i) ? '  ⏱ ' + fmt(best(i)) : '');
+    root.querySelector('.sstars').innerHTML = `<tspan fill="#ffd030">${'★'.repeat(st)}</tspan><tspan fill="#5a3410">${'★'.repeat(3 - st)}</tspan>`;
+  }  root.addEventListener('mouseover', e => { const n = e.target.closest('.node'); if (n) { sel = +n.dataset.i; showSign(sel); } });
   if (!document.getElementById('wmcss')) document.head.insertAdjacentHTML('beforeend', `<style id="wmcss">
-    #menu.panel{padding:0;background:linear-gradient(#7ad0ff,#2a8ad8)}#menu .wm{position:absolute;inset:0;overflow:hidden}#menu svg{width:100%;height:100%;display:block}
-    #menu .node{cursor:pointer;transition:transform .15s}#menu .node:hover .ring{fill:#fff4b0}#menu .node .num{font:900 26px system-ui,sans-serif;fill:#fff;stroke:#3a2410;stroke-width:6px;paint-order:stroke;text-anchor:middle}
+    #menu.panel{padding:0;background:#3aa8e8}#menu .wm{position:absolute;inset:0;overflow:hidden}#menu svg{width:100%;height:100%;display:block}
+    #menu .node{cursor:pointer;transition:transform .15s}#menu .node .ring{opacity:0;transition:opacity .15s}#menu .node:hover .ring{opacity:1}#menu .node.cur .ring{opacity:1}#menu .close{cursor:pointer}#menu .close:hover rect{fill:#3a4a8a}
     #menu .node .st{font:20px system-ui;fill:#ffd24a;stroke:#5a3a10;stroke-width:3px;paint-order:stroke;text-anchor:middle}
-    #menu .node.cur .ring{animation:wmPulse 1.2s ease-in-out infinite}@keyframes wmPulse{50%{fill:#fff4b0;stroke-width:7px}}
+    #menu .node.cur .ring{animation:wmPulse 1.2s ease-in-out infinite}@keyframes wmPulse{50%{stroke-width:9px;stroke:#ffe060}}#menu .sn{font:900 44px system-ui;fill:#fff;stroke:#5a3410;stroke-width:7px;paint-order:stroke}#menu .sname{font:800 26px system-ui;fill:#fff;stroke:#5a3410;stroke-width:5px;paint-order:stroke}#menu .sstars{font:36px system-ui;stroke:#5a3410;stroke-width:2px}#menu .kp{font:800 26px system-ui;fill:#fff;text-anchor:middle}#menu .node .st{font:26px system-ui;fill:#ffd24a;stroke:#5a3a10;stroke-width:3px;paint-order:stroke;text-anchor:middle}
     #menu .hero{animation:wmHop 1s ease-in-out infinite;pointer-events:none}@keyframes wmHop{50%{transform:translateY(-10px)}}
     #menu .sign{position:absolute;left:24px;top:20px;background:linear-gradient(#e8a85a,#c07a34);border:4px solid #7a4a1a;border-radius:16px;padding:10px 22px;color:#fff;box-shadow:0 6px 0 #5a3410,0 10px 20px #0004;font-family:system-ui,sans-serif;min-width:230px}
     #menu .sign .sn{display:block;font:900 34px system-ui;text-shadow:0 3px 0 #5a3410;-webkit-text-stroke:1px #5a3410}#menu .sign .sname{display:block;font-weight:800;font-size:18px}

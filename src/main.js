@@ -712,8 +712,10 @@ const ruinsFx = TH.label === 'Ruins' && (() => {
 // Haunted Hollow: low fog banks rolling along behind the path, and blue will-o'-wisps bobbing about
 const graveFx = TH.label === 'Graveyard' && (() => {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-  for (let i = 0; i < 30; i++) { const px = Math.random() * 256, py = 30 + Math.random() * 20, r = 12 + Math.random() * 20, g = x.createRadialGradient(px, py, 0, px, py, r);
-    g.addColorStop(0, 'rgba(190,180,255,0.35)'); g.addColorStop(1, 'rgba(190,180,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 64); }
+  for (let i = 0; i < 90; i++) { const px = Math.random() * 256, py = 26 + Math.random() * 12, r = 16 + Math.random() * 14, g = x.createRadialGradient(px, py, 0, px, py, r);
+    g.addColorStop(0, 'rgba(190,180,255,0.14)'); g.addColorStop(1, 'rgba(190,180,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 64); }
+  x.globalCompositeOperation = 'destination-in'; { const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, '#000'); g.addColorStop(0.7, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 64); }
+  for (let i = 0; i < 2; i++) { const im = x.getImageData(0, 0, 256, 64); x.clearRect(0, 0, 256, 64); x.globalCompositeOperation = 'source-over'; x.filter = 'blur(4px)'; const tmp = document.createElement('canvas'); tmp.width = 256; tmp.height = 64; tmp.getContext('2d').putImageData(im, 0, 0); x.drawImage(tmp, 0, 0); x.filter = 'none'; }
   const tex = new THREE.CanvasTexture(c); tex.wrapS = THREE.RepeatWrapping;
   const L = LV.goal[0] + 40, banks = [];
   for (const [z, y, sp] of [[-5, -1.2, 0.15], [-10, 0, 0.08]]) {
