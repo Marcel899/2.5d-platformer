@@ -31,6 +31,8 @@ export const THEMES = {
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
   grave:  { label: 'Graveyard', skyImg: 'sky-grave.webp', skyImg2: 'sky-grave2.webp', skyK: 0.6, bg: 0x1a1440, fog: 0x2a2060, sky: 0x5040c0, grass: 0x4a6a7a, drip: 0x3a5a6a, dirt: 0x4a3e66, under: 0x2a2244, sun: 0xb0a8ff, sunI: 0.95, hemiS: 0x7060d0, hemiG: 0x201840, hemiI: 0.7,
     trees: 'none', bushes: false, grassTufts: true, rocks: true, flower: null, tint: 0x8a80c8 },
+  ruins:  { label: 'Ruins', skyImg: 'sky-ruins.webp', skyK: 0.65, bg: 0x5a60d0, fog: 0x8a90e8, sky: 0xffffff, grass: 0x4aa88a, drip: 0x3a8a7a, dirt: 0x7a6ab0, under: 0x5a4a90, sun: 0xe8e0ff, sunI: 1.3, hemiS: 0xc0c8ff, hemiG: 0x40306a, hemiI: 0.8,
+    trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xc080ff, tint: 0xa8a0e0 },
   reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.6, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },
 };
@@ -68,6 +70,7 @@ const STYLES = {
   clouds: { foes: 'clouds', deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
   blossom: { foes: 'blossom', deck: { upper: 2, pillars: 2, chimney: 2, mover: 2, crumble: 2, blink: 1, spring: 2, lift: 1, dash: 1 }, stone: true, hard: 1.1 },
   grave:  { foes: 'grave', deck: { chimney: 2, crumble: 3, blink: 2, spikes: 2, mover: 2, upper: 2, lift: 1, pillars: 2, dash: 1 }, stone: true, hard: 1.4 },
+  ruins:  { foes: 'ruins', deck: { portal: 2, orbit: 2, pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 2, spinner: 1, dash: 1 }, islands: true, hard: 1.45 },
   reef:   { foes: 'reef', deck: { vent: 3, current: 3, pillars: 2, mover: 2, crumble: 2, upper: 1, spikes: 1 }, stone: true, hard: 1.35 },
   void:   { foes: 'void', deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.3 },
   lava:   { foes: 'lava', deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
@@ -87,6 +90,7 @@ const FOES = {
   void:   { ground: ['slime', 'golem'], air: ['jelly', 'ghost'] },
   reef:   { ground: ['slime'], air: ['puffer', 'puffer', 'jelly'] },
   grave:  { ground: ['golem', 'walker'], air: ['ghost', 'ghost', 'bat'] },
+  ruins:  { ground: ['golem', 'slime'], air: ['crow', 'ghost'] },
 };// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
 const EASY = new Set(['vent', 'orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
@@ -342,7 +346,7 @@ function generate(n, style) {
 
 const ORDER = [
   ['Green Hills', 'meadow'], ['Leafy Lane', 'autumn'], ['Dune Dash', 'desert'], ['Sunny Shore', 'beach'], ['Bog Hop', 'swamp'],
-  ['Frost Peaks', 'snow'], ['Sugar Rush', 'candy'], ['Moonlit Run', 'night'], ['Cloud Climb', 'clouds'], ['Magma Core', 'lava'], ['Blossom Peaks', 'blossom'], ['Void Rift', 'void'], ['Deep Reef', 'reef'], ['Haunted Hollow', 'grave'],
+  ['Frost Peaks', 'snow'], ['Sugar Rush', 'candy'], ['Moonlit Run', 'night'], ['Cloud Climb', 'clouds'], ['Magma Core', 'lava'], ['Blossom Peaks', 'blossom'], ['Void Rift', 'void'], ['Deep Reef', 'reef'], ['Haunted Hollow', 'grave'], ['Sky Ruins', 'ruins'],
 ];
 // Cleanup pass: nothing may spawn inside anything else.
 function sanitize(lv) {

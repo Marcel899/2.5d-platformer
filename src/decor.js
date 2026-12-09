@@ -329,6 +329,7 @@ const SETS = {
   Sky:     [cloudPuff, cloudPuff, () => banner(0xffffff, emblemStar(0xffc928))],
   Blossom: [torii, blossomTree, blossomTree, blossomTree, stoneLantern, stoneLantern, () => banner(0xd8322a, emblemBlossom(0xffd0ec))],
   Graveyard: [() => tombstone(0), () => tombstone(1), () => tombstone(0), ironFence, ironFence, soulBrazier, deadTree],
+  Ruins:   [ruinArch, brokenColumn, brokenColumn, () => crystals([0x60d0ff, 0x8a7aff, 0xc0f0ff]), () => crystals([0x60d0ff, 0xa060ff]), () => banner(0x7a3aa8, emblemStar(0xe0c0ff))],
   Reef:    [() => coral(0xff7a5a), () => coral(0xb070e0), () => coral(0xffb04a), kelp, kelp, anemone, giantClam, starfishShell],
   Void:    [() => crystals([0xa060ff, 0xff70e0, 0x7040ff]), obsidianSpires],
   Volcano: [obsidianSpires, obsidianSpires, lavaBrazier, brokenColumn, () => banner(0xc8301a, emblemFlame(0xffa020))],
