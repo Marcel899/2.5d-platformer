@@ -314,7 +314,7 @@ const feet = [-0.2, 0.2].map(fz => {
   f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); f.castShadow = true; pGroup.add(f); return f;
 });
 pGroup.add(pMesh); scene.add(pGroup);
-let blinkT = 2, runPhase = 0;
+let blinkT = 2, runPhase = 0, idleK = 0, idleT = 0;
 
 // particles + enemies
 const fx = createFX(scene);
@@ -859,9 +859,13 @@ function frame(now) {
 
   // visuals: squash/stretch, lean, facing
   squash += (1 - squash) * Math.min(1, dt * 14);
-  const stretch = pc.dashT > 0 ? 0.7 : squash;
+  // idle: standing still eases into a gentle breathing bob (squash on the way down, stretch and lift on the way up)
+  const still = body.grounded && Math.abs(body.vx) < 0.4 && pc.dashT <= 0;
+  idleK += ((still ? 1 : 0) - idleK) * Math.min(1, dt * (still ? 3 : 12)); idleT += dt;
+  const breath = Math.sin(idleT * 3.2) * idleK;
+  const stretch = (pc.dashT > 0 ? 0.7 : squash) * (1 + breath * 0.045);
   pMesh.scale.set(1 / Math.sqrt(stretch) * (pc.dashT > 0 ? 1.4 : 1), stretch, 1 / Math.sqrt(stretch));
-  pMesh.position.y = body.h / 2 * stretch + 0.08;
+  pMesh.position.y = body.h / 2 * stretch + 0.08 + Math.max(0, breath) * 0.07;
   // blink, look where you're going, walk cycle / tucked feet in the air
   blinkT -= dt; if (blinkT < -0.12) blinkT = 2 + Math.random() * 3;
   const lookY = THREE.MathUtils.clamp(body.vy * 0.006, -0.06, 0.06);
