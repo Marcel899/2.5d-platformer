@@ -100,11 +100,17 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     if (e.target.closest('.levels')) { done.hidden = true; api.open(); }
   });
   addEventListener('keydown', e => {
-    if (e.code === 'Escape' || e.code === 'KeyM') { const sp = document.getElementById('settings'), hm = document.getElementById('home'); if (sp && !sp.hidden) sp.hidden = true; else if (hm && !hm.hidden) return; else open ? api.close() : api.open(); }
+    if (e.code !== 'Escape' && e.code !== 'KeyM') return;
+    const sp = document.getElementById('settings'), hm = document.getElementById('home');
+    if (sp && !sp.hidden) sp.hidden = true;
+    else if ((hm && !hm.hidden) || !done.hidden) return;
+    else if (open) api.close();
+    else if (!pause.hidden) pause.hidden = true;
+    else if (e.code === 'KeyM') api.open(); else api.pause();
   });
   document.getElementById('menuBtn').innerHTML = IC.menu;
   done.querySelector('.levels').innerHTML = IC.grid + ' Levels'; done.querySelector('.retry').innerHTML = IC.retry + ' Replay'; done.querySelector('.next').innerHTML = 'Next ' + IC.next;
-  document.getElementById('menuBtn').addEventListener('click', () => api.open());
+  document.getElementById('menuBtn').addEventListener('click', () => api.pause());
 
   const api = {
     isOpen: () => open || !done.hidden,
@@ -126,7 +132,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   const home = document.createElement('div'); home.id = 'home'; home.className = 'panel'; home.hidden = true;
   home.innerHTML = `<div class="hs">
     <div class="logo"><svg class="lantern" viewBox="0 0 64 80"><path d="M32 4v8" stroke="#2b1d3a" stroke-width="4" stroke-linecap="round"/><rect x="18" y="12" width="28" height="8" rx="4" fill="#ff8a2a" stroke="#2b1d3a" stroke-width="4"/><rect x="14" y="20" width="36" height="42" rx="12" fill="#ffd84a" stroke="#2b1d3a" stroke-width="4"/><path d="M32 30c6 7 6 14 0 20-6-6-6-13 0-20z" fill="#ff7a1a"/><rect x="18" y="62" width="28" height="8" rx="4" fill="#ff8a2a" stroke="#2b1d3a" stroke-width="4"/></svg><h1>Lantern<br>Run</h1></div>
-    <div class="hbtns"><button class="solo">${IC.play}<span>Solo</span></button><button class="online" disabled>${IC.cloud}<span>Online</span><em>Coming soon</em></button><button class="hset">${IC.gear}<span>Settings</span></button></div>
+    <div class="hbtns"><button class="btn solo">${IC.play}<span>Solo</span></button><button class="btn online" disabled>${IC.cloud}<span>Online</span><em>Coming soon</em></button><button class="btn hset">${IC.gear}<span>Settings</span></button></div>
     <small class="ver">${IC.star} ${levels.reduce((a, _, i) => a + starsOf(i), 0)} / ${levels.length * 3}</small></div>`;
   const setp = document.createElement('div'); setp.id = 'settings'; setp.className = 'panel'; setp.hidden = true;
   document.body.append(home, setp);
@@ -161,9 +167,21 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     if (e.target.closest('.home')) { root.hidden = true; open = false; api.home(); }
     if (e.target.closest('.gear')) api.settings();
   });
+  const pause = document.getElementById('pause');
+  pause.innerHTML = `<div class="card"><h1>Paused</h1><small class="pl">World ${wl(current)} · ${levels[current].name}</small>
+    <button class="btn orange resume">${IC.play} Resume</button><button class="btn sky restart">${IC.retry} Restart</button>
+    <div class="sub"><button class="btn sun lvls">${IC.grid}Levels</button><button class="btn gset">${IC.gear}Settings</button><button class="btn ghome">${IC.home}Home</button></div></div>`;
+  pause.addEventListener('click', e => {
+    if (e.target === pause || e.target.closest('.resume')) pause.hidden = true;
+    if (e.target.closest('.restart')) go(current);
+    if (e.target.closest('.lvls')) { pause.hidden = true; api.open(); }
+    if (e.target.closest('.gset')) api.settings();
+    if (e.target.closest('.ghome')) location.href = location.pathname;
+  });
+  api.pause = () => { pause.hidden = false; pause.querySelector('.resume').focus({ preventScroll: true }); };
   api.home = () => { home.hidden = false; };
   api.settings = () => { renderSettings(); setp.hidden = false; };
-  const base = api.isOpen; api.isOpen = () => base() || !home.hidden || !setp.hidden;
+  const base = api.isOpen; api.isOpen = () => base() || !home.hidden || !setp.hidden || !pause.hidden;
   if (openAtStart) api.home();
   return api;
 }
