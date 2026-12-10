@@ -12,16 +12,18 @@ export function initMenu(levels, current, openAtStart) {
   // UI level select: a scrolling grid of world cards on the left, a big preview panel on the right.
   // Hover / arrow keys pick a level, click or Enter / the Play button starts it.
   const art = lv => lv.theme.skyImg ? `assets/${lv.theme.skyImg}` : 'assets/sky.webp';
+  const gemsOf = i => { try { return JSON.parse(localStorage.getItem('gems_' + i) || '[]').length; } catch { return 0; } };
+  const wl = i => `${levels[i].world}-${i % 2 + 1}`;
   const starsOf = i => { const p = load()[i]; return p ? 1 + (p.coins / p.total >= 0.5) + (p.coins >= p.total) : 0; };
   function render() {
     const prog = load(), total = levels.reduce((a, _, i) => a + starsOf(i), 0);
     root.innerHTML = `<div class="ls">
-      <header><h1>Lantern Run</h1><span class="tot">★ ${total} / ${levels.length * 3}</span><button class="close">Keep playing ✕</button></header>
+      <header><h1>Lantern Run</h1><span class="tot">★ ${total} / ${levels.length * 3}</span><span class="tot gm">◆ ${levels.reduce((a, _, i) => a + gemsOf(i), 0)} / ${levels.length * 3}</span><button class="close">Keep playing ✕</button></header>
       <div class="body"><div class="cards">${levels.map((lv, i) => {
         const st = starsOf(i), t = lv.theme;
         return `<button class="lc${i === current ? ' cur' : ''}${prog[i] ? ' won' : ''}" data-i="${i}" style="--c:${hex(t.grass)};--d:${hex(t.dirt)}">
-          <span class="thumb" style="background-image:url(${art(lv)})"><b>${i + 1}</b>${prog[i] ? '<i class="ok">✓</i>' : ''}${i === current ? '<i class="here">▶ Playing</i>' : ''}</span>
-          <span class="nm">${lv.name}</span><span class="meta"><em>${t.label}</em><span class="st">${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></span></span></button>`;
+          <span class="thumb" style="background-image:url(${art(lv)})"><b>${wl(i)}</b>${prog[i] ? '<i class="ok">✓</i>' : ''}${i === current ? '<i class="here">▶ Playing</i>' : ''}</span>
+          <span class="nm">${lv.name}</span><span class="meta"><em>${t.label}</em><span class="st">${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></span><span class="gd">${'◆'.repeat(gemsOf(i))}<s>${'◆'.repeat(3 - gemsOf(i))}</s></span></span></button>`;
       }).join('')}</div>
       <aside class="pv"><div class="big"></div><div class="info"><small class="wl"></small><h2></h2><div class="bst"></div><div class="row"><span class="btm"></span><span class="cn"></span></div>
         <button class="play">Play ▶</button></div></aside></div>
@@ -32,11 +34,11 @@ export function initMenu(levels, current, openAtStart) {
     sel = i; const lv = levels[i], p = load()[i], st = starsOf(i);
     root.querySelectorAll('.lc').forEach(c => c.classList.toggle('sel', +c.dataset.i === i));
     root.querySelector('.big').style.backgroundImage = `url(${art(lv)})`;
-    root.querySelector('.wl').textContent = `Level ${i + 1} · ${lv.theme.label}`;
+    root.querySelector('.wl').textContent = `World ${wl(i)} · ${lv.theme.label}`;
     root.querySelector('.pv h2').textContent = lv.name;
     root.querySelector('.bst').innerHTML = [0, 1, 2].map(k => `<span class="${k < st ? 'on' : ''}">★</span>`).join('');
     root.querySelector('.btm').textContent = best(i) ? '⏱ Best ' + fmt(best(i)) : '⏱ No time yet';
-    root.querySelector('.cn').textContent = p ? `◎ ${p.coins}/${p.total} coins` : '◎ Not cleared';
+    root.querySelector('.cn').textContent = (p ? `◎ ${p.coins}/${p.total} coins` : '◎ Not cleared') + ` · ◆ ${gemsOf(i)}/3 gems`;
   }
   addEventListener('keydown', e => {
     if (!open) return;
@@ -100,7 +102,7 @@ export function initMenu(levels, current, openAtStart) {
       const st = 1 + (coins / total >= 0.5) + (coins >= total);
       done.querySelector('.bigstars').innerHTML = [0, 1, 2].map(k => `<span class="${k < st ? 'on' : ''}" style="animation-delay:${0.25 + k * 0.2}s">★</span>`).join('');
       done.querySelector('.stats').innerHTML =
-        `<div><b>${coins}<small>/${total}</small></b>coins</div><div><b>${fmt(time)}</b>${newBest ? '<em>new best!</em>' : 'time'}</div><div><b>${deaths}</b>falls</div>`;
+        `<div><b>${coins}<small>/${total}</small></b>coins</div><div><b>${fmt(time)}</b>${newBest ? '<em>new best!</em>' : 'time'}</div><div><b>${api.gems?.got ?? 0}<small>/3</small></b>gems</div><div><b>${deaths}</b>falls</div>`;
       done.querySelector('.next').hidden = current >= levels.length - 1;
       done.hidden = false;
     },

@@ -71,7 +71,13 @@ export class PlayerController {
     this.dashCd = 0;
     this.canDash = true;
     this.dropThrough = 0;
-    this.events = [];     // 'jump','walljump','land','dash' for FX/audio
+    this.events = [];
+    this.pound = null;    // ground pound: 'wind' (brief hang) -> 'fall' (slam down)
+    this.poundT = 0;
+    this.glide = false;   // Leaf Glider: hold jump while falling to float
+    this.copter = false;  // Gust Cap: jump again in the air for a spinning lift
+    this.spinReady = false;
+    this.boostT = 0; this.boostDir = 1;
   }
 
   // input: {x:-1..1, down:bool, jumpPressed, jumpHeld, dashPressed}
@@ -88,7 +94,19 @@ export class PlayerController {
     this.dropThrough = Math.max(0, this.dropThrough - dt);
     if (b.wall && !b.grounded) { this.wallStick = t.wallStickTime; this.lastWall = b.wall; }
     else this.wallStick = Math.max(0, this.wallStick - dt);
-    if (b.grounded) { this.canDash = true; this.airJumps = this.maxAirJumps; }
+    if (b.grounded) { this.canDash = true; this.airJumps = this.maxAirJumps; this.spinReady = true; }
+
+    // ---- ground pound: down in mid-air -> short hang, then a hard slam straight down
+    if (input.downPressed && !b.grounded && !this.pound && this.dashT <= 0) {
+      this.pound = 'wind'; this.poundT = 0.16; this.events.push('poundstart');
+    }
+    if (this.pound) {
+      if (this.pound === 'wind') { b.vx = 0; b.vy = 0; if ((this.poundT -= dt) <= 0) this.pound = 'fall'; }
+      else b.vy = -30;
+      moveAndCollide(b, dt, solids, false);
+      if (b.grounded) { this.pound = null; this.events.push('poundland'); if (!wasGrounded) this.events.push('land'); }
+      return;
+    }
     if (input.x) this.facing = Math.sign(input.x);
 
     // ---- dash
@@ -98,12 +116,15 @@ export class PlayerController {
       this.events.push('dash');
     }
 
+    if (this.boostT > 0) { // speed pad: holds a high speed for a moment, jumping still allowed
+      this.boostT -= dt; b.vx = this.boostDir * 17;
+    }
     if (this.dashT > 0) {
       this.dashT -= dt;
       if (this.dashT <= 0) b.vx = this.facing * t.maxRun;
     } else {
       // ---- horizontal
-      const target = input.x * t.maxRun;
+      const target = this.boostT > 0 ? b.vx : input.x * t.maxRun;
       let accel;
       if (b.grounded) accel = input.x === 0 ? t.groundDecel
         : Math.sign(input.x) !== Math.sign(b.vx) && b.vx !== 0 ? t.turnAccel : t.groundAccel;
@@ -123,6 +144,8 @@ export class PlayerController {
         this.facing = -this.lastWall;
         this.buffer = 0; this.wallStick = 0; this.lock = t.wallJumpLock; this.jumping = true;
         this.events.push('walljump');
+      } else if (input.jumpPressed && this.copter && this.spinReady && !b.grounded) {
+        b.vy = 17; this.spinReady = false; this.buffer = 0; this.jumping = false; this.events.push('spin');
       } else if (input.jumpPressed && this.airJumps > 0 && !b.grounded) {
         b.vy = d.jumpVel * 0.92; this.airJumps--; this.buffer = 0; this.jumping = true;
         this.events.push('doublejump');
@@ -138,6 +161,8 @@ export class PlayerController {
       let maxFall = t.maxFall;
       const pushingWall = b.wall && Math.sign(input.x) === b.wall;
       if (pushingWall && b.vy < 0) maxFall = t.wallSlideMax;
+      // glider / spin cap: holding jump on the way down floats you
+      if ((this.glide || (this.copter && !this.spinReady)) && input.jumpHeld && b.vy < 0 && !pushingWall) maxFall = this.glide ? 2.2 : 3.2;
       if (b.vy < -maxFall) b.vy = -maxFall;
     }
 

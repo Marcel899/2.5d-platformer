@@ -73,12 +73,17 @@ export function createCheckpoints(scene, list, fx) {
 }
 
 // ---------- power-ups
+// time 0 = you keep it until you get hit (it takes the hit instead of you, like a spare life)
 export const POWERS = {
-  double: { name: 'Double Jump', icon: '⤊', color: 0x4fc3ff, time: 15 },
-  speed:  { name: 'Speed Boots', icon: '»', color: 0xffd23a, time: 10 },
-  shield: { name: 'Shield',      icon: '◈', color: 0x7cf5d0, time: 0 },  // lasts until it blocks a hit
-  magnet: { name: 'Coin Magnet', icon: 'U', color: 0xff5a7a, time: 15 },
-  star:   { name: 'Invincible',  icon: '★', color: 0xff9a3c, time: 8 },
+  fire:   { name: 'Ember',       color: 0xff5a2a, time: 0,  tip: 'Dash button throws fireballs: melt ice, toast foes' },
+  glide:  { name: 'Leaf Glider', color: 0x5ccf4a, time: 0,  tip: 'Hold jump while falling to glide' },
+  copter: { name: 'Gust Cap',    color: 0x4fc3ff, time: 0,  tip: 'Jump again in the air for a spinning lift' },
+  mini:   { name: 'Tiny Seed',   color: 0xb07aff, time: 0,  tip: 'Tiny and floaty: squeeze into small tunnels' },
+  double: { name: 'Double Jump', color: 0x4f8cff, time: 0,  tip: 'Jump again in mid-air' },
+  speed:  { name: 'Speed Boots', color: 0xffd23a, time: 14, tip: 'Run faster, jump further' },
+  shield: { name: 'Shield',      color: 0x2fbf98, time: 0,  tip: 'Blocks one hit' },
+  magnet: { name: 'Coin Magnet', color: 0xff5a7a, time: 20, tip: 'Coins fly to you' },
+  star:   { name: 'Invincible',  color: 0xffb000, time: 9,  tip: 'Plough through anything' },
 };
 const ORDER = Object.keys(POWERS);
 

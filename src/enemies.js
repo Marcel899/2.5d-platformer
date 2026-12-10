@@ -493,6 +493,20 @@ export function createEnemies(scene, fx, defs, sfx) {
       }
       return res;
     },
+    // knock out every live enemy within r of (x, y): fireballs, block bumps, ground-pound shockwaves
+    smash(x, y, r) {
+      let n = 0;
+      for (const e of list) {
+        if (!e.alive) continue;
+        const ex0 = e.x - e.w / 2, nx = Math.max(ex0, Math.min(x, ex0 + e.w)), ny = Math.max(e.y, Math.min(y, e.y + e.h));
+        if ((nx - x) ** 2 + (ny - y) ** 2 > r * r) continue;
+        e.alive = false; e.knock = true; e.vy = 9; e.squish = 1.2; n++;
+        fx.sparkle(e.x, e.y + 0.5, 10, 0xffffff); fx.poof(e.x, e.y + 0.4, 0xffd0a0);
+      }
+      for (const s of seeds) if (s.live && Math.hypot(s.x - x, s.y - y) < r + 0.2) { s.live = false; s.m.visible = false; n++; }
+      if (n) sfx && sfx('stomp');
+      return n;
+    },
     reset() {
       for (const s of seeds) { s.live = false; s.m.visible = false; }
       for (const e of list) {
