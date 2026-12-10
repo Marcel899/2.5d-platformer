@@ -18,12 +18,12 @@ export function initMenu(levels, current, openAtStart) {
   function render() {
     const prog = load(), total = levels.reduce((a, _, i) => a + starsOf(i), 0);
     root.innerHTML = `<div class="ls">
-      <header><h1>Lantern Run</h1><span class="tot">★ ${total} / ${levels.length * 3}</span><span class="tot gm">◆ ${levels.reduce((a, _, i) => a + gemsOf(i), 0)} / ${levels.length * 3}</span><button class="close">Keep playing ✕</button></header>
+      <header><h1>Lantern Run</h1><span class="tot">★ ${total} / ${levels.length * 3}</span><span class="tot gm">☀ ${levels.reduce((a, _, i) => a + gemsOf(i), 0)} / ${levels.length * 3}</span><button class="close">Keep playing ✕</button></header>
       <div class="body"><div class="cards">${levels.map((lv, i) => {
         const st = starsOf(i), t = lv.theme;
         return `<button class="lc${i === current ? ' cur' : ''}${prog[i] ? ' won' : ''}" data-i="${i}" style="--c:${hex(t.grass)};--d:${hex(t.dirt)}">
           <span class="thumb" style="background-image:url(${art(lv)})"><b>${wl(i)}</b>${prog[i] ? '<i class="ok">✓</i>' : ''}${i === current ? '<i class="here">▶ Playing</i>' : ''}</span>
-          <span class="nm">${lv.name}</span><span class="meta"><em>${t.label}</em><span class="st">${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></span><span class="gd">${'◆'.repeat(gemsOf(i))}<s>${'◆'.repeat(3 - gemsOf(i))}</s></span></span></button>`;
+          <span class="nm">${lv.name}</span><span class="meta"><em>${t.label}</em><span class="st">${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></span><span class="gd">${'☀'.repeat(gemsOf(i))}<s>${'☀'.repeat(3 - gemsOf(i))}</s></span></span></button>`;
       }).join('')}</div>
       <aside class="pv"><div class="big"></div><div class="info"><small class="wl"></small><h2></h2><div class="bst"></div><div class="row"><span class="btm"></span><span class="cn"></span></div>
         <button class="play">Play ▶</button></div></aside></div>
@@ -38,7 +38,7 @@ export function initMenu(levels, current, openAtStart) {
     root.querySelector('.pv h2').textContent = lv.name;
     root.querySelector('.bst').innerHTML = [0, 1, 2].map(k => `<span class="${k < st ? 'on' : ''}">★</span>`).join('');
     root.querySelector('.btm').textContent = best(i) ? '⏱ Best ' + fmt(best(i)) : '⏱ No time yet';
-    root.querySelector('.cn').textContent = (p ? `◎ ${p.coins}/${p.total} coins` : '◎ Not cleared') + ` · ◆ ${gemsOf(i)}/3 gems`;
+    root.querySelector('.cn').textContent = (p ? `◎ ${p.coins}/${p.total} coins` : '◎ Not cleared') + ` · ☀ ${gemsOf(i)}/3 sun coins`;
   }
   addEventListener('keydown', e => {
     if (!open) return;

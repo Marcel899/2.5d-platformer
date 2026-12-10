@@ -239,11 +239,51 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     return g;
   }
   const barkM = M(0x6a4428, { roughness: 0.95 }), ringM = M(0xe0b880, { roughness: 0.8 });
-  function logPlat(s, d) { // a fallen log lying along the path
-    const g = new THREE.Group(), r = Math.max(0.32, s.h * 0.75);
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(r, r, s.w, 14), barkM); log.rotation.z = Math.PI / 2; log.position.set(s.w / 2, s.h - r, 0); g.add(log);
-    for (const ex of [0, s.w]) { const c = new THREE.Mesh(new THREE.CircleGeometry(r * 0.92, 14), ringM); c.rotation.y = ex ? Math.PI / 2 : -Math.PI / 2; c.position.set(ex + (ex ? 0.01 : -0.01), s.h - r, 0); g.add(c); }
-    const top = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.08, d * 0.6), barkM); top.position.set(s.w / 2, s.h - 0.04, 0); top.visible = false; g.add(top);
+  // log: grooved bark wrapping a slightly knobbly trunk, ringed end grain, moss on top, a branch stub
+  const ctex = (W, H, draw, wrap) => { const c = document.createElement('canvas'); c.width = W; c.height = H; draw(c.getContext('2d'), W, H); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const barkTex = ctex(128, 256, (g, W, H) => {
+    g.fillStyle = '#7a4e2c'; g.fillRect(0, 0, W, H);
+    for (let x = 0; x < W; x += 6 + Math.random() * 8) { // deep vertical grooves with lit ridges beside them
+      g.strokeStyle = 'rgba(40,20,8,0.75)'; g.lineWidth = 2 + Math.random() * 2; g.beginPath(); let xx = x; g.moveTo(xx, 0);
+      for (let y = 0; y <= H; y += 16) { xx += (Math.random() - 0.5) * 3; g.lineTo(xx, y); } g.stroke();
+      g.strokeStyle = 'rgba(200,150,100,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + 3, 0); g.lineTo(x + 3 + (Math.random() - 0.5) * 4, H); g.stroke();
+    }
+    for (let i = 0; i < 3; i++) { const kx = Math.random() * W, ky = Math.random() * H; // knots
+      g.fillStyle = 'rgba(50,25,10,0.8)'; g.beginPath(); g.ellipse(kx, ky, 6, 10, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(170,120,80,0.5)'; g.lineWidth = 2; g.beginPath(); g.ellipse(kx, ky, 9, 14, 0, 0, 7); g.stroke(); }
+  }, true);
+  const ringTex = ctex(128, 128, (g, W) => {
+    const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, '#f2cf98'); r.addColorStop(1, '#c89058');
+    g.fillStyle = r; g.fillRect(0, 0, W, W);
+    for (let k = 6; k < 60; k += 5 + Math.random() * 3) { g.strokeStyle = `rgba(150,95,50,${0.35 + Math.random() * 0.3})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(64, 64, k, k * (0.95 + Math.random() * 0.08), Math.random(), 0, 7); g.stroke(); }
+    g.strokeStyle = 'rgba(110,60,25,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 64); g.lineTo(100, 40); g.stroke(); // drying crack
+    g.strokeStyle = '#5a3418'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.stroke(); // bark edge
+  });
+  const mossM = M(0x4a9a2c, { roughness: 0.95 }), stubM = M(0x6a4428, { roughness: 0.95 });
+  function logPlat(s, d) {
+    const g = new THREE.Group(), r = Math.max(0.34, s.h * 0.75), cy = s.h - r;
+    const tex = barkTex.clone(); tex.needsUpdate = true; tex.repeat.set(2, s.w / 1.6);
+    const geo = new THREE.CylinderGeometry(r, r, s.w, 18, Math.max(2, Math.round(s.w * 2)), true);
+    const p = geo.attributes.position; // knobbly: gentle bulges along the trunk, ends kept round for the caps
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i), z = p.getZ(i), edge = Math.abs(Math.abs(y) - s.w / 2) < 0.01; const k = edge ? 1 : 1 + Math.sin(y * 3.1 + Math.atan2(z, x) * 3) * 0.04 + Math.sin(y * 1.3) * 0.03; p.setX(i, x * k); p.setZ(i, z * k); }
+    geo.computeVertexNormals();
+    const log = new THREE.Mesh(geo, M(0xffffff, { map: tex, roughness: 0.95 })); log.rotation.z = Math.PI / 2; log.position.set(s.w / 2, cy, 0); g.add(log);
+    for (const ex of [0, s.w]) {
+      const c = new THREE.Mesh(new THREE.CircleGeometry(r, 18), M(0xffffff, { map: ringTex, roughness: 0.85 }));
+      c.rotation.y = ex ? Math.PI / 2 : -Math.PI / 2; c.position.set(ex, cy, 0); g.add(c);
+    }
+    const moss = []; // soft moss pads along the top, a few drooping over the front
+    for (let x = 0.3; x < s.w - 0.2; x += 0.35 + brnd() * 0.5) if (brnd() < 0.7) moss.push([V(x, cy + r * 0.93, (brnd() - 0.5) * r), V(0.22 + brnd() * 0.12, 0.1, 0.18 + brnd() * 0.1)]);
+    if (moss.length) g.add(instanced(mossM, moss));
+    if (s.w > 2.2) { // broken branch stub on the back with a single leaf
+      const bx = s.w * (0.3 + brnd() * 0.4);
+      const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.45, 8), stubM); stub.position.set(bx, cy + r * 0.5, -r * 0.75); stub.rotation.x = -0.9; g.add(stub);
+      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), mossM); lf.scale.set(1.6, 0.3, 0.8); lf.position.set(bx + 0.08, cy + r * 0.75, -r - 0.12); g.add(lf);
+    }
+    if (brnd() < 0.5) for (let i = 0; i < 2; i++) { // a couple of tiny shelf mushrooms on the front
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(i ? 0xf0d8b0 : 0xe8a060)); sh.scale.set(1.3, 0.5, 1);
+      sh.position.set(s.w * 0.2 + i * 0.16, cy - r * 0.1 - i * 0.12, r * 0.95); g.add(sh);
+    }
     return g;
   }
   const cloudM = M(0xffffff, { roughness: 0.95, emissive: 0x8aa0c0, emissiveIntensity: 0.12 });

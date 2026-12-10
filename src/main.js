@@ -326,28 +326,83 @@ const feet = [-0.2, 0.2].map(fz => {
 });
 pGroup.add(pMesh); scene.add(pGroup);
 let blinkT = 2, runPhase = 0, idleK = 0, idleT = 0;
-// power-up outfits, parented to the body so they squash and stretch with it
+// power-up outfits, parented to the body so they squash and stretch with it. Each is a small
+// hand-built costume with layered parts and its own idle animation (see the frame loop).
 const outfit = (() => {
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, ...o });
-  const top = body.h / 2;
-  const fire = new THREE.Group(); // flame tuft on the head
-  for (const [x, h, c] of [[-0.12, 0.34, 0xff7a1a], [0.06, 0.46, 0xffc040], [0.2, 0.3, 0xff5a1a]]) {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.11, h, 8), M(c, { emissive: c, emissiveIntensity: 0.7 })); f.position.set(x, top + h / 2 - 0.02, 0); fire.add(f);
+  const Gl = (c, k = 0.8) => M(c, { emissive: c, emissiveIntensity: k });
+  const top = body.h / 2, hw = body.w / 2;
+  const add = (g, m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); g.add(m); return m; };
+  const leafShape = (() => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(0.3, 0.22, 0.22, 0.56); sh.quadraticCurveTo(0.12, 0.74, 0, 0.82); sh.quadraticCurveTo(-0.12, 0.74, -0.22, 0.56); sh.quadraticCurveTo(-0.3, 0.22, 0, 0); return sh; })();
+  const leafGeo = new THREE.ExtrudeGeometry(leafShape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 10 });
+
+  // Ember: red bandana with knot tails, and a crown of layered flames (outer orange, inner gold, white-hot core)
+  const fire = new THREE.Group(), flames = [];
+  const band = add(fire, new THREE.Mesh(roundBox(body.w + 0.06, 0.11, body.w + 0.06, 0.05), M(0xd8202a)), -hw - 0.03, top - 0.13, 0); band.geometry.translate(0, 0, 0);
+  for (const [rz, ry] of [[0.5, 0.25], [0.9, -0.2]]) { const t = add(fire, new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.05), M(0xd8202a)), -0.05, top - 0.2, -hw - 0.05); t.rotation.set(0.3, ry, rz); }
+  for (const [x, z, h, c, k] of [[-0.18, 0, 0.36, 0xff5a1a, 0.7], [0.18, 0.02, 0.32, 0xff5a1a, 0.7], [0, -0.12, 0.42, 0xff7a1a, 0.7], [-0.06, 0.08, 0.5, 0xff8a20, 0.8], [0.08, 0.06, 0.4, 0xffc040, 0.9], [0, 0.1, 0.26, 0xfff2b0, 1.1]]) {
+    const f = add(fire, new THREE.Mesh(new THREE.ConeGeometry(0.1 + h * 0.12, h, 10), Gl(c, k)), x, top + h / 2 - 0.04, z);
+    f.userData.h = h; flames.push(f);
   }
-  const glide = new THREE.Group(); // leaf cape on the back
-  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), M(0x5ccf4a)); leaf.scale.set(0.55, 1, 0.12); leaf.position.set(-0.05, 0.05, -0.48); glide.add(leaf);
-  const vein = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.06), M(0x2f8a2a)); vein.position.set(-0.05, 0.05, -0.55); glide.add(vein);
-  glide.userData.leaf = leaf;
-  const copter = new THREE.Group(); // cap with a propeller
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x4fc3ff)); cap.position.y = top - 0.04; copter.add(cap);
-  const prop = new THREE.Group(); prop.position.y = top + 0.36; copter.add(prop);
-  prop.add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, 0.16), M(0xffffff)));
-  prop.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 6), M(0xffffff)));
+  fire.userData.flames = flames;
+
+  // Leaf Glider: a big veined leaf cape on the back, tied at the neck, plus a small sprig on the head
+  const glide = new THREE.Group();
+  const cape = new THREE.Group(); cape.position.set(0, top - 0.2, -hw - 0.04); glide.add(cape);
+  const capeLeaf = new THREE.Mesh(leafGeo, M(0x5ccf4a, { side: THREE.DoubleSide })); capeLeaf.scale.set(2.1, 1.45, 1); capeLeaf.rotation.set(-0.15, 0, Math.PI); cape.add(capeLeaf);
+  const veinM = M(0x2f8a2a);
+  const rib = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.95, 0.05), veinM); rib.position.set(0, -0.5, -0.06); cape.add(rib);
+  for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.26, 0.05), veinM); v.position.set(sx * 0.09, -0.28 - i * 0.2, -0.06); v.rotation.z = sx * 0.85; cape.add(v); }
+  add(glide, new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 12), veinM), 0, top - 0.2, -hw - 0.02);
+  const sprig = add(glide, new THREE.Mesh(leafGeo, M(0x6adf5a)), 0.1, top - 0.02, 0); sprig.scale.setScalar(0.38); sprig.rotation.z = -0.5;
+  glide.userData.leaf = cape;
+
+  // Gust Cap: striped dome with a brim, gold hub and a three-blade propeller with coloured tips
+  const copter = new THREE.Group();
+  add(copter, new THREE.Mesh(new THREE.SphereGeometry(0.47, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0x4fc3ff)), 0, top - 0.04, 0);
+  const stripe = add(copter, new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 8, 30), M(0xffffff)), 0, top + 0.06, 0); stripe.rotation.x = Math.PI / 2;
+  const brim = add(copter, new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.05, 20, 1, false, -Math.PI / 2, Math.PI), M(0x2a8ad8)), 0, top - 0.05, 0.22); brim.scale.z = 1.1;
+  add(copter, new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.16, 10), M(0xffd23a, { metalness: 0.4, roughness: 0.3 })), 0, top + 0.4, 0);
+  const prop = new THREE.Group(); prop.position.y = top + 0.48; copter.add(prop);
+  for (let i = 0; i < 3; i++) {
+    const arm = new THREE.Group(); arm.rotation.y = i / 3 * Math.PI * 2; prop.add(arm);
+    const bl = add(arm, new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.035, 0.16), M(0xffe680)), 0.3, 0, 0); bl.rotation.x = 0.25;
+    add(arm, new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), M(0xff5a7a)), 0.6, 0, 0).scale.y = 0.45;
+  }
+  add(copter, new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), M(0xffd23a, { metalness: 0.4, roughness: 0.3 })), 0, top + 0.53, 0);
   copter.userData.prop = prop;
-  const dbl = new THREE.Group(); // little wings
-  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), M(0xffffff, { emissive: 0x4f8cff, emissiveIntensity: 0.2 })); w.scale.set(0.3, 0.6, 1); w.position.set(-0.32, 0.25, s * 0.42); w.rotation.x = s * 0.5; dbl.add(w); }
-  dbl.userData.wings = dbl.children;
-  const all = { fire, glide, copter, double: dbl };
+
+  // Double Jump: a pair of feathered wings, three layered feathers each, flapping from the shoulders
+  const dbl = new THREE.Group(), wings = [];
+  for (const sx of [-1, 1]) {
+    const w = new THREE.Group(); w.position.set(sx * (hw + 0.02), 0.2, -0.12); dbl.add(w); wings.push(w);
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), M(i ? 0xeef4ff : 0xffffff, { emissive: 0x4f8cff, emissiveIntensity: 0.12 + i * 0.05 }));
+      f.scale.set(1.3 - i * 0.25, 0.32, 0.22); f.position.set(sx * (0.2 + i * 0.03), 0.06 - i * 0.11, -0.04 * i); f.rotation.z = sx * (0.45 - i * 0.3); w.add(f);
+    }
+  }
+  dbl.userData.wings = wings;
+
+  // Tiny Seed: a little two-leaf sprout growing from the head
+  const mini = new THREE.Group();
+  add(mini, new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.24, 6), M(0x3a9a3a)), 0, top + 0.1, 0);
+  for (const sx of [-1, 1]) { const l = add(mini, new THREE.Mesh(leafGeo, M(0x6adf5a)), 0, top + 0.2, 0); l.scale.setScalar(0.42); l.rotation.z = -sx * 1.05; }
+  mini.userData.sway = mini;
+
+  // Speed Boots: yellow sweatband with a lightning bolt badge and little wing fins at the temples
+  const speed = new THREE.Group();
+  add(speed, new THREE.Mesh(roundBox(body.w + 0.06, 0.14, body.w + 0.06, 0.05), M(0xffd23a)), -hw - 0.03, top - 0.13, 0);
+  const bolt = new THREE.Shape([new THREE.Vector2(0.04, 0.12), new THREE.Vector2(-0.06, -0.01), new THREE.Vector2(0, -0.01), new THREE.Vector2(-0.03, -0.12), new THREE.Vector2(0.07, 0.02), new THREE.Vector2(0.01, 0.02)]);
+  add(speed, new THREE.Mesh(new THREE.ExtrudeGeometry(bolt, { depth: 0.03, bevelEnabled: false }), Gl(0xffffff, 0.4)), 0.07, top - 0.065, hw + 0.04).scale.setScalar(0.55);
+  for (const sx of [-1, 1]) { const fin = add(speed, new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 6), M(0xffffff)), sx * (hw + 0.05), top - 0.2, -0.12); fin.scale.set(0.2, 0.35, 1.4); fin.rotation.x = -0.5; }
+
+  // Magnet: a red horseshoe magnet antenna with silver poles
+  const magnet = new THREE.Group();
+  add(magnet, new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.25, 6), M(0x8a8aa0, { metalness: 0.6 })), 0, top + 0.12, 0);
+  const hs = add(magnet, new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.05, 10, 16, Math.PI), M(0xff3a4a)), 0, top + 0.42, 0); hs.rotation.z = Math.PI;
+  for (const sx of [-1, 1]) add(magnet, new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.1), M(0xe0e0f0, { metalness: 0.7, roughness: 0.25 })), sx * 0.14, top + 0.44, 0);
+
+  const all = { fire, glide, copter, double: dbl, mini, speed, magnet };
   for (const g of Object.values(all)) { g.visible = false; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); pMesh.add(g); }
   return all;
 })();
@@ -369,7 +424,7 @@ const groundedBoxes = (LV.boxes || []).map(([x, y, k]) => {
 const powerBoxes = createPowerBoxes(scene, groundedBoxes, fx);
 const traps = createTraps(scene, solids, LV, fx, TH, sfx);
 const blocks = createBlocks(scene, solids, LV, fx, sfx, enemies);
-if (params.has('x')) window.__dbg = { blocks, body, pc };
+if (params.has('x')) window.__dbg = { blocks, body, pc, givePower };
 
 // ---------- power-ups: one active at a time (shield stacks on top until it blocks a hit)
 const power = { type: null, t: 0, shield: false };
@@ -387,7 +442,7 @@ const ICONS = {
   glide: svg('<path d="M4 20C4 10 10 4 20 4c0 10-6 16-16 16z" stroke-width="1"/><path d="M5 19L15 9" stroke="#0004" stroke-width="2"/>'),
   copter: svg('<path d="M3 6h18" stroke-width="3"/><path d="M12 6v4" stroke-width="2.5"/><path d="M5 18a7 7 0 0114 0z" stroke-width="1"/>'),
   mini: svg('<ellipse cx="12" cy="15" rx="5" ry="6" stroke-width="1"/><path d="M12 9c0-3 3-5 6-5-1 3-3 5-6 5z" stroke-width="1"/>'),
-  gem: svg('<path d="M12 2l6 8-6 12-6-12z" stroke-width="1"/>'),
+  gem: svg('<circle cx="12" cy="12" r="5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M4.2 19.8L7 17M17 7l2.8-2.8" stroke-width="2.4" stroke-linecap="round" fill="none"/>'),
   magnet: svg('<path d="M6 3v9a6 6 0 0012 0V3" fill="none" stroke-width="4.5"/><path d="M4 3h4M16 3h4" stroke="#0005" stroke-width="3"/>'),
   star: svg('<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21l1.5-7L2 9.3l7-.8z" stroke-width="1"/>'),
   coins: svg('<circle cx="12" cy="12" r="9" stroke-width="0"/><path d="M12 7v10" stroke="#0004" stroke-width="2.5"/>'),
@@ -605,7 +660,7 @@ function fixedStep() {
   const item = blocks.update(DT, body, solids, power.type === 'magnet');
   if (item) givePower(item);
   if (blocks.coins) { coinCount += blocks.coins; blocks.coins = 0; coinPop = 0.25; }
-  if (blocks.gemFlash) { blocks.gemFlash = 0; gemPop = 0.4; hitStop = 0.1; showBanner(`${ICONS.gem} Sun Gem ${blocks.gemCount}/3`, 0xf0a000); }
+  if (blocks.gemFlash) { blocks.gemFlash = 0; gemPop = 0.4; hitStop = 0.1; showBanner(`${ICONS.gem} Sun Coin ${blocks.gemCount}/3`, 0xf0a000); }
   if (power.type && POWERS[power.type].time && (power.t -= DT) <= 0) clearPower();
   // bounce pads
   if (body.grounded && body.ground?.spring) {
@@ -984,9 +1039,13 @@ function frame(now) {
   const tiny = body.h < 1 ? 0.55 : 1, flick = transformT > 0 && Math.floor(transformT * 16) % 2 ? 0.8 : 1;
   pGroup.scale.setScalar(tiny * flick);
   outfit.copter.userData.prop.rotation.y += dt * (spinT > 0 || (!body.grounded && pc.copter && !pc.spinReady) ? 40 : 6);
-  outfit.double.userData.wings.forEach((w, i) => { w.rotation.y = Math.sin(now / 90) * (body.grounded ? 0.1 : 0.6) * (i ? 1 : -1); });
+  outfit.double.userData.wings.forEach((w, i) => { w.rotation.z = Math.sin(now / 90) * (body.grounded ? 0.15 : 0.75) * (i ? 1 : -1); });
   const gliding = pc.glide && !body.grounded && body.vy < -1 && keys.size > 0;
-  outfit.glide.userData.leaf.scale.x += ((gliding ? 1.4 : 0.55) - outfit.glide.userData.leaf.scale.x) * Math.min(1, dt * 10);
+  const cape = outfit.glide.userData.leaf, cs = gliding ? 1.45 : 0.75; // cape spreads wide and lifts while gliding
+  cape.scale.x += (cs - cape.scale.x) * Math.min(1, dt * 10); cape.rotation.x += ((gliding ? -0.9 : -0.1 + Math.sin(now / 300) * 0.05) - cape.rotation.x) * Math.min(1, dt * 8);
+  if (power.type === 'fire') outfit.fire.userData.flames.forEach((f, i) => { f.scale.set(1, 0.85 + Math.sin(now / 55 + i * 1.7) * 0.18, 1); f.position.x += Math.sin(now / 90 + i) * 0.0015; });
+  if (power.type === 'fire' && Math.random() < dt * 6) fx.ember(body.x + body.w / 2 + (Math.random() - 0.5) * 0.4, body.y + body.h + 0.3);
+  outfit.mini.userData.sway.rotation.z = Math.sin(now / 250) * 0.12;
   spinT = Math.max(0, spinT - dt); throwT = Math.max(0, throwT - dt);
   pGroup.rotation.y += ((pc.facing > 0 ? 0.35 : Math.PI - 0.35) - pGroup.rotation.y) * Math.min(1, dt * 16);
   pMesh.rotation.z = -body.vx * 0.012;

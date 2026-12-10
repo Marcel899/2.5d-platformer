@@ -8,6 +8,7 @@
 //  iceblock[x,y,w,h,'iceblock']      frozen wall; only fire (Ember power) melts it
 // plus Sun Gems (3 hidden per level), power-up items, and fireballs.
 import { roundBox } from './platforms.js';
+import { shadeGradient } from './decor.js';
 const THREE = window.THREE;
 
 const canvasTex = (draw, size = 128) => {
@@ -89,54 +90,120 @@ const ARROW_TEX = canvasTex((g, S) => {
 const mat = (o) => new THREE.MeshStandardMaterial({ roughness: 0.45, ...o });
 const cube = (w, h, d, m) => { const me = new THREE.Mesh(roundBox(w, h, d, 0.08), m); me.castShadow = true; me.receiveShadow = true; return me; };
 
-// power-up items: our own designs, coloured to match the HUD
+// power-up items: our own designs, coloured to match the HUD. Layered parts, bevels and a painted
+// top-to-bottom shade (shadeGradient) so they read as solid little toys, each with a friendly face.
 export const ITEM_COLORS = { fire: 0xff5a2a, glide: 0x5ccf4a, copter: 0x4fc3ff, mini: 0xb07aff, double: 0x4f8cff, speed: 0xffd23a, shield: 0x2fbf98, magnet: 0xff5a7a, star: 0xffb000 };
-function makeItem(type) {
-  const g = new THREE.Group(), c = ITEM_COLORS[type] || 0xffffff;
-  const glow = mat({ color: c, emissive: c, emissiveIntensity: 0.45 });
-  if (type === 'fire') { // ember flower: petals round a hot core
-    for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), glow); const a = i / 5 * Math.PI * 2; p.position.set(Math.cos(a) * 0.22, 0.55 + Math.sin(a) * 0.22, 0); p.scale.z = 0.5; g.add(p); }
-    g.add(Object.assign(new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mat({ color: 0xfff0a0, emissive: 0xffd040, emissiveIntensity: 0.8 })), { position: new THREE.Vector3(0, 0.55, 0.06) }));
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.35, 6), mat({ color: 0x3a9a3a })); st.position.y = 0.18; g.add(st);
-  } else if (type === 'glide') { // big leaf
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10), glow); leaf.scale.set(1, 0.45, 0.18); leaf.position.y = 0.5; leaf.rotation.z = 0.5; g.add(leaf);
-    const vein = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.1), mat({ color: 0x2a7a2a })); vein.position.y = 0.5; vein.rotation.z = 0.5; g.add(vein);
-  } else if (type === 'copter') { // cap with propeller
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), glow); cap.position.y = 0.3; g.add(cap);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.14), mat({ color: 0xffffff })); blade.position.y = 0.68; g.add(blade); g.userData.spin = blade;
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 6), mat({ color: 0xffffff })); pin.position.y = 0.62; g.add(pin);
-  } else if (type === 'mini') { // tiny seed sprout
-    const seed = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), glow); seed.scale.y = 1.25; seed.position.y = 0.32; g.add(seed);
-    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), mat({ color: 0x6adf5a })); lf.scale.set(1.4, 0.4, 0.5); lf.position.set(0.1, 0.66, 0); g.add(lf);
-  } else if (type === 'star') {
-    const sh = new THREE.Shape();
-    for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, l = i % 2 ? 0.17 : 0.4; i ? sh.lineTo(Math.cos(a) * l, Math.sin(a) * l) : sh.moveTo(Math.cos(a) * l, Math.sin(a) * l); }
-    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2 }), glow);
-    m.geometry.center(); m.position.y = 0.5; g.add(m);
-  } else { // orb with a ring for the classic powers
-    const o = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), glow); o.position.y = 0.45; g.add(o);
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.04, 6, 24), mat({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3 })); r.position.y = 0.45; g.add(r); g.userData.spin = r;
-  }
-  // friendly face: two tall glossy eyes on the front, like the rest of the cast
-  const eyeY = { fire: 0.56, glide: 0.52, copter: 0.24, mini: 0.34, star: 0.52 }[type] ?? 0.47, eyeZ = { fire: 0.14, glide: 0.1, copter: 0.3, mini: 0.2, star: 0.12 }[type] ?? 0.29;
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const M = (c, o = {}) => mat({ color: c, ...o });
+const G = (c, k = 0.45, o = {}) => mat({ color: c, emissive: c, emissiveIntensity: k, ...o });
+const shape = (pts) => { const sh = new THREE.Shape(); sh.moveTo(...pts[0]); for (let i = 1; i < pts.length; i += 2) sh.quadraticCurveTo(...pts[i], ...pts[i + 1]); return sh; };
+const extrude = (sh, depth, bev = 0.03) => { const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 3, curveSegments: 10 }); g.translate(0, 0, -depth / 2); return g; };
+const addS = (g, m, k) => { m.scale.setScalar(k); g.add(m); return m; };
+const at = (m, x, y, z, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
+const PETAL = shape([[0, 0], [0.16, 0.1], [0.1, 0.3], [0, 0.4], [0, 0.4], [-0.1, 0.3], [-0.16, 0.1], [0, 0], [0, 0]]);
+const LEAF = shape([[0, 0], [0.3, 0.22], [0.22, 0.56], [0, 0.8], [0, 0.8], [-0.22, 0.56], [-0.3, 0.22], [0, 0], [0, 0]]);
+function face(g, y, z, k = 1) { // two tall glossy eyes and a tiny smile
   const eyeM = new THREE.MeshBasicMaterial({ color: 0x1a1330 }), shineM = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  for (const ex of [-0.08, 0.08]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), eyeM); e.scale.set(0.8, 1.6, 0.5); e.position.set(ex, eyeY, eyeZ); g.add(e);
-    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 4), shineM); sh.position.set(ex + 0.012, eyeY + 0.035, eyeZ + 0.02); g.add(sh);
+  for (const ex of [-0.075, 0.075]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.045 * k, 10, 8), eyeM); e.scale.set(0.8, 1.6, 0.5); e.position.set(ex * k, y, z); g.add(e);
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.017 * k, 6, 4), shineM); sh.position.set(ex * k + 0.013 * k, y + 0.035 * k, z + 0.02); g.add(sh);
   }
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.035 * k, 0.009 * k, 4, 10, Math.PI), eyeM); smile.rotation.z = Math.PI; smile.position.set(0, y - 0.085 * k, z); g.add(smile);
+}
+function halo(g, c, y, r = 0.55) { // soft glow disc behind the item (plain opacity, no texture)
+  for (const [rr, o] of [[r, 0.16], [r * 0.7, 0.18]]) {
+    const h = new THREE.Mesh(new THREE.CircleGeometry(rr, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }));
+    h.position.set(0, y, -0.32); g.add(h);
+  }
+}
+export function makeItem(type) {
+  const g = new THREE.Group(), c = ITEM_COLORS[type] || 0xffffff;
+  if (type === 'fire') { // ember flower: two rings of petals, a glowing face core, leafy stem and a flame wisp
+    const stem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V3(0, 0, 0), V3(0.08, 0.2, 0), V3(0, 0.42, 0)), 8, 0.04, 6), M(0x3a9a3a)); g.add(stem);
+    for (const sx of [-1, 1]) addS(g, at(new THREE.Mesh(extrude(LEAF, 0.02, 0.015), M(0x4cc04a)), 0.02 * sx, 0.12, 0, 0.3, 0, -sx * 1.1), 0.32);
+    const outer = G(0xff4a1a, 0.5), inner = G(0xffa020, 0.6);
+    for (let i = 0; i < 7; i++) addS(g, at(new THREE.Mesh(extrude(PETAL, 0.04), outer), 0, 0.58, -0.04, 0, 0, i / 7 * Math.PI * 2), 0.85);
+    for (let i = 0; i < 7; i++) addS(g, at(new THREE.Mesh(extrude(PETAL, 0.04), inner), 0, 0.58, 0.02, 0, 0, (i + 0.5) / 7 * Math.PI * 2), 0.55);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), G(0xfff0a0, 0.7)); core.scale.z = 0.7; core.position.set(0, 0.58, 0.07); g.add(core);
+    face(g, 0.6, 0.18, 0.8);
+    const wisp = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), G(0xffd040, 1)); wisp.scale.set(0.8, 1.5, 0.8); wisp.position.set(0, 0.98, 0); g.add(wisp); g.userData.flick = wisp;
+  } else if (type === 'glide') { // broad leaf with midrib and veins, curling in the breeze
+    const leaf = new THREE.Mesh(extrude(LEAF, 0.05, 0.03), G(0x5ccf4a, 0.25)); at(leaf, 0, 0.12, 0, 0, 0, -0.25); g.add(leaf);
+    const vein = M(0x2f8a2a);
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.72, 0.03), vein); rib.position.set(0, 0.36, 0.05); leaf.add(rib);
+    for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.03), vein); at(v, sx * 0.07, 0.2 + i * 0.16, 0.05, 0, 0, -sx * 0.8); leaf.add(v); }
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.22, 6), vein); st.position.set(0.03, 0.04, 0); st.rotation.z = -0.25; g.add(st);
+    face(leaf, 0.42, 0.06, 0.9);
+    g.userData.sway = leaf;
+  } else if (type === 'copter') { // striped cap with a brim, button hub and a three-blade propeller
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), G(0x4fc3ff, 0.2)); cap.position.y = 0.2; g.add(cap);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.335, 0.035, 8, 28), M(0xffffff)); band.rotation.x = Math.PI / 2; band.position.y = 0.26; g.add(band);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.42, 0.05, 24), M(0x2a8ad8)); brim.position.y = 0.2; g.add(brim);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.16, 10), M(0xffd23a, { metalness: 0.4, roughness: 0.3 })); hub.position.y = 0.6; g.add(hub);
+    const prop = new THREE.Group(); prop.position.y = 0.68; g.add(prop);
+    for (let i = 0; i < 3; i++) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.025, 0.12), M(0xffffff)); bl.position.x = 0.24; bl.rotation.x = 0.25;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), M(0xff5a7a)); tip.scale.y = 0.4; tip.position.x = 0.45;
+      const arm = new THREE.Group(); arm.rotation.y = i / 3 * Math.PI * 2; arm.add(bl, tip); prop.add(arm);
+    }
+    g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), M(0xffd23a, { metalness: 0.4, roughness: 0.3 })), 0, 0.77, 0));
+    face(g, 0.36, 0.3, 0.9); g.userData.spin = prop;
+  } else if (type === 'mini') { // tiny seed: glossy shell, pale belly and a two-leaf sprout
+    const seed = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), G(0xb07aff, 0.25, { roughness: 0.25 })); seed.scale.set(0.95, 1.2, 0.9); seed.position.y = 0.32; g.add(seed);
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 10), M(0xe8d8ff)); belly.scale.set(1, 1.1, 0.4); belly.position.set(0, 0.26, 0.17); g.add(belly);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.16, 6), M(0x3a9a3a)); st.position.y = 0.66; g.add(st);
+    for (const sx of [-1, 1]) addS(g, at(new THREE.Mesh(extrude(LEAF, 0.02, 0.012), M(0x6adf5a)), 0, 0.72, 0, 0, 0, -sx * 1.0), 0.26);
+    face(g, 0.36, 0.21, 0.85);
+  } else if (type === 'star') { // chunky bevelled star with a lighter inlay
+    const pts = r0 => { const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, l = i % 2 ? r0 * 0.45 : r0; i ? sh.lineTo(Math.cos(a) * l, Math.sin(a) * l) : sh.moveTo(Math.cos(a) * l, Math.sin(a) * l); } return sh; };
+    const st = new THREE.Mesh(new THREE.ExtrudeGeometry(pts(0.42), { depth: 0.14, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 3 }), G(0xffb000, 0.55)); st.geometry.center(); st.position.y = 0.5; g.add(st);
+    const inl = new THREE.Mesh(new THREE.ExtrudeGeometry(pts(0.26), { depth: 0.04, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }), G(0xffe680, 0.6)); inl.geometry.center(); inl.position.set(0, 0.5, 0.12); g.add(inl);
+    face(g, 0.52, 0.16, 0.9);
+  } else { // glossy orb with a raised emblem for the classic powers
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 16), G(c, 0.35, { roughness: 0.2, metalness: 0.1 })); orb.position.y = 0.45; g.add(orb);
+    const gloss = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 })); gloss.scale.set(1.3, 0.7, 0.4); gloss.position.set(-0.12, 0.6, 0.24); g.add(gloss);
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 8, 32), M(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.3 })); r.position.y = 0.45; r.rotation.x = 1.42; g.add(r); g.userData.spin = r;
+    const W = M(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.25 });
+    if (type === 'double') for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { // feathered wings on both sides
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 6), W); f.scale.set(1.8 - i * 0.3, 0.45, 0.3); at(f, sx * (0.38 + i * 0.03), 0.52 - i * 0.07, -0.05, 0, 0, sx * (0.5 - i * 0.35)); g.add(f);
+    }
+    if (type === 'speed') { const bolt = new THREE.Mesh(extrude(new THREE.Shape([new THREE.Vector2(0.04, 0.2), new THREE.Vector2(-0.1, -0.02), new THREE.Vector2(0, -0.02), new THREE.Vector2(-0.05, -0.2), new THREE.Vector2(0.11, 0.04), new THREE.Vector2(0.01, 0.04)]), 0.04, 0.015), W); bolt.position.set(0.24, 0.3, 0.2); bolt.scale.setScalar(0.85); bolt.rotation.y = 0.6; g.add(bolt); }
+    if (type === 'shield') { const sh = new THREE.Mesh(extrude(shape([[0, -0.2], [0.18, -0.1], [0.17, 0.14], [0, 0.17], [0, 0.17], [-0.17, 0.14], [-0.18, -0.1], [0, -0.2], [0, -0.2]]), 0.04, 0.015), W); sh.position.set(0.24, 0.3, 0.2); sh.scale.setScalar(0.7); sh.rotation.y = 0.6; g.add(sh); }
+    if (type === 'magnet') { const mg = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.035, 8, 14, Math.PI), M(0xff3a4a)); mg.rotation.set(0, 0.6, Math.PI); mg.position.set(0.24, 0.33, 0.21); mg.scale.setScalar(1.25); g.add(mg); for (const sx of [-1, 1]) g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.07), M(0xe0e0f0, { metalness: 0.6 })), 0.24 + sx * 0.085, 0.37, 0.21)); }
+    face(g, 0.47, 0.29, 1);
+  }
+  halo(g, c, 0.5);
+  g.traverse(o => { if (o.isMesh && !(o.material.transparent)) o.castShadow = true; });
+  shadeGradient(g, g.children.filter(o => o.material?.transparent || o.material?.isMeshBasicMaterial).map(o => o.material));
   return g;
 }
 
-function makeGem() { // Sun Gem: faceted gold gem in a sunburst ring
+export function makeGem() { // Sun Coin: thick gold medallion with an embossed smiling sun on both faces and a turning sunburst
   const g = new THREE.Group();
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), mat({ color: 0xffd23a, emissive: 0xff9a00, emissiveIntensity: 0.6, metalness: 0.4, roughness: 0.2, flatShading: true }));
-  gem.scale.set(0.9, 1.15, 0.55); g.add(gem);
-  for (let i = 0; i < 8; i++) {
-    const ray = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 5), mat({ color: 0xfff0a0, emissive: 0xffc040, emissiveIntensity: 0.6 }));
-    const a = i / 8 * Math.PI * 2; ray.position.set(Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0); ray.rotation.z = a - Math.PI / 2; g.add(ray);
+  const gold = M(0xffcc2a, { emissive: 0xe08a00, emissiveIntensity: 0.45, metalness: 0.35, roughness: 0.28 });
+  const deep = M(0xf0a010, { emissive: 0xb86a00, emissiveIntensity: 0.4, metalness: 0.3, roughness: 0.35 });
+  const pale = M(0xfff0a0, { emissive: 0xffc040, emissiveIntensity: 0.55, metalness: 0.2, roughness: 0.25 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.16, 40), deep); disc.rotation.x = Math.PI / 2; g.add(disc);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.075, 12, 40), gold); g.add(rim);
+  for (const side of [1, -1]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.028, 8, 36), gold); ring.position.z = side * 0.08; g.add(ring);
+    for (let i = 0; i < 12; i++) { // sun rays: alternating long and short, embossed
+      const l = i % 2 ? 0.1 : 0.15, a = i / 12 * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.045, l, 4), pale); ray.scale.z = 0.5;
+      ray.position.set(Math.cos(a) * (0.23 + l / 2), Math.sin(a) * (0.23 + l / 2), side * 0.085); ray.rotation.z = a - Math.PI / 2; g.add(ray);
+    }
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 14), pale); sun.scale.z = 0.4; sun.position.z = side * 0.08; g.add(sun);
+    const f = new THREE.Group(); face(f, 0.02, 0, 1.05); f.position.z = side * 0.165; if (side < 0) f.rotation.y = Math.PI; g.add(f);
   }
-  const light = new THREE.PointLight(0xffc040, 0.8, 4); g.add(light);
+  const burst = new THREE.Group(); g.add(burst); g.userData.burst = burst;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2, l = i % 2 ? 0.16 : 0.26;
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(0.05, l, 4), i % 2 ? pale : gold); sp.scale.z = 0.35;
+    sp.position.set(Math.cos(a) * (0.7 + l / 2), Math.sin(a) * (0.7 + l / 2), 0); sp.rotation.z = a - Math.PI / 2; burst.add(sp);
+  }
+  halo(g, 0xffc040, 0, 1.05); g.children.filter(o => o.material?.transparent).forEach(o => (o.position.z = -0.3));
+  g.add(new THREE.PointLight(0xffc040, 0.8, 4));
+  g.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
   return g;
 }
 
@@ -285,7 +352,8 @@ export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
           if (it.y < -6) { it.done = true; scene.remove(it.m); continue; }
           it.m.position.set(it.x, it.y + Math.sin(t * 6) * 0.04, 0);
         }
-        it.m.rotation.y = Math.sin(t * 2) * 0.5; if (it.m.userData.spin) it.m.userData.spin.rotation.y = t * 14;
+        it.m.rotation.y = Math.sin(t * 2) * 0.5; const ud = it.m.userData; if (ud.spin) ud.spin.rotation.y = t * 14;
+        if (ud.flick) ud.flick.scale.set(1, 0.8 + Math.sin(t * 23) * 0.25, 1); if (ud.sway) ud.sway.rotation.z = -0.25 + Math.sin(t * 3) * 0.15;
         if (magnet) { it.x += (b.x + b.w / 2 - it.x) * dt * 3; it.y += (b.y + 0.4 - it.y) * dt * 3; }
         if (it.rise > 0.5 && Math.abs(b.x + b.w / 2 - it.x) < 0.75 && b.y < it.y + 1 && b.y + b.h > it.y - 0.4) {
           it.done = true; scene.remove(it.m); gotItem = it.type;
@@ -293,7 +361,7 @@ export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
       }
       for (const g of gems) {
         if (g.taken) continue;
-        const t = performance.now() / 1000; g.m.rotation.y = t * 1.8; g.m.position.y = g.y + Math.sin(t * 2 + g.i) * 0.12;
+        const t = performance.now() / 1000; g.m.rotation.y = Math.sin(t * 1.4) * 0.9; if (g.m.userData.burst) g.m.userData.burst.rotation.z = -t * 0.8; g.m.position.y = g.y + Math.sin(t * 2 + g.i) * 0.12;
         if (Math.abs(b.x + b.w / 2 - g.x) < 0.9 && b.y < g.y + 0.6 && b.y + b.h > g.y - 0.6) {
           g.taken = true; scene.remove(g.m); api.gemCount++; sfx('gem');
           fx.ring(g.x, g.y, 0xffd23a, 4); fx.sparkle(g.x, g.y, 24, 0xffe066); api.gemFlash = 1;
