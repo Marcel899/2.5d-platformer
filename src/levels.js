@@ -504,10 +504,16 @@ function generate(n, style, plan) {
     else if (airCount < 2 + Math.round(diff) && k > 1 && FOES[style.foes]?.air && r() < 0.45) { // flying foe above the rest area
       const a = FOES[style.foes].air, kind = a[Math.floor(r() * a.length)];
       const y = kind === 'crow' ? top + 4.2 : kind === 'puffer' ? top + 2.4 : kind === 'bat' ? top + 3.6 : kind === 'jelly' ? top + 2.6 : top + 1.6;
-      enemies.push([kind, x + w / 2, y, x - 1, x + w + 1]); airCount++;
+      // never inside a block: drop lower until clear of every solid (skip if no clear spot above the floor)
+      const blocked = yy => solids.some(b => b[4] !== 'invisible' && x + w / 2 > b[0] - 0.6 && x + w / 2 < b[0] + b[2] + 0.6 && yy + 1.2 > b[1] && yy - 0.2 < b[1] + b[3]);
+      let yy = y; while (yy > top + 1.4 && blocked(yy)) yy -= 0.5;
+      if (!blocked(yy)) { enemies.push([kind, x + w / 2, yy, x - 1, x + w + 1]); airCount++; }
     }
     else if (diff > 0.5 && shooters < 1 && k > 2 && r() < 0.3) { enemies.push(['shooter', x + w - 1.2, top]); shooters++; }
-    if (k % 4 === 2 && w >= 5) solids.push([x + w / 2 - 0.5, top + 3.2, 1, 1, 'prize', r() < 0.5 ? nextPower() : 'coins']);
+    if (k % 4 === 2 && w >= 5) { // prize block over the rest area; shift it aside if a flyer hovers there
+      const busy = enemies.some(e => Math.abs(e[1] - (x + w / 2)) < 1.6 && Math.abs(e[2] - (top + 3.4)) < 1.6);
+      solids.push([busy ? x + 0.6 : x + w / 2 - 0.5, top + 3.2, 1, 1, 'prize', r() < 0.5 ? nextPower() : 'coins']);
+    }
     x += w;
     // the gap into the next set-piece varies: some are a plain step, some a proper jump
     const g = r() < 0.4 ? 0 : pick(2.4, 3.2 + diff * 2);
