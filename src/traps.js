@@ -37,6 +37,43 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     return { x, y, w };
   });
 
+  // rockfall: things hanging under an overhang shake loose when you pass below, drop, shatter and regrow.
+  // Each world drops its own thing: crystal shards in caves, icicles on snow, neon crates in the city, rock elsewhere.
+  const FALL = TH.key === 'cave' ? 'crystal' : TH.key === 'city' ? 'crate' : TH.key === 'snow' ? 'icicle' : 'rock';
+  const rockM = new THREE.MeshStandardMaterial({ color: TH.under || 0x6a6070, roughness: 0.9, flatShading: true, vertexColors: true });
+  function shadeDown(geo, top, bot) { // painted shading: lit near the ceiling, darker toward the point
+    const p = geo.attributes.position, c = new Float32Array(p.count * 3), ys = [];
+    for (let i = 0; i < p.count; i++) ys.push(p.getY(i));
+    const y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (let i = 0; i < p.count; i++) { const k = (p.getY(i) - y0) / (y1 - y0 || 1); const v = bot + (top - bot) * k; c.set([v, v, v * 1.05], i * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo;
+  }
+  function makeFaller() {
+    const g = new THREE.Group();
+    if (FALL === 'crate') {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshStandardMaterial({ color: 0x4a3a8a, roughness: 0.55, metalness: 0.3 }));
+      box.position.y = -0.55; g.add(box);
+      const trimM = new THREE.MeshStandardMaterial({ color: 0xff4ad8, emissive: 0xff4ad8, emissiveIntensity: 0.9 });
+      for (const y of [-0.12, -0.98]) { const t = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.08, 1.0), trimM); t.position.y = y; g.add(t); }
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 1.0), new THREE.MeshStandardMaterial({ color: 0x5af0ff, emissive: 0x5af0ff, emissiveIntensity: 0.8 })); cross.position.y = -0.55; g.add(cross);
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 5), new THREE.MeshStandardMaterial({ color: 0x9a9ab0, metalness: 0.7, roughness: 0.3 })); chain.position.y = 0.05; g.add(chain);
+    } else if (FALL === 'crystal' || FALL === 'icicle') {
+      const col = FALL === 'crystal' ? 0x6ad8ff : 0xd8f4ff;
+      const m = new THREE.MeshStandardMaterial({ color: col, emissive: FALL === 'crystal' ? 0x2a70d0 : 0x406080, emissiveIntensity: FALL === 'crystal' ? 0.55 : 0.2, roughness: 0.15, metalness: 0.1, flatShading: true, transparent: true, opacity: 0.92 });
+      const main = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.5, 6), m); main.rotation.x = Math.PI; main.position.y = -0.75; g.add(main);
+      for (const [ox, h, rz] of [[-0.28, 0.8, 0.35], [0.3, 0.65, -0.4]]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.18, h, 6), m); c.rotation.set(Math.PI, 0, rz); c.position.set(ox, -h / 2 + 0.05, 0.05); g.add(c); }
+      if (FALL === 'crystal') { const inner = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.9, 6), new THREE.MeshBasicMaterial({ color: 0xe8fbff })); inner.rotation.x = Math.PI; inner.position.y = -0.55; g.add(inner); }
+    } else {
+      const main = new THREE.Mesh(shadeDown(new THREE.ConeGeometry(0.42, 1.4, 7, 2), 1.15, 0.55), rockM); main.rotation.x = Math.PI; main.position.y = -0.7; g.add(main);
+      const side = new THREE.Mesh(shadeDown(new THREE.ConeGeometry(0.22, 0.7, 6), 1.1, 0.6), rockM); side.rotation.set(Math.PI, 0, 0.3); side.position.set(0.32, -0.3, 0.08); g.add(side);
+      const pos = main.geometry.attributes.position; for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getY(i)) < 0.6) pos.setX(i, pos.getX(i) * (0.85 + Math.sin(i * 7.1) * 0.15));
+      main.geometry.computeVertexNormals();
+    }
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+    return g;
+  }
+  const rocks = (LV.rocks || []).map(([x, y, gy]) => { const m = makeFaller(); m.position.set(x, y, 0); scene.add(m); return { x, y, gy, m, cy: y, vy: 0, t: 0, state: 'hang' }; });
+
   // lava fountains: rocky vent with a glowing pool; when it blasts, a gushing column of molten blobs
   // rises through a hot glow sleeve and bursts into a crown of droplets that rain back down
   const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x3a3236, roughness: 0.85 });
@@ -230,6 +267,30 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
           if (s.t <= 0) this.restore(s);
         }
       }
+      for (const k of rocks) {
+        if (k.state === 'hang') {
+          if (Math.abs(b.x + b.w / 2 - k.x) < 2.4 && b.y < k.y && b.y > k.gy - 1) { k.state = 'shake'; k.t = 0.5; sfx('bump'); }
+        } else if (k.state === 'shake') {
+          k.t -= dt; k.m.position.x = k.x + Math.sin(time * 60) * 0.06; k.m.rotation.z = Math.sin(time * 45) * 0.05;
+          if (Math.random() < dt * 20) fx.dust(k.x + (Math.random() - 0.5) * 0.6, k.y - 0.05, 1, 1, 0x8a8090);
+          if (k.t <= 0) { k.state = 'fall'; k.vy = 0; k.m.position.x = k.x; k.m.rotation.z = 0; }
+        } else if (k.state === 'fall') {
+          k.vy = Math.max(-26, k.vy - 42 * dt); k.cy += k.vy * dt;
+          if (k.cy - 1.1 <= k.gy) { // shatter on the floor
+            k.state = 'gone'; k.t = 2.6; k.m.visible = false; sfx('brick');
+            const col = FALL === 'crystal' ? 0x8ae0ff : FALL === 'icicle' ? 0xe0f6ff : FALL === 'crate' ? 0xff6ae0 : 0x8a8090;
+            fx.dust(k.x, k.gy + 0.2, 12, 3, col); fx.ring(k.x, k.gy + 0.1, col, 1.8);
+            if (FALL === 'crystal' || FALL === 'crate') fx.sparkle(k.x, k.gy + 0.6, 10, col);
+          }
+          k.m.position.y = k.cy;
+        } else if (k.state === 'gone') {
+          k.t -= dt;
+          if (k.t <= 0) { k.state = 'grow'; k.t = 0; k.cy = k.y; k.m.position.set(k.x, k.y, 0); k.m.visible = true; }
+        } else if (k.state === 'grow') {
+          k.t = Math.min(1, k.t + dt * 1.6); k.m.scale.setScalar(0.05 + k.t * 0.95);
+          if (k.t >= 1) k.state = 'hang';
+        }
+      }
       for (const s of blinks) {
         const ph = (time / BLINK_PERIOD + s.phase * 0.5) % 1; // on during [0, 0.5)
         const on = ph < 0.5, warn = on && ph > 0.38;
@@ -305,6 +366,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
         if ((nx - ox) ** 2 + (ny - oy) ** 2 < (o.r * 0.85) ** 2) return true;
       }
       for (const f of fires) if (f.on && ov(f.x - 0.35, f.y + 0.4, 0.7, FLAME_H)) return true;
+      for (const k of rocks) if (k.state === 'fall' && ov(k.x - 0.38, k.cy - 1.3, 0.76, 1.2)) return true;
       return false;
     },
     // returns the exit point when the player steps into an entry rift
@@ -320,6 +382,9 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
         else { b.x += z.fx * 0.03 * dt; b.y += z.fy * 0.03 * dt; } // undertow: drags you back and down whatever you do
         if (z.fy > 0 && b.vy > 10) b.vy = 10;
       }
-    },    reset() { for (const s of crumbles) if (s.state !== 'idle') this.restore(s); },
+    },    reset() {
+      for (const s of crumbles) if (s.state !== 'idle') this.restore(s);
+      for (const k of rocks) { k.state = 'hang'; k.cy = k.y; k.m.visible = true; k.m.scale.setScalar(1); k.m.position.set(k.x, k.y, 0); k.m.rotation.z = 0; }
+    },
   };
 }

@@ -359,6 +359,53 @@ function pumpkin() {
   return g;
 }
 
+// ---------- city rooftops: neon sign boards, antenna masts, water tanks
+function neonSign(col = 0xff4ad8) {
+  const g = new THREE.Group(), metal = std(0x3a3a6a, { metalness: 0.5, roughness: 0.4 });
+  for (const x of [-0.5, 0.5]) add(g, mesh(cyl(0.05, 0.06, 1.4, 6), metal, x, 0.7));
+  add(g, mesh(box(1.5, 0.95, 0.12), std(0x1a1840, { roughness: 0.5 }), 0, 1.75));
+  const frame = glow(col, 1.4);
+  for (const [w, h, x, y] of [[1.6, 0.07, 0, 2.25], [1.6, 0.07, 0, 1.25], [0.07, 1.0, -0.78, 1.75], [0.07, 1.0, 0.78, 1.75]]) add(g, mesh(box(w, h, 0.1), frame, x, y, 0.04));
+  const e = emblemStar(0x5af0ff)(); e.material = glow(0x5af0ff, 1.5); e.scale.setScalar(1.5); e.position.set(0, 1.75, 0.08); g.add(e);
+  return g;
+}
+function antenna() {
+  const g = new THREE.Group(), metal = std(0x6a6a90, { metalness: 0.6, roughness: 0.35 });
+  add(g, mesh(box(0.6, 0.25, 0.6), std(0x2a2a50), 0, 0.12));
+  for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) { const l = mesh(cyl(0.025, 0.03, 2.6, 5), metal, x * 0.6, 1.5, z * 0.6); l.rotation.set(z * 0.12, 0, -x * 0.12); g.add(l); }
+  for (let y = 0.6; y < 2.6; y += 0.5) add(g, mesh(box(0.34 - y * 0.06, 0.03, 0.34 - y * 0.06), metal, 0, y));
+  add(g, mesh(cyl(0.015, 0.015, 0.9, 4), metal, 0, 3.1));
+  add(g, mesh(ball(0.08, 8, 6), glow(0xff3a5a, 2), 0, 3.58));
+  return g;
+}
+function waterTank() {
+  const g = new THREE.Group(), wood = std(0x5a4a8a, { roughness: 0.7 }), metal = std(0x30305a, { metalness: 0.5, roughness: 0.4 });
+  for (const [x, z] of [[-0.4, -0.3], [0.4, -0.3], [-0.4, 0.3], [0.4, 0.3]]) add(g, mesh(cyl(0.04, 0.04, 1, 5), metal, x, 0.5, z));
+  add(g, mesh(cyl(0.6, 0.6, 1.1, 14), wood, 0, 1.55));
+  for (const y of [1.15, 1.55, 1.95]) add(g, mesh(cyl(0.62, 0.62, 0.05, 14), metal, 0, y));
+  add(g, mesh(new THREE.ConeGeometry(0.68, 0.45, 14), std(0x24244a), 0, 2.32));
+  add(g, mesh(box(0.3, 0.12, 0.02), glow(0xffd84a, 1.2), 0, 1.55, 0.6));
+  return g;
+}
+// ---------- crystal caves: stalagmites and glow-cap mushrooms around the crystals
+function stalagmite() {
+  const g = new THREE.Group(), r = std(0x4a5a9a, { roughness: 0.85, flatShading: true });
+  add(g, mesh(new THREE.ConeGeometry(0.42, 1.8, 7), r, 0, 0.9));
+  add(g, mesh(new THREE.ConeGeometry(0.24, 0.9, 6), r, 0.42, 0.45, 0.1));
+  add(g, mesh(new THREE.ConeGeometry(0.18, 0.6, 6), r, -0.36, 0.3, -0.1));
+  add(g, mesh(ball(0.5, 8, 5), std(0x3a4a80, { flatShading: true }), 0, 0)).scale.set(1.2, 0.3, 1);
+  return g;
+}
+function glowShrooms() {
+  const g = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const h = 0.3 + Math.random() * 0.45, x = (Math.random() - 0.5) * 0.8, z = (Math.random() - 0.5) * 0.5, c = i % 2 ? 0x5af0ff : 0xb070ff;
+    add(g, mesh(cyl(0.04, 0.06, h, 6), std(0xd8e8ff), x, h / 2, z));
+    add(g, mesh(ball(0.12 + h * 0.18, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow(c, 0.9), x, h, z));
+  }
+  return g;
+}
+
 // which props each world uses (weights by repetition)
 const SETS = {
   Meadow:  [ruinArch, signpost, crate, mushroomCluster, () => banner(0x3a8ae8, emblemStar(0xffe066))],
@@ -375,6 +422,8 @@ const SETS = {
   Ruins:   [ruinTemple, ruinTemple, crystalShrine, runeObelisk, brokenColumn, () => crystals([0x60d0ff, 0x8a7aff, 0xc0f0ff])],
   Reef:    [() => coral(0xff7a5a), () => coral(0xb070e0), () => coral(0xffb04a), kelp, kelp, anemone, giantClam, starfishShell],
   Void:    [() => crystals([0xa060ff, 0xff70e0, 0x7040ff]), obsidianSpires],
+  City:    [neonSign, () => neonSign(0x5af0ff), antenna, waterTank],
+  Cave:    [() => crystals([0x5ad8ff, 0xb070ff, 0x8ae8ff]), () => crystals([0x6ac8ff, 0xd080ff]), stalagmite, glowShrooms],
   Volcano: [obsidianSpires, obsidianSpires, lavaBrazier, brokenColumn, () => banner(0xc8301a, emblemFlame(0xffa020))],
 };
 // rough footprint radius of each builder for spacing

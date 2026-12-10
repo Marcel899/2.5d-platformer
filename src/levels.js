@@ -35,6 +35,10 @@ export const THEMES = {
     trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xc080ff, tint: 0xa8a0e0 },
   reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.6, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },
+  city:   { label: 'City', skyImg: 'sky-city.webp', skyK: 0.78, bg: 0x1a1a5a, fog: 0x2c2a88, sky: 0xffffff, grass: 0x6a62d8, drip: 0x4a44b8, dripGlow: 0xff4ad8, dirt: 0x3a3a86, under: 0x221f52, underGlow: 0x3a1060, sun: 0xd0c0ff, sunI: 1.05, hemiS: 0x8a80ff, hemiG: 0x2a1050, hemiI: 0.8,
+    trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: null, tint: 0x9a90e8 },
+  cave:   { label: 'Cave', skyImg: 'sky-cave.webp', skyK: 0.9, bg: 0x0e2050, fog: 0x1a3a80, sky: 0xffffff, grass: 0x3fae94, drip: 0x2c8a7a, dirt: 0x4a5aa0, under: 0x2a3066, underGlow: 0x1a3090, sun: 0xa8d8ff, sunI: 1.05, hemiS: 0x80b8ff, hemiG: 0x101a48, hemiI: 0.85,
+    trees: 'none', bushes: false, grassTufts: true, rocks: true, flower: null, tint: 0x8aa8e8 },
 };
 for (const k in THEMES) THEMES[k].key = k;
 
@@ -82,6 +86,8 @@ const STYLES = {
   ruins:  { foes: 'ruins', deck: { portal: 2, orbit: 2, pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 2, spinner: 1, dash: 1 }, islands: true, hard: 1.2 },
   reef:   { foes: 'reef', deck: { vent: 3, current: 3, pillars: 2, mover: 2, crumble: 2, upper: 1, spikes: 1 }, stone: true, hard: 1.1 },
   void:   { foes: 'void', deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.15 },
+  city:   { foes: 'city', deck: {} },
+  cave:   { foes: 'cave', deck: {}, stone: true },
   lava:   { foes: 'lava', deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
 // each world's enemy roster: ground patrollers and flyers
@@ -101,6 +107,8 @@ const FOES = {
   reef:   { ground: ['slime'], air: ['puffer', 'puffer', 'jelly'] },
   grave:  { ground: ['golem', 'walker'], air: ['ghost', 'ghost', 'bat'] },
   ruins:  { ground: ['golem', 'slime'], air: ['crow', 'ghost'] },
+  city:   { ground: ['golem', 'walker'], air: ['bat', 'ghost'] },
+  cave:   { ground: ['slime', 'golem'], air: ['bat', 'bat'] },
 };// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
 const EASY = new Set(['vent', 'orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
@@ -108,9 +116,9 @@ function generate(n, style, plan) {
   let s = n * 7919 + 13;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const pick = (a, b) => a + r() * (b - a);
-  const diff = Math.min(1, 0.12 + 0.88 * (n - 1) / 29); // 30 levels: a steady curve
+  const diff = Math.min(1, 0.12 + 0.88 * (n - 1) / 33); // 34 levels: a steady curve
   const solids = [[-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
-  const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [], zones = [], gems = [];
+  const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [], zones = [], gems = [], rocks = [];
   const powers = plan.powers || ['double'];
   let pw = 0; const nextPower = () => powers[pw++ % powers.length];
   const isl = !!style.islands;
@@ -393,6 +401,30 @@ function generate(n, style, plan) {
       gems.push([hx + 2, top + 0.9]); coins.push([hx + 2, top + 3.4]);
       x += L;
     },
+    // sky gap: a wide chasm crossed on floating islands; some bob, some drop away under your feet
+    islands(d) {
+      const n = 3 + Math.round(r() + d * 1.5); let iy = top;
+      for (let i = 0; i < n; i++) {
+        const gap = 2.6 + r() * (1 + d * 1.3), w = Math.max(2.2, 4.2 - d * 1.4 + r() * 1.5);
+        const ny = Math.max(isl ? -1 : 0.5, Math.min(Math.max(5, top + 2), iy + [-1, 0, 1, 1.5][Math.floor(r() * 4)]));
+        arc(x, x + gap, Math.max(iy, ny)); x += gap;
+        const roll = i === n - 1 ? 0 : r();
+        if (roll > 0.72 && d > 0.3) movers.push([x, ny - 0.6, w, 0.6, 'y', 0.8 + d * 0.6, 0.7 + d * 0.5]);            // bobbing island
+        else if (roll > 0.5) solids.push([x, ny - 0.6, w, 0.6, 'crumble', Math.max(0.45, 0.75 - d * 0.25)]);        // falls when you land
+        else solids.push([x, ny - 1.6, w, 1.6]);                                                                    // solid floating island
+        if (i === 1 && r() < 0.5) coins.push([x + w / 2, ny + 3]);
+        x += w; iy = ny;
+      }
+      top = iy; x += 2.6 + r() * (1 + d);
+    },
+    // rockfall: a passage under an overhang where rocks shake loose and drop as you pass; keep moving
+    rockfall(d) {
+      const L = 14 + Math.round(d * 6), cy = top + 6.4;
+      ground(x, L, top);
+      solids.push([x + 1, cy, L - 2, 1.4, 'stone']);
+      for (let rx = x + 3.5; rx < x + L - 2.5; rx += 3.3 - d * 0.6 + r() * 0.8) { rocks.push([rx, cy, top]); coins.push([rx, top + 1.3]); }
+      x += L;
+    },
     // mini tunnel: a crawlspace only a Tiny Seed fits through; everyone else climbs over
     tunnelMini(d) {
       ground(x, 4, top); solids.push([x + 1.2, top + 3.2, 1, 1, 'prize', 'mini']);
@@ -409,6 +441,9 @@ function generate(n, style, plan) {
   ground(x, 20, 0); x += 20; coins.push([5, 1.2]);
   // each level follows its own hand-written script of set-pieces (see PLANS): no two levels share a structure
   const script = plan.script.map(k => isl && ['chimney', 'climb', 'cave', 'tunnelMini', 'iceVault'].includes(k) ? 'pillars' : k);
+  // every level keeps the classic beats: a gap crossed on floating islands, and (most levels) falling rocks
+  if (!script.includes('islands')) script.splice(1 + Math.floor(r() * Math.max(1, script.length / 2)), 0, 'islands');
+  if (!script.includes('rockfall') && (n % 3 !== 1 || style.foes === 'cave')) script.splice(Math.floor(script.length * (0.55 + r() * 0.35)), 0, 'rockfall');
   const count = script.length;
   const seq = []; let sinceCp = 0;
   for (k = 0; k < count; k++) {
@@ -465,7 +500,7 @@ function generate(n, style, plan) {
   const extra = coins.filter(c => c[1] > top + 3).sort((a, b) => b[1] - a[1]);
   while (gems.length < 3 && extra.length) { const c = extra.shift(); gems.push([c[0], c[1] + 1.4]); }
   while (gems.length < 3) gems.push([x - 6 - gems.length * 3, top + 9]);
-  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, goal, seq, gems: gems.slice(0, 3) };
+  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, rocks, goal, seq, gems: gems.slice(0, 3) };
 }
 
 // 30 levels, two per world. Each has its own script (the order of set-pieces), power-ups and finale,
@@ -499,6 +534,10 @@ const PLANS = [
   ['Sunken Temple', 'reef', { powers: ['mini', 'double'], script: ['bricks', 'vent', 'current', 'spikes', 'cave', 'crumble', 'mover', 'tunnelMini', 'vent'] }],
   ['Haunted Hollow', 'grave', { powers: ['fire', 'shield'], script: ['bricks', 'cave', 'switchBridge', 'blink', 'gauntlet', 'chimney', 'secretSky', 'crumble', 'lift'] }],
   ['Crypt Crawl', 'grave', { powers: ['mini', 'fire'], script: ['crumble', 'spikes', 'cave', 'mover', 'tunnelMini', 'blink', 'switchBridge', 'chimney', 'gauntlet'] }],
+  ['Neon Heights', 'city', { powers: ['copter', 'fire'], script: ['bricks', 'lift', 'speedway', 'chimney', 'switchBridge', 'mover', 'secretSky', 'climb', 'gauntlet'] }],
+  ['Skyline Sprint', 'city', { powers: ['speed', 'glide'], script: ['speedway', 'mover', 'dash', 'blink', 'bricks', 'lift', 'speedway', 'spring', 'gauntlet'] }],
+  ['Crystal Caverns', 'cave', { powers: ['fire', 'mini'], script: ['cave', 'rockfall', 'iceVault', 'pillars', 'tunnelMini', 'crumble', 'secretSky', 'rockfall', 'climb'] }],
+  ['Geode Depths', 'cave', { powers: ['double', 'shield'], script: ['bricks', 'rockfall', 'chimney', 'cave', 'spikes', 'lift', 'switchBridge', 'crumble', 'rockfall', 'gauntlet'] }],
   ['Sky Ruins', 'ruins', { powers: ['copter', 'glide'], script: ['spinner', 'portal', 'vent', 'mover', 'switchBridge', 'orbit', 'secretSky', 'spring', 'crumble'] }],
   ['Last Light', 'ruins', { powers: ['copter', 'star', 'double'], script: ['portal', 'spinner', 'orbit', 'switchBridge', 'blink', 'mover', 'secretSky', 'spring', 'crumble', 'dash', 'vent', 'gauntlet'] }],
 ];

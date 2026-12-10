@@ -55,7 +55,7 @@ export function initMenu(levels, current, openAtStart) {
     #menu .tot{background:#0004;border-radius:999px;padding:6px 14px;font-weight:800;color:#ffd84a}#menu header .close{margin-left:auto}
     #menu button{font-family:inherit}#menu .close{background:#ffffff1a;color:#fff;border:2px solid #fff3;border-radius:999px;padding:10px 20px;font-weight:800;cursor:pointer}
     #menu .body{flex:1;display:flex;gap:20px;min-height:0}
-    #menu .cards{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;overflow:auto;padding:4px 6px 12px;align-content:start}
+    #menu .cards{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;overflow:auto;padding:4px 6px 12px;align-content:start;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;min-height:0}
     #menu .lc{all:unset;cursor:pointer;background:#ffffff12;border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;border:2px solid #fff1;transition:transform .15s,background .15s,border-color .15s}
     #menu .lc:hover,#menu .lc.sel{transform:translateY(-4px);background:#ffffff22;border-color:var(--c)}#menu .lc.sel{box-shadow:0 0 0 3px var(--c),0 10px 24px #0006}
     #menu .thumb{position:relative;height:92px;border-radius:11px;background:center 70%/cover;box-shadow:inset 0 -24px 24px -10px #0008}
@@ -72,7 +72,8 @@ export function initMenu(levels, current, openAtStart) {
     #menu .play{margin-top:auto;background:linear-gradient(#ffc84a,#ff9a1a);color:#3a1a00;border:0;border-radius:16px;padding:16px;font:900 22px system-ui;cursor:pointer;box-shadow:0 5px 0 #b85a00;transition:transform .1s}
     #menu .play:hover{transform:translateY(-2px)}#menu .play:active{transform:translateY(3px);box-shadow:0 2px 0 #b85a00}
     #menu footer{text-align:center;opacity:.6;font-size:13px}
-    @media (max-width:760px){#menu .body{flex-direction:column}#menu .pv{width:auto;flex-direction:row;height:150px}#menu .big{height:auto;width:40%}#menu .info{padding:10px}#menu .pv h2{font-size:20px}#menu .bst span{font-size:24px}}
+    @media (max-width:760px){#menu .body{flex-direction:column}#menu .pv{width:auto;flex-direction:row;height:150px}#menu .big{height:auto;width:40%}#menu .info{padding:10px}#menu .pv h2{font-size:20px}#menu .bst span{font-size:24px}#menu .cards{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}#menu .thumb{height:64px}}
+    @media (max-height:520px){#menu .ls{padding:10px 14px;gap:8px}#menu header h1{font-size:22px}#menu .body{flex-direction:row}#menu .pv{width:38%;height:auto;flex-direction:column}#menu .big{height:34%;width:auto}#menu .info{padding:8px 12px;gap:6px}#menu .pv h2{font-size:18px}#menu .bst span{font-size:20px}#menu .play{padding:10px;font-size:17px}#menu .cards{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}#menu .thumb{height:56px}#menu footer{display:none}}
   </style>`);;  const best = i => parseFloat(localStorage.getItem('best_' + i)) || 0;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const go = i => { location.search = '?level=' + (i + 1); };
