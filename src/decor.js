@@ -359,32 +359,73 @@ function pumpkin() {
   return g;
 }
 
-// ---------- city rooftops: neon sign boards, antenna masts, water tanks
+// ---------- city rooftops: billboards on scaffolds, antennas with dishes, water towers, AC units, stair huts
+const STEEL = 0x4a4a78, STEEL_D = 0x2c2c52, ROOF = 0x5a52a8;
 function neonSign(col = 0xff4ad8) {
-  const g = new THREE.Group(), metal = std(0x3a3a6a, { metalness: 0.5, roughness: 0.4 });
-  for (const x of [-0.5, 0.5]) add(g, mesh(cyl(0.05, 0.06, 1.4, 6), metal, x, 0.7));
-  add(g, mesh(box(1.5, 0.95, 0.12), std(0x1a1840, { roughness: 0.5 }), 0, 1.75));
-  const frame = glow(col, 1.4);
-  for (const [w, h, x, y] of [[1.6, 0.07, 0, 2.25], [1.6, 0.07, 0, 1.25], [0.07, 1.0, -0.78, 1.75], [0.07, 1.0, 0.78, 1.75]]) add(g, mesh(box(w, h, 0.1), frame, x, y, 0.04));
-  const e = emblemStar(0x5af0ff)(); e.material = glow(0x5af0ff, 1.5); e.scale.setScalar(1.5); e.position.set(0, 1.75, 0.08); g.add(e);
+  const g = new THREE.Group(), st = std(STEEL, { metalness: 0.55, roughness: 0.4 }), sd = std(STEEL_D, { metalness: 0.5, roughness: 0.5 });
+  for (const x of [-0.75, 0.75]) { add(g, mesh(box(0.08, 1.5, 0.08), st, x, 0.75, -0.1)); add(g, mesh(box(0.08, 1.5, 0.08), st, x, 0.75, -0.45)); }
+  for (const [x, rz] of [[0, 0.62], [0, -0.62]]) { const br = mesh(box(0.04, 1.75, 0.04), sd, x, 0.75, -0.1); br.rotation.z = rz; g.add(br); }
+  add(g, mesh(box(1.8, 0.06, 0.5), sd, 0, 1.5, -0.25)); // catwalk
+  for (let i = 0; i < 7; i++) add(g, mesh(box(0.025, 0.3, 0.025), sd, -0.85 + i * 0.28, 1.68, 0)); // railing posts
+  add(g, mesh(box(1.8, 0.025, 0.025), sd, 0, 1.82, 0));
+  add(g, mesh(box(2.0, 1.2, 0.14), std(0x15133a, { roughness: 0.4 }), 0, 2.45, -0.3));
+  const tube = glow(col, 1.6), tube2 = glow(col === 0xff4ad8 ? 0x5af0ff : 0xff4ad8, 1.6);
+  for (const [w, h, x, y] of [[2.0, 0.06, 0, 3.05], [2.0, 0.06, 0, 1.85], [0.06, 1.2, -1.0, 2.45], [0.06, 1.2, 1.0, 2.45]]) add(g, mesh(box(w, h, 0.08), tube, x, y, -0.2));
+  const star = emblemStar(0)(); star.material = tube2; star.scale.setScalar(1.6); star.position.set(-0.45, 2.45, -0.21); g.add(star);
+  for (let i = 0; i < 3; i++) add(g, mesh(box(0.55 - i * 0.12, 0.07, 0.05), tube2, 0.45, 2.7 - i * 0.22, -0.21)); // "text" bars
+  for (const x of [-0.6, 0.6]) { // spot lamps on arms lighting the board
+    const arm = mesh(box(0.03, 0.03, 0.4), sd, x, 3.15, -0.05); g.add(arm);
+    const lamp = mesh(cyl(0.05, 0.08, 0.12, 8), sd, x, 3.12, 0.15); lamp.rotation.x = 1.1; g.add(lamp);
+    add(g, mesh(cyl(0.06, 0.06, 0.01, 8), glow(0xfff0c0, 1.5), x, 3.09, 0.2)).rotation.x = 1.1;
+  }
   return g;
 }
 function antenna() {
-  const g = new THREE.Group(), metal = std(0x6a6a90, { metalness: 0.6, roughness: 0.35 });
-  add(g, mesh(box(0.6, 0.25, 0.6), std(0x2a2a50), 0, 0.12));
-  for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) { const l = mesh(cyl(0.025, 0.03, 2.6, 5), metal, x * 0.6, 1.5, z * 0.6); l.rotation.set(z * 0.12, 0, -x * 0.12); g.add(l); }
-  for (let y = 0.6; y < 2.6; y += 0.5) add(g, mesh(box(0.34 - y * 0.06, 0.03, 0.34 - y * 0.06), metal, 0, y));
+  const g = new THREE.Group(), metal = std(0x7a7aa0, { metalness: 0.6, roughness: 0.35 });
+  add(g, mesh(box(0.7, 0.25, 0.7), std(STEEL_D), 0, 0.12));
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = mesh(cyl(0.025, 0.03, 2.6, 5), metal, x * 0.14, 1.5, z * 0.14); l.rotation.set(z * 0.07, 0, -x * 0.07); g.add(l); }
+  for (let y = 0.5; y < 2.7; y += 0.35) { const w = 0.38 - y * 0.08; add(g, mesh(box(w, 0.025, 0.025), metal, 0, y, w / 2)); add(g, mesh(box(w, 0.025, 0.025), metal, 0, y, -w / 2)); add(g, mesh(box(0.025, 0.025, w), metal, w / 2, y)); add(g, mesh(box(0.025, 0.025, w), metal, -w / 2, y)); }
+  const dish = mesh(new THREE.SphereGeometry(0.32, 14, 8, 0, Math.PI * 2, 0, 1.0), std(0xd8d8ec, { side: THREE.DoubleSide, metalness: 0.3 }), 0.25, 1.9, 0.1); dish.rotation.set(0, 0, -1.2); g.add(dish);
   add(g, mesh(cyl(0.015, 0.015, 0.9, 4), metal, 0, 3.1));
-  add(g, mesh(ball(0.08, 8, 6), glow(0xff3a5a, 2), 0, 3.58));
+  add(g, mesh(ball(0.08, 8, 6), glow(0xff3a5a, 2.2), 0, 3.58));
+  add(g, mesh(ball(0.05, 8, 6), glow(0xff3a5a, 2), 0, 2.3, 0.12));
   return g;
 }
 function waterTank() {
-  const g = new THREE.Group(), wood = std(0x5a4a8a, { roughness: 0.7 }), metal = std(0x30305a, { metalness: 0.5, roughness: 0.4 });
-  for (const [x, z] of [[-0.4, -0.3], [0.4, -0.3], [-0.4, 0.3], [0.4, 0.3]]) add(g, mesh(cyl(0.04, 0.04, 1, 5), metal, x, 0.5, z));
-  add(g, mesh(cyl(0.6, 0.6, 1.1, 14), wood, 0, 1.55));
-  for (const y of [1.15, 1.55, 1.95]) add(g, mesh(cyl(0.62, 0.62, 0.05, 14), metal, 0, y));
-  add(g, mesh(new THREE.ConeGeometry(0.68, 0.45, 14), std(0x24244a), 0, 2.32));
-  add(g, mesh(box(0.3, 0.12, 0.02), glow(0xffd84a, 1.2), 0, 1.55, 0.6));
+  const g = new THREE.Group(), wood = std(0x6a5a9a, { roughness: 0.75 }), metal = std(STEEL_D, { metalness: 0.5, roughness: 0.4 });
+  for (const [x, z] of [[-0.45, -0.35], [0.45, -0.35], [-0.45, 0.35], [0.45, 0.35]]) add(g, mesh(cyl(0.045, 0.045, 1.1, 6), metal, x, 0.55, z));
+  for (const [x, z, ry] of [[0, 0.35, 0], [0, -0.35, 0]]) { const br = mesh(box(1.1, 0.03, 0.03), metal, x, 0.55, z); br.rotation.z = 0.8; g.add(br); }
+  add(g, mesh(cyl(0.75, 0.75, 0.06, 16), metal, 0, 1.1));
+  add(g, mesh(cyl(0.62, 0.66, 1.2, 20), wood, 0, 1.72));
+  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; add(g, mesh(box(0.02, 1.18, 0.02), std(0x4a3e78), Math.cos(a) * 0.65, 1.72, Math.sin(a) * 0.65)); } // stave seams
+  for (const y of [1.25, 1.6, 1.95, 2.25]) add(g, mesh(new THREE.TorusGeometry(0.655, 0.025, 6, 24), metal, 0, y)).rotation.x = Math.PI / 2;
+  add(g, mesh(new THREE.ConeGeometry(0.72, 0.5, 20), std(0x34306a), 0, 2.57));
+  add(g, mesh(ball(0.06, 8, 6), metal, 0, 2.85));
+  for (let y = 0.2; y < 2.3; y += 0.22) add(g, mesh(box(0.3, 0.025, 0.025), metal, 0.25, y, 0.72)); // ladder
+  for (const x of [0.1, 0.4]) add(g, mesh(box(0.025, 2.2, 0.025), metal, x, 1.15, 0.72));
+  return g;
+}
+function acUnit() {
+  const g = new THREE.Group(), body = std(0xb8b8d8, { metalness: 0.3, roughness: 0.4 }), dark = std(STEEL_D);
+  add(g, mesh(box(1.1, 0.7, 0.8), body, 0, 0.42));
+  add(g, mesh(box(1.14, 0.06, 0.84), dark, 0, 0.06));
+  for (const x of [-0.27, 0.27]) {
+    const ring = mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 20), dark, x, 0.78, 0); ring.rotation.x = Math.PI / 2; g.add(ring);
+    add(g, mesh(cyl(0.19, 0.19, 0.02, 16), std(0x2a2a48), x, 0.77, 0));
+    for (let i = 0; i < 3; i++) { const b = mesh(box(0.34, 0.015, 0.06), body, x, 0.79, 0); b.rotation.y = i * Math.PI / 3; g.add(b); }
+  }
+  for (let i = 0; i < 5; i++) add(g, mesh(box(0.9, 0.025, 0.02), dark, 0, 0.2 + i * 0.1, 0.41)); // front grille
+  add(g, mesh(cyl(0.05, 0.05, 0.6, 8), dark, 0.6, 0.3, -0.2)).rotation.z = Math.PI / 2;
+  return g;
+}
+function stairHut() {
+  const g = new THREE.Group(), wall = std(ROOF, { roughness: 0.7 });
+  add(g, mesh(box(1.3, 1.5, 1.1), wall, 0, 0.75));
+  add(g, mesh(box(1.45, 0.12, 1.25), std(0x3a3478), 0, 1.56));
+  add(g, mesh(box(0.55, 1.05, 0.04), std(0x2a2458), 0, 0.55, 0.56));
+  add(g, mesh(ball(0.035, 6, 4), std(0xc8c8e0, { metalness: 0.6 }), 0.18, 0.55, 0.6));
+  const lamp = mesh(box(0.22, 0.12, 0.1), glow(0xffd080, 1.6), 0, 1.25, 0.6); g.add(lamp);
+  add(g, mesh(cyl(0.06, 0.06, 0.6, 8), std(STEEL_D, { metalness: 0.5 }), -0.4, 1.9, -0.2));
   return g;
 }
 // ---------- crystal caves: stalagmites and glow-cap mushrooms around the crystals
@@ -406,6 +447,62 @@ function glowShrooms() {
   return g;
 }
 
+// ---------- haunted house interior: candelabras, a grandfather clock, armchairs, bookshelves
+const GILT = 0xc89a3a, DARKWOOD = 0x4a2a2a, VELVET = 0x7a2470;
+function candelabra() {
+  const g = new THREE.Group(), gold = std(GILT, { metalness: 0.6, roughness: 0.35 });
+  add(g, mesh(cyl(0.28, 0.34, 0.1, 12), gold, 0, 0.05));
+  add(g, mesh(cyl(0.05, 0.08, 1.5, 8), gold, 0, 0.8));
+  for (const y of [0.35, 0.9, 1.4]) add(g, mesh(ball(0.08, 10, 8), gold, 0, y));
+  const arm = mesh(new THREE.TorusGeometry(0.32, 0.03, 6, 16, Math.PI), gold, 0, 1.55); arm.rotation.z = Math.PI; g.add(arm);
+  for (const x of [-0.32, 0, 0.32]) {
+    add(g, mesh(cyl(0.07, 0.05, 0.06, 8), gold, x, x ? 1.58 : 1.6));
+    const h = x ? 0.28 : 0.36; add(g, mesh(cyl(0.04, 0.04, h, 8), std(0xf4ecd8), x, 1.62 + h / 2));
+    const f = mesh(ball(0.05, 8, 6), glow(0xffb040, 2), x, 1.68 + h); f.scale.y = 1.7; g.add(f);
+  }
+  return g;
+}
+function grandClock() {
+  const g = new THREE.Group(), wd = std(DARKWOOD, { roughness: 0.55 }), gold = std(GILT, { metalness: 0.6, roughness: 0.35 });
+  add(g, mesh(box(0.8, 0.3, 0.5), wd, 0, 0.15));
+  add(g, mesh(box(0.62, 1.5, 0.42), wd, 0, 1.05));
+  add(g, mesh(box(0.34, 0.9, 0.02), std(0x1a1030), 0, 1.0, 0.22));
+  const pend = mesh(cyl(0.012, 0.012, 0.6, 4), gold, 0, 1.15, 0.24); g.add(pend);
+  add(g, mesh(cyl(0.08, 0.08, 0.02, 14), gold, 0, 0.85, 0.24)).rotation.x = Math.PI / 2;
+  add(g, mesh(box(0.8, 0.7, 0.5), wd, 0, 2.15));
+  const face = mesh(cyl(0.26, 0.26, 0.03, 24), std(0xf0e6c8), 0, 2.15, 0.26); face.rotation.x = Math.PI / 2; g.add(face);
+  const ring = mesh(new THREE.TorusGeometry(0.27, 0.03, 6, 24), gold, 0, 2.15, 0.27); g.add(ring);
+  for (const [l, a] of [[0.18, 0.4], [0.13, 2.2]]) { const hnd = mesh(box(0.02, l, 0.01), std(0x1a1030), Math.sin(a) * l / 2, 2.15 + Math.cos(a) * l / 2, 0.29); hnd.rotation.z = -a; g.add(hnd); }
+  const crown = mesh(new THREE.ConeGeometry(0.5, 0.35, 4), wd, 0, 2.68); crown.rotation.y = Math.PI / 4; crown.scale.z = 0.6; g.add(crown);
+  add(g, mesh(ball(0.06, 8, 6), gold, 0, 2.9));
+  return g;
+}
+function armchair() {
+  const g = new THREE.Group(), vel = std(VELVET, { roughness: 0.8 }), wd = std(DARKWOOD), gold = std(GILT, { metalness: 0.5 });
+  for (const [x, z] of [[-0.38, -0.3], [0.38, -0.3], [-0.38, 0.3], [0.38, 0.3]]) add(g, mesh(cyl(0.04, 0.03, 0.32, 6), wd, x, 0.16, z));
+  add(g, mesh(roundedBox(0.95, 0.22, 0.75), vel, 0, 0.42));
+  add(g, mesh(roundedBox(0.95, 0.9, 0.2), vel, 0, 0.9, -0.3));
+  for (const x of [-0.5, 0.5]) add(g, mesh(roundedBox(0.16, 0.3, 0.75), vel, x, 0.62));
+  const top = mesh(cyl(0.48, 0.48, 0.2, 16, 1, false, 0, Math.PI), vel, 0, 1.34, -0.3); top.rotation.set(Math.PI / 2, Math.PI / 2, 0); top.scale.set(1, 1, 0.6); g.add(top);
+  for (const [x, y] of [[-0.3, 1.05], [0.3, 1.05], [0, 1.25], [-0.3, 0.75], [0.3, 0.75]]) add(g, mesh(ball(0.03, 6, 4), gold, x, y, -0.19));
+  return g;
+}
+function bookshelf() {
+  const g = new THREE.Group(), wd = std(DARKWOOD, { roughness: 0.6 });
+  add(g, mesh(box(1.3, 2.2, 0.08), wd, 0, 1.1, -0.2));
+  for (const x of [-0.62, 0.62]) add(g, mesh(box(0.08, 2.2, 0.45), wd, x, 1.1));
+  const cols = [0x8a2a3a, 0x2a4a8a, 0x3a7a4a, 0xa87a2a, 0x5a2a7a];
+  for (let r = 0; r < 4; r++) {
+    add(g, mesh(box(1.24, 0.06, 0.45), wd, 0, 0.05 + r * 0.55));
+    let x = -0.55;
+    while (x < 0.5) { const w = 0.07 + Math.random() * 0.06, h = 0.32 + Math.random() * 0.14; const b = mesh(box(w, h, 0.32), std(cols[Math.floor(Math.random() * cols.length)], { roughness: 0.7 }), x + w / 2, 0.08 + r * 0.55 + h / 2, 0.02); if (Math.random() < 0.12) b.rotation.z = 0.25; g.add(b); x += w + 0.01; }
+  }
+  add(g, mesh(box(1.4, 0.12, 0.5), wd, 0, 2.26));
+  add(g, mesh(cyl(0.05, 0.05, 0.12, 8), std(0xf4ecd8), 0.35, 2.38)); add(g, mesh(ball(0.035, 6, 4), glow(0xffb040, 2), 0.35, 2.47));
+  return g;
+}
+const roundedBox = (w, h, d) => { const geo = new THREE.SphereGeometry(0.5, 16, 10); geo.scale(w, h, d); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1.25; p.setXYZ(i, THREE.MathUtils.clamp(p.getX(i) * k, -w / 2, w / 2), THREE.MathUtils.clamp(p.getY(i) * k, -h / 2, h / 2), THREE.MathUtils.clamp(p.getZ(i) * k, -d / 2, d / 2)); } geo.computeVertexNormals(); return geo; }; // soft cushion
+
 // which props each world uses (weights by repetition)
 const SETS = {
   Meadow:  [ruinArch, signpost, crate, mushroomCluster, () => banner(0x3a8ae8, emblemStar(0xffe066))],
@@ -422,12 +519,13 @@ const SETS = {
   Ruins:   [ruinTemple, ruinTemple, crystalShrine, runeObelisk, brokenColumn, () => crystals([0x60d0ff, 0x8a7aff, 0xc0f0ff])],
   Reef:    [() => coral(0xff7a5a), () => coral(0xb070e0), () => coral(0xffb04a), kelp, kelp, anemone, giantClam, starfishShell],
   Void:    [() => crystals([0xa060ff, 0xff70e0, 0x7040ff]), obsidianSpires],
-  City:    [neonSign, () => neonSign(0x5af0ff), antenna, waterTank],
+  Haunted: [candelabra, candelabra, grandClock, armchair, bookshelf],
+  City:    [neonSign, () => neonSign(0x5af0ff), antenna, waterTank, acUnit, stairHut],
   Cave:    [() => crystals([0x5ad8ff, 0xb070ff, 0x8ae8ff]), () => crystals([0x6ac8ff, 0xd080ff]), stalagmite, glowShrooms],
   Volcano: [obsidianSpires, obsidianSpires, lavaBrazier, brokenColumn, () => banner(0xc8301a, emblemFlame(0xffa020))],
 };
 // rough footprint radius of each builder for spacing
-const R = new Map([[ruinArch, 1.4], [torii, 1.5], [blossomTree, 1.2], [palm, 1.1]]);
+const R = new Map([[ruinArch, 1.4], [torii, 1.5], [blossomTree, 1.2], [palm, 1.1], [bookshelf, 0.9], [armchair, 0.8], [neonSign, 1.2], [waterTank, 0.9], [stairHut, 0.9]]);
 
 // painterly vertical shading on a whole prop: cool and darker at the foot, warm and bright at the top,
 // baked into vertex colours (materials multiply by them)

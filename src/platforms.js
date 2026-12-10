@@ -52,12 +52,19 @@ export const GROUND_BOTTOM = -16;
 
 export function buildPlatforms(scene, solids, th, DEPTH) {
   const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
-  const matDirt = new THREE.MeshStandardMaterial({ color: th.dirt, roughness: 0.9 });
+  const matDirt = new THREE.MeshStandardMaterial({ color: th.dirt, roughness: 0.9, vertexColors: true });
   const matStrata = new THREE.MeshStandardMaterial({ color: shade(th.dirt, 0.82), roughness: 0.95 });
   const matUnder = new THREE.MeshStandardMaterial({ color: th.under, roughness: 1, emissive: th.underGlow || 0 });
   const matGrass = new THREE.MeshStandardMaterial({ color: th.grass, roughness: 0.7 });
   const matDrip = new THREE.MeshStandardMaterial({ color: th.drip, roughness: 0.6, emissive: th.dripGlow || 0 });
   const matPebble = new THREE.MeshStandardMaterial({ color: th.under, roughness: 0.9 });
+  const WIN_WARM = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffb84a, emissiveIntensity: 0.85 });
+  const WIN_FRAME = new THREE.MeshStandardMaterial({ color: 0x1e1c40, roughness: 0.5, metalness: 0.3 });
+  const matPilaster = new THREE.MeshStandardMaterial({ color: shade(th.dirt, 1.25), roughness: 0.75 });
+  const matCornice = new THREE.MeshStandardMaterial({ color: shade(th.dirt, 1.45), roughness: 0.6 });
+  const NEON_P = new THREE.MeshBasicMaterial({ color: 0xff6ae6 }), NEON_C = new THREE.MeshBasicMaterial({ color: 0x6af4ff });
+  const matGilt = new THREE.MeshStandardMaterial({ color: 0xc89a3a, metalness: 0.55, roughness: 0.35, emissive: 0x3a2400 });
+  const matPanel = new THREE.MeshStandardMaterial({ color: shade(th.dirt, 1.18), roughness: 0.7 }), matPanelIn = new THREE.MeshStandardMaterial({ color: shade(th.dirt, 0.85), roughness: 0.8 });
   const WIN_PINK = new THREE.MeshStandardMaterial({ color: 0xff8ae6, emissive: 0xff4ad8, emissiveIntensity: 0.9 });
   const WIN_CYAN = new THREE.MeshStandardMaterial({ color: 0x8af6ff, emissive: 0x3ad8ff, emissiveIntensity: 0.8 });
   const WIN_DARK = new THREE.MeshStandardMaterial({ color: 0x1a1a44, roughness: 0.3, metalness: 0.4 });
@@ -65,7 +72,13 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   function block(s, d, z, opts = {}) {
     const g = new THREE.Group();
     const top = s.h, bottom = opts.deep ? GROUND_BOTTOM - s.y : 0, H = top - bottom;
-    const body = new THREE.Mesh(roundBox(s.w, H, d, 0.3), matDirt);
+    const bodyGeo = roundBox(s.w, H, d, 0.3);
+    { // painted depth: full colour under the lip, darkening and cooling toward the bottom; a warm rim just under the cap
+      const p = bodyGeo.attributes.position, c = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) { const dy = H - p.getY(i), k = Math.max(0.5, 1 - dy * 0.09), rim = dy < 0.5 ? 0.08 * (1 - dy / 0.5) : 0; c.set([k + rim, k + rim * 0.8, k * 1.04 + rim * 0.5], i * 3); }
+      bodyGeo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    }
+    const body = new THREE.Mesh(bodyGeo, matDirt);
     body.position.y = bottom; body.castShadow = body.receiveShadow = true; g.add(body);
     const capH = Math.min(0.55, s.h * 0.45);
     const cap = new THREE.Mesh(roundBox(s.w + 0.24, capH, d + 0.24, 0.22), matGrass);
@@ -73,27 +86,48 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
 
     // one continuous overhanging lip whose lower edge scallops into soft drips (front + both ends)
     const yb = top - capH + 0.12, long = th.dripGlow ? 0.9 : 0.5;
-    if (opts.front !== false) {
+    const trimmed = th.key === 'city' || th.key === 'haunt';
+    if (trimmed && opts.front !== false) {
+      const cor = new THREE.Mesh(roundBox(s.w + 0.36, 0.26, 0.4, 0.06), th.key === 'city' ? matCornice : matGilt);
+      cor.position.set(-0.18, top - capH - 0.2, d / 2 - 0.12); cor.castShadow = true; g.add(cor);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.2, 0.07, 0.06), th.key === 'city' ? (hash(s.x, s.w, 1.7) < 0.5 ? NEON_P : NEON_C) : matGilt);
+      strip.position.set(s.w / 2, top - capH - 0.36, d / 2 + 0.3); g.add(strip);
+    }
+    if (opts.front !== false && !trimmed) {
       const m = new THREE.Mesh(dripSkirt(s.w + 0.24, long), matDrip);
       m.position.set(-0.12, yb, d / 2 + 0.07); m.castShadow = true; g.add(m);
     }
-    if (opts.sides !== false && opts.deep) for (const [ex, ry] of [[-0.13, -Math.PI / 2], [s.w + 0.13, Math.PI / 2]]) {
+    if (opts.sides !== false && opts.deep && !trimmed) for (const [ex, ry] of [[-0.13, -Math.PI / 2], [s.w + 0.13, Math.PI / 2]]) {
       const m = new THREE.Mesh(dripSkirt(d + 0.24, long), matDrip);
       m.rotation.y = ry; m.position.set(ex, yb, ry < 0 ? -(d + 0.24) / 2 : (d + 0.24) / 2); g.add(m);
     }
 
-    // city: the front face is a building facade, rows of lit windows (pink / cyan / dark) with sills
+    // city: the front face is a building facade: pilasters between bays, framed windows with mullions, floor ledges
     if (th.key === 'city' && opts.front !== false && H > 1.4 && s.w >= 2) {
-      const lit = [[], [], []], sills = [];
-      for (let y = top - capH - 1.1, row = 0; y > bottom + 0.5 && row < 7; y -= 1.3, row++)
-        for (let x = 0.7; x < s.w - 0.6; x += 1.05) {
-          const k = brnd(), i = k < 0.38 ? 0 : k < 0.7 ? 1 : 2;
-          lit[i].push([V(x, y, d / 2 + 0.01), V(0.55, 0.7, 0.05)]);
-          sills.push([V(x, y - 0.42, d / 2 + 0.04), V(0.7, 0.08, 0.1)]);
+      const frames = [], panes = [[], [], [], []], bars = [], ledges = [], pil = [];
+      const bays = Math.max(1, Math.round(s.w / 3.4)), bw = s.w / bays;
+      for (let i = 0; i <= bays; i++) pil.push([V(Math.min(s.w - 0.15, Math.max(0.15, i * bw)), (top - capH + bottom) / 2, d / 2 + 0.06), V(0.3, top - capH - bottom, 0.14)]);
+      for (let y = top - capH - 1.25, row = 0; y > bottom + 0.6 && row < 6; y -= 1.5, row++) {
+        ledges.push([V(s.w / 2, y - 0.62, d / 2 + 0.05), V(s.w, 0.1, 0.12)]);
+        for (let i = 0; i < bays; i++) for (let j = 0; j < 2; j++) {
+          const x = i * bw + bw * (j ? 0.7 : 0.3); if (x < 0.5 || x > s.w - 0.5) continue;
+          const k = brnd(), t = k < 0.3 ? 0 : k < 0.5 ? 1 : k < 0.62 ? 2 : 3;
+          frames.push([V(x, y, d / 2 + 0.02), V(0.78, 0.95, 0.06)]);
+          panes[t].push([V(x, y, d / 2 + 0.06), V(0.6, 0.78, 0.04)]);
+          bars.push([V(x, y, d / 2 + 0.085), V(0.05, 0.78, 0.03)], [V(x, y + 0.05, d / 2 + 0.085), V(0.6, 0.04, 0.03)]);
         }
-      const wm = [WIN_PINK, WIN_CYAN, WIN_DARK];
-      lit.forEach((l, i) => { if (l.length) g.add(instanced(wm[i], l, unitBox)); });
-      if (sills.length) g.add(instanced(matStrata, sills, unitBox));
+      }
+      const add = (m, l) => { if (l.length) g.add(instanced(m, l, unitBox)); };
+      add(WIN_FRAME, frames); [WIN_WARM, WIN_PINK, WIN_CYAN, WIN_DARK].forEach((m, i) => add(m, panes[i])); add(WIN_FRAME, bars); add(matPilaster, pil); add(matPilaster, ledges);
+    } else if (th.key === 'haunt' && opts.front !== false && H > 1.4 && s.w >= 2) {
+      // haunted hall: raised wainscot panels with a gilded rail
+      const pan = [], inner = [], rail = [];
+      const n = Math.max(1, Math.round(s.w / 1.6)), pw = s.w / n;
+      for (let y = top - capH - 0.95, row = 0; y > bottom + 0.5 && row < 4; y -= 1.4, row++) {
+        rail.push([V(s.w / 2, y + 0.62, d / 2 + 0.04), V(s.w, 0.07, 0.08)]);
+        for (let i = 0; i < n; i++) { pan.push([V((i + 0.5) * pw, y, d / 2 + 0.03), V(pw - 0.25, 1.0, 0.06)]); inner.push([V((i + 0.5) * pw, y, d / 2 + 0.07), V(pw - 0.55, 0.7, 0.04)]); }
+      }
+      if (pan.length) { g.add(instanced(matPanel, pan, unitBox)); g.add(instanced(matPanelIn, inner, unitBox)); g.add(instanced(matGilt, rail, unitBox)); }
     } else
     // wavy strata bands across the front face (and pebbles between them)
     if (opts.front !== false && H > 1.4 && s.w >= 3) {
@@ -186,7 +220,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     cap.position.set(-0.07, s.h - 0.3, 0); cap.castShadow = cap.receiveShadow = true; g.add(cap);
     // moss: soft textured mounds along the top and a few hanging over the front lip
     const moss = [];
-    for (let i = 0; i < Math.max(1, Math.round(s.w / 1.6)); i++) if (brnd() < 0.7) {
+    if (th.key !== 'cave' && th.key !== 'haunt') for (let i = 0; i < Math.max(1, Math.round(s.w / 1.6)); i++) if (brnd() < 0.7) {
       const r = 0.16 + brnd() * 0.14, front = brnd() < 0.4;
       moss.push(front ? [V(0.3 + brnd() * (s.w - 0.6), s.h - 0.05, d / 2 + 0.05), V(r * 1.8, r * 0.7, r * 0.5)]
                       : [V(0.3 + brnd() * (s.w - 0.6), s.h + 0.02, (brnd() - 0.5) * (d - 0.6)), V(r * 1.8, r * 0.55, r * 1.2)]);
@@ -239,7 +273,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     return g;
   }
   const barkM = M(0x6a4428, { roughness: 0.95 }), ringM = M(0xe0b880, { roughness: 0.8 });
-  // log: grooved bark wrapping a slightly knobbly trunk, ringed end grain, moss on top, a branch stub
+  // log: grooved bark wrapping a slightly knobbly trunk, ringed end grain, a branch stub
   const ctex = (W, H, draw, wrap) => { const c = document.createElement('canvas'); c.width = W; c.height = H; draw(c.getContext('2d'), W, H); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const barkTex = ctex(128, 256, (g, W, H) => {
     g.fillStyle = '#7a4e2c'; g.fillRect(0, 0, W, H);
@@ -259,7 +293,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     g.strokeStyle = 'rgba(110,60,25,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 64); g.lineTo(100, 40); g.stroke(); // drying crack
     g.strokeStyle = '#5a3418'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.stroke(); // bark edge
   });
-  const mossM = M(0x4a9a2c, { roughness: 0.95 }), stubM = M(0x6a4428, { roughness: 0.95 });
+  const stubM = M(0x6a4428, { roughness: 0.95 });
   function logPlat(s, d) {
     const g = new THREE.Group(), r = Math.max(0.34, s.h * 0.75), cy = s.h - r;
     const tex = barkTex.clone(); tex.needsUpdate = true; tex.repeat.set(2, s.w / 1.6);
@@ -272,13 +306,9 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
       const c = new THREE.Mesh(new THREE.CircleGeometry(r, 18), M(0xffffff, { map: ringTex, roughness: 0.85 }));
       c.rotation.y = ex ? Math.PI / 2 : -Math.PI / 2; c.position.set(ex, cy, 0); g.add(c);
     }
-    const moss = []; // soft moss pads along the top, a few drooping over the front
-    for (let x = 0.3; x < s.w - 0.2; x += 0.35 + brnd() * 0.5) if (brnd() < 0.7) moss.push([V(x, cy + r * 0.93, (brnd() - 0.5) * r), V(0.22 + brnd() * 0.12, 0.1, 0.18 + brnd() * 0.1)]);
-    if (moss.length) g.add(instanced(mossM, moss));
-    if (s.w > 2.2) { // broken branch stub on the back with a single leaf
+    if (s.w > 2.2) { // broken branch stub on the back
       const bx = s.w * (0.3 + brnd() * 0.4);
       const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.45, 8), stubM); stub.position.set(bx, cy + r * 0.5, -r * 0.75); stub.rotation.x = -0.9; g.add(stub);
-      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), mossM); lf.scale.set(1.6, 0.3, 0.8); lf.position.set(bx + 0.08, cy + r * 0.75, -r - 0.12); g.add(lf);
     }
     if (brnd() < 0.5) for (let i = 0; i < 2; i++) { // a couple of tiny shelf mushrooms on the front
       const sh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M(i ? 0xf0d8b0 : 0xe8a060)); sh.scale.set(1.3, 0.5, 1);
@@ -321,9 +351,9 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     swamp: ['log', 'wood', 'grass'], snow: ['crystal', 'wood', 'stone'], candy: ['candy', 'cloud', 'grass'], night: ['crystal', 'wood', 'stone'],
     clouds: ['cloud', 'grass', 'wood'], lava: ['girder', 'stone', 'crystal'], blossom: ['wood', 'grass', 'cloud'], void: ['crystal', 'girder', 'stone'],
     reef: ['stone', 'crystal', 'wood'], grave: ['wood', 'stone', 'crystal'], ruins: ['stone', 'cloud', 'grass'],
-    city: ['girder', 'crystal', 'stone'], cave: ['crystal', 'stone', 'log'] };
+    city: ['girder', 'crystal', 'stone'], cave: ['crystal', 'stone', 'log'], haunt: ['wood', 'stone', 'crystal'] };
   const mix = MIX[th.key] || ['grass', 'wood', 'stone'];
-  const CRYS = { snow: 0x9ae0ff, night: 0x8a7aff, lava: 0xff8a3a, void: 0xc070ff, reef: 0x5af0d0, grave: 0x7affb0, city: 0xff5ad8, cave: 0x5ad8ff };
+  const CRYS = { snow: 0x9ae0ff, night: 0x8a7aff, lava: 0xff8a3a, void: 0xc070ff, reef: 0x5af0d0, grave: 0x7affb0, city: 0xff5ad8, cave: 0x5ad8ff, haunt: 0xb070ff };
   function styled(s, d) {
     const k = mix[Math.floor(hash(s.x * 0.37, s.y * 1.7, s.w) * mix.length) % mix.length];
     if (k === 'grass') return null;
@@ -336,21 +366,21 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   for (const s of solids) {
     if (s.hidden || s.custom) continue;
     if (s.spring) { s.mesh = springPad(s); continue; }
-    if (s.stone) { s.mesh = stoneBlock(s, s.y <= -1.9 ? DEPTH : 2.4); continue; }
+    if (s.stone && th.key !== 'city') { s.mesh = stoneBlock(s, s.y <= -1.9 ? DEPTH : 2.4); continue; }
     const d = s.oneWay ? 2.2 : s.moving ? 2.4 : DEPTH;
     // floating pads and movers mix materials; some raised ground pillars become stone columns
     if ((s.oneWay || s.moving) && !s.crumble && !s.blink && !s.spring) {
       const m = styled(s, d);
       if (m) { s.mesh = m; continue; }
     }
-    if (!s.oneWay && !s.moving && s.y <= -1.9 && !th.allStone && ((s.h > 3 && s.w < 4.5 && hash(s.x, s.h, 3.1) < 0.45) || (s.h > 6 && s.w < 14 && hash(s.x, s.w, 7.3) < 0.5))) { s.mesh = stoneBlock(s, DEPTH); continue; }
+    if (!s.oneWay && !s.moving && s.y <= -1.9 && !th.allStone && th.key !== 'city' && ((s.h > 3 && s.w < 4.5 && hash(s.x, s.h, 3.1) < 0.45) || (s.h > 6 && s.w < 14 && hash(s.x, s.w, 7.3) < 0.5))) { s.mesh = stoneBlock(s, DEPTH); continue; }
     const supported = solids.some(t => t !== s && !t.hidden && Math.abs(t.y + t.h - s.y) < 0.01 && t.x < s.x + s.w && t.x + t.w > s.x);
     s.mesh = block(s, d, 0, { deep: isGround(s), under: !isGround(s) && !supported && s.h <= 3 });
   }
 
   // back terraces: deep earth behind each ground section, a step lower, so trees have a home
   const terraces = [];
-  const TD = 9, tz = -DEPTH / 2 - TD / 2 - 0.5;
+  const TD = 9, tz = -DEPTH / 2 - TD / 2 + 0.15; // front edge tucked under the playfield's grass lip: no seam
   for (const s of solids) {
     if (s.hidden || s.custom || !isGround(s) || s.w < 4) continue;
     // flush with the playfield (a hair lower to avoid z-fighting) so the ground reads as one deep slab

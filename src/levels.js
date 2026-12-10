@@ -35,10 +35,12 @@ export const THEMES = {
     trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xc080ff, tint: 0xa8a0e0 },
   reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.6, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },
-  city:   { label: 'City', skyImg: 'sky-city.webp', skyK: 0.78, bg: 0x1a1a5a, fog: 0x2c2a88, sky: 0xffffff, grass: 0x6a62d8, drip: 0x4a44b8, dripGlow: 0xff4ad8, dirt: 0x3a3a86, under: 0x221f52, underGlow: 0x3a1060, sun: 0xd0c0ff, sunI: 1.05, hemiS: 0x8a80ff, hemiG: 0x2a1050, hemiI: 0.8,
+  city:   { label: 'City', skyImg: 'sky-city.webp', skyK: 0.6, bg: 0x1a1a5a, fog: 0x2c2a88, sky: 0xffffff, grass: 0x6a62d8, drip: 0x4a44b8, dripGlow: 0xff4ad8, dirt: 0x3a3a86, under: 0x221f52, underGlow: 0x3a1060, sun: 0xd0c0ff, sunI: 1.05, hemiS: 0x8a80ff, hemiG: 0x2a1050, hemiI: 0.8,
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: null, tint: 0x9a90e8 },
-  cave:   { label: 'Cave', skyImg: 'sky-cave.webp', skyK: 0.9, bg: 0x0e2050, fog: 0x1a3a80, sky: 0xffffff, grass: 0x3fae94, drip: 0x2c8a7a, dirt: 0x4a5aa0, under: 0x2a3066, underGlow: 0x1a3090, sun: 0xa8d8ff, sunI: 1.05, hemiS: 0x80b8ff, hemiG: 0x101a48, hemiI: 0.85,
+  cave:   { label: 'Cave', skyImg: 'sky-cave.webp', skyK: 0.66, bg: 0x0e2050, fog: 0x1a3a80, sky: 0xffffff, grass: 0x3fae94, drip: 0x2c8a7a, dirt: 0x4a5aa0, under: 0x2a3066, underGlow: 0x1a3090, sun: 0xa8d8ff, sunI: 1.05, hemiS: 0x80b8ff, hemiG: 0x101a48, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: true, rocks: true, flower: null, tint: 0x8aa8e8 },
+  haunt:  { label: 'Haunted', skyImg: 'sky-haunt.webp', skyK: 0.62, bg: 0x1a1448, fog: 0x241a5a, sky: 0xffffff, grass: 0x8a2470, drip: 0xb8963a, dirt: 0x3e3470, under: 0x241c48, sun: 0xffc890, sunI: 0.95, hemiS: 0x8a7ae0, hemiG: 0x2a1640, hemiI: 0.8,
+    trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: null, tint: 0x9a88d8, interior: true },
 };
 for (const k in THEMES) THEMES[k].key = k;
 
@@ -88,6 +90,7 @@ const STYLES = {
   void:   { foes: 'void', deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.15 },
   city:   { foes: 'city', deck: {} },
   cave:   { foes: 'cave', deck: {}, stone: true },
+  haunt:  { foes: 'haunt', deck: {}, stone: true },
   lava:   { foes: 'lava', deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
 // each world's enemy roster: ground patrollers and flyers
@@ -109,6 +112,7 @@ const FOES = {
   ruins:  { ground: ['golem', 'slime'], air: ['crow', 'ghost'] },
   city:   { ground: ['golem', 'walker'], air: ['bat', 'ghost'] },
   cave:   { ground: ['slime', 'golem'], air: ['bat', 'bat'] },
+  haunt:  { ground: ['walker', 'golem'], air: ['ghost', 'ghost', 'bat'] },
 };// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
 const EASY = new Set(['vent', 'orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
@@ -116,7 +120,7 @@ function generate(n, style, plan) {
   let s = n * 7919 + 13;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const pick = (a, b) => a + r() * (b - a);
-  const diff = Math.min(1, 0.12 + 0.88 * (n - 1) / 33); // 34 levels: a steady curve
+  const diff = Math.min(1, 0.12 + 0.88 * (n - 1) / 35); // 36 levels: a steady curve
   const solids = [[-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
   const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [], zones = [], gems = [], rocks = [];
   const powers = plan.powers || ['double'];
@@ -336,12 +340,13 @@ function generate(n, style, plan) {
       const gx0 = x - 0.5; solids.push([gx0, top + H + 1.2, 2, 0.6, 'oneway']); gems.push([gx0 + 1, top + H + 2.6]);
       x += W + 2 + 3.5; top = top + H;
     },
-    // cave: a long low stone ceiling; two bricks in it hide the way up to a secret room on the roof
+    // cave: a long low stone ceiling; a narrow skylight (reached from a ledge) leads up to a secret on the roof
     cave(d) {
       const L = 18 + Math.round(d * 6), ch = top + 3.6, hole = x + 6 + Math.floor(r() * (L - 12));
       ground(x, L, top);
-      solids.push([x, ch, hole - x, 2, 'stone'], [hole, ch, 1, 1, 'brick', 0], [hole, ch + 1, 1, 1, 'brick', 'coin'], [hole + 1, ch, x + L - hole - 1, 2, 'stone']);
-      for (let i = 0; i < 5; i++) coins.push([hole + 2 + i * 1.2, ch + 3]);
+      solids.push([x, ch, hole - x, 1.4, 'stone'], [hole + 1.8, ch, x + L - hole - 1.8, 1.4, 'stone']); // open skylight: hop up through it
+      solids.push([hole + 0.1, top + 1.7, 1.6, 0.5, 'oneway']); coins.push([hole + 0.9, ch + 1]);
+      for (let i = 0; i < 5; i++) coins.push([hole + 2.8 + i * 1.2, ch + 3]);
       gems.push([x + L - 1.5, ch + 3.2]);
       coins.push([hole + 0.5, top + 1.8]);
       const g = FOES[style.foes]?.ground || ['walker'];
@@ -538,6 +543,8 @@ const PLANS = [
   ['Skyline Sprint', 'city', { powers: ['speed', 'glide'], script: ['speedway', 'mover', 'dash', 'blink', 'bricks', 'lift', 'speedway', 'spring', 'gauntlet'] }],
   ['Crystal Caverns', 'cave', { powers: ['fire', 'mini'], script: ['cave', 'rockfall', 'iceVault', 'pillars', 'tunnelMini', 'crumble', 'secretSky', 'rockfall', 'climb'] }],
   ['Geode Depths', 'cave', { powers: ['double', 'shield'], script: ['bricks', 'rockfall', 'chimney', 'cave', 'spikes', 'lift', 'switchBridge', 'crumble', 'rockfall', 'gauntlet'] }],
+  ['Haunted Halls', 'haunt', { powers: ['fire', 'glide'], script: ['bricks', 'rockfall', 'switchBridge', 'secretSky', 'blink', 'cave', 'islands', 'gauntlet', 'rockfall', 'lift'] }],
+  ['Phantom Gallery', 'haunt', { powers: ['copter', 'mini'], script: ['crumble', 'tunnelMini', 'rockfall', 'chimney', 'mover', 'iceVault', 'blink', 'rockfall', 'climb', 'gauntlet'] }],
   ['Sky Ruins', 'ruins', { powers: ['copter', 'glide'], script: ['spinner', 'portal', 'vent', 'mover', 'switchBridge', 'orbit', 'secretSky', 'spring', 'crumble'] }],
   ['Last Light', 'ruins', { powers: ['copter', 'star', 'double'], script: ['portal', 'spinner', 'orbit', 'switchBridge', 'blink', 'mover', 'secretSky', 'spring', 'crumble', 'dash', 'vent', 'gauntlet'] }],
 ];

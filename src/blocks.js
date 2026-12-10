@@ -1,5 +1,5 @@
 // Interactive blocks and collectibles, the toy box of every level:
-//  brick   [x,y,1,1,'brick']        head-bump or ground-pound to smash (coins can hide inside: p = 'coin')
+//  brick   [x,y,1,1,'brick']        solid and unbreakable; head-bump it and a hidden coin pops out (p = 'coin'), then it turns empty
 //  prize   [x,y,1,1,'prize', item]   lantern block: bump it and a coin or power-up pops out the top
 //  hidden  [x,y,1,1,'hidden', item]  invisible until you jump into it from below
 //  swA/swB [x,y,w,h,'swA'|'swB']     switch blocks: A is solid until the switch is pressed, B only while it is
@@ -51,6 +51,7 @@ const USED_TEX = canvasTex((g, S) => {
   g.fillStyle = r; g.fillRect(0, 0, S, S);
   bevel(g, 0, 0, S, S, 16, '#d6a36a', '#5a3818');
   bevel(g, 40, 40, S - 80, S - 80, 8, '#6a4420', '#c89460');
+  g.save(); g.globalAlpha = 0.35; drawEmblem(g, S, '#5a3818'); g.restore(); // faded, emptied emblem
   rivets(g, S, '#5a3818', '#c8955a'); grain(g, S, 1400, 0.07);
 }, 256);
 const BRICK_TEX = canvasTex((g, S) => {
@@ -269,7 +270,11 @@ export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
   }
   function bumpBlock(s, b) {
     s.bump = 0.18;
-    if (s.kind === 'brick') { if (b.h < 1.2 && !s.p) { sfx('bump'); return; } smash(s); return; }
+    if (s.kind === 'brick') { // bricks never break: they wobble, knock out foes on top, and give up any hidden coin once
+      sfx('bump'); fx.dust(s.x + s.w / 2, s.y, 4, 1.5, 0xd0603a); enemies.smash?.(s.x + s.w / 2, s.y + s.h + 0.3, 0.9);
+      if (s.p && !s.used) { s.used = true; s.mesh.traverse(o => { if (o.isMesh) o.material = usedM; }); release(s, s.p); }
+      return;
+    }
     if ((s.kind === 'prize' || s.kind === 'hidden') && !s.used) {
       s.used = true; s.mesh.traverse(o => { if (o.isMesh) o.material = usedM; }); release(s, s.p); sfx('bump');
       enemies.smash?.(s.x + s.w / 2, s.y + s.h + 0.3, 0.9);
@@ -300,8 +305,7 @@ export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
       if (pc.events.includes('poundland')) {
         api.pounded = true;
         const under = list.filter(s => !s.off && (s.kind === 'brick' || s.kind === 'prize') && Math.abs(s.y + s.h - b.y) < 0.06 && b.x + b.w > s.x && b.x < s.x + s.w);
-        if (under.some(s => s.kind === 'brick')) { for (const s of under) s.kind === 'brick' ? smash(s) : bumpBlock(s, b); b.grounded = false; pc.pound = 'fall'; }
-        else for (const s of under) bumpBlock(s, b);
+        for (const s of under) bumpBlock(s, b);
       }
       const g = b.grounded && b.ground;
       if (g && g.kind === 'switch' && switchT <= 0) {

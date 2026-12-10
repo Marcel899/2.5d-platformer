@@ -39,7 +39,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
 
   // rockfall: things hanging under an overhang shake loose when you pass below, drop, shatter and regrow.
   // Each world drops its own thing: crystal shards in caves, icicles on snow, neon crates in the city, rock elsewhere.
-  const FALL = TH.key === 'cave' ? 'crystal' : TH.key === 'city' ? 'crate' : TH.key === 'snow' ? 'icicle' : 'rock';
+  const FALL = TH.key === 'cave' ? 'crystal' : TH.key === 'city' ? 'crate' : TH.key === 'snow' ? 'icicle' : TH.key === 'haunt' ? 'chandelier' : 'rock';
   const rockM = new THREE.MeshStandardMaterial({ color: TH.under || 0x6a6070, roughness: 0.9, flatShading: true, vertexColors: true });
   function shadeDown(geo, top, bot) { // painted shading: lit near the ceiling, darker toward the point
     const p = geo.attributes.position, c = new Float32Array(p.count * 3), ys = [];
@@ -50,7 +50,20 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
   }
   function makeFaller() {
     const g = new THREE.Group();
-    if (FALL === 'crate') {
+    if (FALL === 'chandelier') { // gilded ring of candles on a chain
+      const gold = new THREE.MeshStandardMaterial({ color: 0xc89a3a, metalness: 0.6, roughness: 0.3 });
+      for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 4, 8), gold); l.position.y = -0.05 - i * 0.09; l.rotation.y = i * Math.PI / 2; g.add(l); }
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.5, 8), gold); stem.position.y = -0.6; g.add(stem);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 8, 28), gold); ring.rotation.x = Math.PI / 2; ring.position.y = -0.85; g.add(ring);
+      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), gold); bowl.position.y = -0.92; g.add(bowl);
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.5;
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 5), gold); arm.position.set(x / 2, -0.85, z / 2); arm.rotation.set(0, -a, Math.PI / 2); g.add(arm);
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 6), new THREE.MeshStandardMaterial({ color: 0xf4ecd8 })); c.position.set(x, -0.72, z); g.add(c);
+        const f = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffc050 })); f.scale.y = 1.7; f.position.set(x, -0.58, z); g.add(f);
+      }
+      for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), new THREE.MeshStandardMaterial({ color: 0xd8c8ff, emissive: 0x8a70ff, emissiveIntensity: 0.4 })); const a = (i + 0.5) / 6 * Math.PI * 2; d.position.set(Math.cos(a) * 0.45, -1.0, Math.sin(a) * 0.45); d.scale.y = 1.8; g.add(d); }
+    } else if (FALL === 'crate') {
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshStandardMaterial({ color: 0x4a3a8a, roughness: 0.55, metalness: 0.3 }));
       box.position.y = -0.55; g.add(box);
       const trimM = new THREE.MeshStandardMaterial({ color: 0xff4ad8, emissive: 0xff4ad8, emissiveIntensity: 0.9 });
@@ -278,7 +291,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
           k.vy = Math.max(-26, k.vy - 42 * dt); k.cy += k.vy * dt;
           if (k.cy - 1.1 <= k.gy) { // shatter on the floor
             k.state = 'gone'; k.t = 2.6; k.m.visible = false; sfx('brick');
-            const col = FALL === 'crystal' ? 0x8ae0ff : FALL === 'icicle' ? 0xe0f6ff : FALL === 'crate' ? 0xff6ae0 : 0x8a8090;
+            const col = FALL === 'chandelier' ? 0xffc050 : FALL === 'crystal' ? 0x8ae0ff : FALL === 'icicle' ? 0xe0f6ff : FALL === 'crate' ? 0xff6ae0 : 0x8a8090;
             fx.dust(k.x, k.gy + 0.2, 12, 3, col); fx.ring(k.x, k.gy + 0.1, col, 1.8);
             if (FALL === 'crystal' || FALL === 'crate') fx.sparkle(k.x, k.gy + 0.6, 10, col);
           }
