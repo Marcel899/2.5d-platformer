@@ -28,7 +28,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
           <span class="thumb" style="background-image:url(${art(lv)})"><b>${wl(i)}</b>${prog[i] ? `<i class="ok">${IC.check}</i>` : ''}${i === current ? '<i class="here">Playing</i>' : ''}</span>
           <span class="nm">${lv.name}</span><span class="meta"><em>${t.label}</em></span><span class="meta m2"><span class="st">${IC.star.repeat(st)}${IC.starOff.repeat(3 - st)}</span><span class="gd">${IC.sun.repeat(gemsOf(i))}${IC.sunOff.repeat(3 - gemsOf(i))}</span></span></button>`;
       }).join('')}</div>
-      <aside class="pv"><div class="big"></div><div class="info"><small class="wl"></small><h2></h2><div class="bst"></div><div class="row"><span class="btm"></span><span class="cn"></span><span class="sn"></span></div>
+      <aside class="pv"><div class="big"></div><div class="info"><small class="wl"></small><h2></h2><div class="bst"></div><small class="lbl">Coins</small><div class="bar"><i></i><b></b></div><small class="lbl">Sun coins</small><div class="suns"></div><div class="row"><span class="btm"></span></div>
         <button class="play">${GL.play} Play</button></div></aside></div>
       <footer>Arrow keys choose · Enter play · Esc close</footer></div>`;
     showSign(sel);
@@ -41,8 +41,10 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     root.querySelector('.pv h2').textContent = lv.name;
     root.querySelector('.bst').innerHTML = [0, 1, 2].map(k => k < st ? IC.star : IC.starOff).join('');
     root.querySelector('.btm').innerHTML = IC.clock + (best(i) ? ' Best ' + fmt(best(i)) : ' No time yet');
-    root.querySelector('.cn').innerHTML = IC.coin + (p ? ` ${p.coins}/${p.total}` : ' Not cleared');
-    root.querySelector('.sn').innerHTML = `${IC.sun} ${gemsOf(i)}/3`;
+    const pct = p ? Math.round(100 * p.coins / p.total) : 0;
+    root.querySelector('.bar i').style.width = Math.max(pct, p ? 8 : 0) + '%';
+    root.querySelector('.bar b').textContent = p ? `${p.coins} / ${p.total}` : 'Not cleared yet';
+    root.querySelector('.suns').innerHTML = [0, 1, 2].map(k => k < gemsOf(i) ? IC.sun : IC.sunOff).join('');
   }
   addEventListener('keydown', e => {
     if (!open) return;
@@ -117,7 +119,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   }
   setp.addEventListener('click', e => {
     const t = e.target.closest('.tg');
-    if (t) { const r = rows.find(r => r[0] === t.dataset.k); r[3](); saveSettings(); t.classList.toggle('on', r[2]()); sfx('coin'); }
+    if (t) { const r = rows.find(r => r[0] === t.dataset.k); r[3](); saveSettings(); t.classList.toggle('on', r[2]()); }
     if (e.target.closest('.reset')) {
       const b = e.target.closest('.reset');
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to erase'; return; }
@@ -149,6 +151,8 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   api.home = () => { home.hidden = false; };
   api.settings = () => { renderSettings(); setp.hidden = false; };
   const base = api.isOpen; api.isOpen = () => base() || !home.hidden || !setp.hidden || !pause.hidden;
+  // one soft click for every UI button
+  document.addEventListener('pointerdown', e => { if (e.target.closest('.btn,.btns button,.tile,.lc,.tg,#menuBtn,#musicBtn,#menu .home,#menu .gear,#menu .close,#menu .play')) sfx('ui'); });
   if (openAtStart) api.home();
   return api;
 }

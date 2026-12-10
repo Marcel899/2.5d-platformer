@@ -224,6 +224,28 @@ body.bigbtn #touch button{width:112px;height:112px}body.bigbtn #touch button[dat
   #menu .info{padding:6px 10px;gap:4px}#menu .pv h2{font-size:18px}#menu .bst .ico{width:24px;height:24px}#menu .pv .row span{font-size:12px}#menu .pv .row .ico{width:20px;height:20px}
   #menu .play{padding:4px;font-size:19px}#menu .cards{grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:8px}#menu .thumb{height:52px}#menu footer{display:none}
 }
+
+/* ---------- polish pass ---------- */
+.bigstars{margin:2px 0 2px;min-height:90px}
+.bigstars span .ico{width:70px;height:70px}.bigstars span:nth-child(2) .ico{width:92px;height:92px;margin-bottom:10px}
+.bigstars span:not(.on) .ico{opacity:.9}
+#done .stats{margin-top:4px}
+body.touchui #menu footer{display:none}
+#menu .pv .suns{display:flex;gap:6px}#menu .pv .suns .ico{width:34px;height:34px}
+#menu .pv .bar{position:relative;height:22px;border-radius:999px;background:#d8cfc0;border:3px solid var(--ink);overflow:hidden;box-shadow:inset 0 3px 0 #0002}
+#menu .pv .bar i{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(#a6f07a,#45c43a 55%,#25901f);box-shadow:inset 0 2px 0 #ffffff80}
+#menu .pv .bar b{position:absolute;inset:0;display:grid;place-items:center;font:700 13px Fredoka;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+#menu .pv .lbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:-4px}
+#menu .bst .ico{width:52px;height:52px}
+#home::after{height:15%;border-top:4px solid var(--ink);background:
+  radial-gradient(circle 13px at 15px 22px,#4fbf3a 96%,#0000) 0 0/30px 40px repeat-x,
+  radial-gradient(circle 9px at 30px 20px,#4fbf3a 96%,#0000) 0 0/46px 40px repeat-x,
+  linear-gradient(#6ad84a 0 8px,#4fbf3a 8px 22px,#0000 22px),
+  repeating-linear-gradient(170deg,#0000 0 26px,#00000014 26px 30px),
+  linear-gradient(#a8683c,#7a4626)}
+#home .hs{transform:translateY(-4%)}
+.lc:focus-visible,.tile:focus-visible,.btn:focus-visible{outline:4px solid #ffc21a;outline-offset:4px}
+@media (max-height:500px),(max-width:600px){.bigstars{min-height:56px}.bigstars span .ico{width:42px;height:42px}.bigstars span:nth-child(2) .ico{width:56px;height:56px}#menu .bst .ico{width:26px;height:26px}#menu .pv .suns .ico{width:22px;height:22px}#menu .pv .bar{height:16px;border-width:2px}#menu .pv .bar b{font-size:10px}#menu .pv .lbl{display:none}}
 /* gloss sits above the button fill but under its text and icons */
 .btn,.btns button,#menu .close,#menu .play,#touch button,.hp,#banner{isolation:isolate}
 .btn::after,.btns button::after,#menu .close::after,#menu .play::after,#touch button::after{z-index:-1}
@@ -239,12 +261,12 @@ body.bigbtn #touch button{width:112px;height:112px}body.bigbtn #touch button[dat
 <div id="menu" class="panel" hidden></div>
 <div id="pause" class="panel" hidden></div>
 <div id="done" class="panel" hidden><div class="card">
-  <div class="bigstars"></div><h1 class="rib"><svg class="ribsvg" viewBox="0 0 400 76" preserveAspectRatio="none"><g stroke="#0e1d52" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke">
+  <h1 class="rib"><svg class="ribsvg" viewBox="0 0 400 76" preserveAspectRatio="none"><g stroke="#0e1d52" stroke-width="4" stroke-linejoin="round" vector-effect="non-scaling-stroke">
 <path d="M4 26h60v44H4l16-22z" fill="#6a2bc0" vector-effect="non-scaling-stroke"/><path d="M396 26h-60v44h60l-16-22z" fill="#6a2bc0" vector-effect="non-scaling-stroke"/>
 <path d="M44 58l20 12V56zM356 58l-20 12V56z" fill="#3e1580" vector-effect="non-scaling-stroke"/>
 <path d="M44 12Q200 0 356 12v46Q200 46 44 58z" fill="url(#rbg)" vector-effect="non-scaling-stroke"/></g>
 <path d="M56 17Q200 6 344 17" fill="none" stroke="#ffd84a" stroke-width="2.5" vector-effect="non-scaling-stroke" opacity=".9"/>
-<defs><linearGradient id="rbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98aff"/><stop offset=".55" stop-color="#9b52f0"/><stop offset="1" stop-color="#6a2bc0"/></linearGradient></defs></svg><span>Level complete!</span></h1><div class="stats"></div>
+<defs><linearGradient id="rbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98aff"/><stop offset=".55" stop-color="#9b52f0"/><stop offset="1" stop-color="#6a2bc0"/></linearGradient></defs></svg><span>Level complete!</span></h1><div class="bigstars"></div><div class="stats"></div>
   <div class="btns"><button class="levels">Levels</button><button class="retry">Replay</button><button class="next primary">Next level ▶</button></div>
 </div></div>
 <div id="help"><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> dash / throw</span><span><kbd>S</kbd> in air: pound</span><span><kbd>S</kbd>+<kbd>Space</kbd> drop</span><span><kbd>R</kbd> respawn</span><span><kbd>N</kbd> music</span><span><kbd>Esc</kbd> pause</span></div>

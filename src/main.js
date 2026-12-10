@@ -429,6 +429,7 @@ const powerBoxes = createPowerBoxes(scene, groundedBoxes, fx);
 const traps = createTraps(scene, solids, LV, fx, TH, sfx);
 const blocks = createBlocks(scene, solids, LV, fx, sfx, enemies);
 if (params.has('x')) window.__dbg = { blocks, body, pc, givePower };
+if (params.has('ui')) window.__menu = menu; // screenshot hook
 
 // ---------- power-ups: one active at a time (shield stacks on top until it blocks a hit)
 const power = { type: null, t: 0, shield: false };
