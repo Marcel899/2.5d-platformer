@@ -1,33 +1,58 @@
-// Cartoon icon set: flat colour fills, thick ink outline, a small highlight. 32x32 viewBox.
-const K = '#2b1d3a';
-const ic = (body, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 32 32" stroke="${K}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`;
-const hl = (d) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="2" opacity=".75"/>`;
+// UI icons. Sprites cut from the reference sheet (assets/ui/*.webp) where one exists; everything
+// else is drawn to match: a glossy orb with a navy outline and a white glyph, or a small item.
+const N = '#0e1d52'; // navy ink
+let uid = 0;
+const spr = (name, cls = '') => `<img class="ico spr ${cls}" src="assets/ui/${name}.webp" alt="" draggable="false">`;
+
+// glossy orb, same build as the sprite buttons: dark rim, coloured body, top shine, white glyph
+const ORB = { blue: ['#5fb0ff', '#2a6ff0', '#1846c0'], green: ['#8ef06a', '#3cc43a', '#22891f'], red: ['#ff8a7a', '#ef3b35', '#a81c1c'],
+  yellow: ['#ffe680', '#ffc21a', '#d98a00'], purple: ['#d39aff', '#9a4ef0', '#6626b8'], grey: ['#e8e8f0', '#a8acc0', '#70748c'] };
+const orb = (glyph, col = 'blue') => {
+  const [l, m, d] = ORB[col], id = 'o' + (uid++);
+  return `<svg class="ico orb" viewBox="0 0 40 40"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${l}"/><stop offset=".55" stop-color="${m}"/><stop offset="1" stop-color="${d}"/></linearGradient></defs>
+    <circle cx="20" cy="20" r="18.5" fill="${N}"/><circle cx="20" cy="20" r="16" fill="url(#${id})"/><circle cx="20" cy="20" r="15" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"/>
+    <ellipse cx="20" cy="11" rx="10" ry="4.5" fill="#fff" opacity=".35"/>
+    <g fill="#fff" stroke="${N}" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" transform="translate(0 .6)" opacity=".25">${glyph}</g>
+    <g fill="#fff" stroke="none">${glyph}</g></svg>`;
+};
+const G = {
+  home: '<path d="M20 9.5L9.5 18.5h3v10h5.5v-6h4v6h5.5v-10h3z"/>',
+  retry: '<path d="M27.5 19.5a7.5 7.5 0 11-2.6-5.7l-2.4 2.4h7V9.2l-2.3 2.3A10.7 10.7 0 1030.7 19.5z"/>',
+  next: '<path d="M11 11.5v17l11-8.5zM22 11.5v17l11-8.5z" transform="translate(-2.5 0)"/>',
+  grid: '<rect x="11" y="11" width="7.5" height="7.5" rx="2"/><rect x="21.5" y="11" width="7.5" height="7.5" rx="2"/><rect x="11" y="21.5" width="7.5" height="7.5" rx="2"/><rect x="21.5" y="21.5" width="7.5" height="7.5" rx="2"/>',
+  menu: '<rect x="11" y="12" width="18" height="3.6" rx="1.8"/><rect x="11" y="18.2" width="18" height="3.6" rx="1.8"/><rect x="11" y="24.4" width="18" height="3.6" rx="1.8"/>',
+  shake: '<rect x="15" y="10" width="10" height="20" rx="2.6"/><path d="M10.5 15l-2 5 2 5M29.5 15l2 5-2 5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  hand: '<path d="M15 29V16a2 2 0 014 0v4-7a2 2 0 014 0v7-5a2 2 0 014 0v9c0 4-2.5 7-6.5 7h-1c-2 0-3.5-1-5-3l-3-4.5a1.9 1.9 0 013-2.3z"/>',
+  sparkle: '<path d="M20 8.5l2.6 8.9 8.9 2.6-8.9 2.6L20 31.5l-2.6-8.9L8.5 20l8.9-2.6z"/>',
+  trash: '<path d="M13 15h14l-1.2 13.5a2 2 0 01-2 1.8h-7.6a2 2 0 01-2-1.8z"/><rect x="10.5" y="11" width="19" height="3" rx="1.5"/><rect x="17" y="8.5" width="6" height="3" rx="1.2"/>',
+  cloud: '<path d="M14 27.5a5 5 0 01-.6-10 6.8 6.8 0 0113.2 1.2 4.4 4.4 0 01-.1 8.8z"/>',
+  play: '<path d="M15 11.5v17l13-8.5z"/>',
+  musicOff: '<path d="M17 25V13.5l11-2.5v11" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="14.5" cy="25.5" r="3.2"/><circle cx="25.5" cy="22.5" r="3.2"/>',
+};
+
+const star = (fill, eye = false) => `<svg class="ico item" viewBox="0 0 40 40"><path d="M20 3.5l4.9 10 11 1.4-8 7.6 2 10.9L20 28.1l-9.9 5.3 2-10.9-8-7.6 11-1.4z" fill="${N}" stroke="${N}" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M20 3.5l4.9 10 11 1.4-8 7.6 2 10.9L20 28.1l-9.9 5.3 2-10.9-8-7.6 11-1.4z" fill="${fill}"/><path d="M13.5 16.5l5-.7 2-4.2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".7"/></svg>`;
+const sun = (on) => {
+  const c = on ? ['#ffe680', '#ffb000', '#ff8a00'] : ['#eef0f6', '#c8ccd8', '#a8acc0'];
+  return `<svg class="ico item" viewBox="0 0 40 40"><g stroke="${N}" stroke-width="7.5" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M20 4.5v3.5" transform="rotate(${a} 20 20)"/>`).join('')}</g>
+    <g stroke="${c[2]}" stroke-width="3.6" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M20 4.5v3.5" transform="rotate(${a} 20 20)"/>`).join('')}</g>
+    <circle cx="20" cy="20" r="10" fill="${c[1]}" stroke="${N}" stroke-width="2.6"/><circle cx="20" cy="20" r="6.2" fill="${c[0]}"/><ellipse cx="17" cy="15.5" rx="3.2" ry="1.8" fill="#fff" opacity=".7"/></svg>`;
+};
+const clock = `<svg class="ico item" viewBox="0 0 40 40"><rect x="16" y="2.5" width="8" height="5.5" rx="2" fill="#ffc21a" stroke="${N}" stroke-width="2.4"/><circle cx="20" cy="22" r="14" fill="#2a6ff0" stroke="${N}" stroke-width="2.8"/><circle cx="20" cy="22" r="10" fill="#fff"/><path d="M20 15.5V22l4.5 3" fill="none" stroke="${N}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14" cy="13.5" rx="4" ry="2" fill="#fff" opacity=".45"/></svg>`;
+const flag = `<svg class="ico item" viewBox="0 0 40 40"><path d="M11 36V5" stroke="${N}" stroke-width="5" stroke-linecap="round"/><path d="M11 36V5" stroke="#d0d4e8" stroke-width="2" stroke-linecap="round"/><path d="M12.5 6.5c6-3.5 11 3.5 21 0v15c-10 3.5-15-3.5-21 0z" fill="#3cc43a" stroke="${N}" stroke-width="2.6" stroke-linejoin="round"/><path d="M16 9.5q4-1.5 6.5 1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>`;
 
 export const IC = {
-  play: ic(`<path d="M9 5.5c0-1.6 1.7-2.5 3-1.7l14 9.6c1.2.8 1.2 2.6 0 3.4l-14 9.6c-1.3.9-3-.1-3-1.7z" fill="#fff"/>`),
-  home: ic(`<path d="M4 15L16 4l12 11" fill="none" stroke-width="3.2"/><path d="M7 13v13h18V13L16 5z" fill="#ffd84a"/><path d="M13 26v-7h6v7" fill="#ff8a2a"/><rect x="20" y="5" width="4" height="6" fill="#e05a3a"/>`),
-  gear: ic(`<path d="M13.5 3h5l.8 3.6 2.6 1.1 3.1-2 3.5 3.5-2 3.1 1.1 2.6 3.4.8v5l-3.4.8-1.1 2.6 2 3.1-3.5 3.5-3.1-2-2.6 1.1-.8 3.4h-5l-.8-3.4-2.6-1.1-3.1 2-3.5-3.5 2-3.1-1.1-2.6L2 18.5v-5l3.6-.8 1.1-2.6-2-3.1 3.5-3.5 3.1 2 2.6-1.1z" fill="#b8c4d8"/><circle cx="16" cy="16" r="4.5" fill="#fff"/>`),
-  close: ic(`<circle cx="16" cy="16" r="13" fill="#ff5a5a"/><path d="M11 11l10 10M21 11L11 21" stroke="#fff" stroke-width="3.6"/>`),
-  music: ic(`<path d="M12 22V7l14-3v15" fill="none" stroke-width="3.4"/><path d="M12 7l14-3v4l-14 3z" fill="#ff8a2a"/><ellipse cx="8.5" cy="22.5" rx="4.5" ry="3.8" fill="#ff8a2a"/><ellipse cx="22.5" cy="19.5" rx="4.5" ry="3.8" fill="#ff8a2a"/>`),
-  musicOff: ic(`<path d="M12 22V7l14-3v15" fill="none" stroke-width="3.4" opacity=".45"/><ellipse cx="8.5" cy="22.5" rx="4.5" ry="3.8" fill="#c8bed8"/><ellipse cx="22.5" cy="19.5" rx="4.5" ry="3.8" fill="#c8bed8"/><path d="M4 4l24 24" stroke="#ff5a5a" stroke-width="4"/>`),
-  menu: ic(`<rect x="4" y="5" width="24" height="5.5" rx="2.7" fill="#7fd06a"/><rect x="4" y="13.3" width="24" height="5.5" rx="2.7" fill="#ffd84a"/><rect x="4" y="21.6" width="24" height="5.5" rx="2.7" fill="#3aa8e8"/>`),
-  star: ic(`<path d="M16 3l3.9 8 8.6 1.1-6.3 6 1.6 8.6L16 22.5l-7.8 4.2 1.6-8.6-6.3-6 8.6-1.1z" fill="#ffd84a"/>${hl('M10 13.5l4-.5 1.6-3.5')}`),
-  starOff: ic(`<path d="M16 3l3.9 8 8.6 1.1-6.3 6 1.6 8.6L16 22.5l-7.8 4.2 1.6-8.6-6.3-6 8.6-1.1z" fill="#e8dfcc"/>`),
-  sun: ic(`<path d="M16 2v4M16 26v4M2 16h4M26 16h4M6 6l2.8 2.8M23.2 23.2L26 26M6 26l2.8-2.8M23.2 8.8L26 6" stroke="#ff9a1a" stroke-width="3.2"/><circle cx="16" cy="16" r="7.5" fill="#ffd84a"/><circle cx="13.5" cy="15" r="1" fill="${K}" stroke="none"/><circle cx="18.5" cy="15" r="1" fill="${K}" stroke="none"/><path d="M13.5 18.5q2.5 2 5 0" fill="none" stroke-width="1.8"/>`),
-  sunOff: ic(`<path d="M16 2v4M16 26v4M2 16h4M26 16h4M6 6l2.8 2.8M23.2 23.2L26 26M6 26l2.8-2.8M23.2 8.8L26 6" stroke="#d8cfb8" stroke-width="3.2"/><circle cx="16" cy="16" r="7.5" fill="#ece4d2" stroke="#b8ae98"/>`),
-  coin: ic(`<ellipse cx="16" cy="16" rx="11.5" ry="13" fill="#ffc928"/><ellipse cx="16" cy="16" rx="6.5" ry="8" fill="#ffdf6a" stroke="#d89a00" stroke-width="2"/><path d="M16 11v10" stroke="#d89a00" stroke-width="3"/>${hl('M8.5 11q1.5-4 5-5.5')}`),
-  clock: ic(`<rect x="13" y="1.5" width="6" height="4" rx="1.5" fill="#ff8a2a"/><circle cx="16" cy="17.5" r="12" fill="#3aa8e8"/><circle cx="16" cy="17.5" r="8.2" fill="#fff" stroke="none"/><path d="M16 12v5.5l4 2.5" fill="none" stroke-width="3"/>`),
-  flag: ic(`<path d="M8 29V4" stroke-width="3.4"/><path d="M9 5c5-3 9 3 17 0v12c-8 3-12-3-17 0z" fill="#3fc95a"/>${hl('M12 7q3-1 5 1')}`),
-  cloud: ic(`<path d="M9 25a6 6 0 01-.5-12 8 8 0 0115.5 1.5A5.3 5.3 0 0124 25z" fill="#fff"/>`),
-  retry: ic(`<path d="M25 16a9 9 0 11-3-6.7" fill="none" stroke-width="4.4" stroke="${K}"/><path d="M25 16a9 9 0 11-3-6.7" fill="none" stroke-width="2" stroke="#fff"/><path d="M20 4l5.5 5.5-7 2.2z" fill="#fff"/>`),
-  next: ic(`<path d="M5 6.5c0-1.4 1.6-2.2 2.7-1.4L19 13.5c1 .7 1 2.3 0 3L7.7 24.9C6.6 25.7 5 24.9 5 23.5z" fill="#fff"/><rect x="21" y="5" width="5.5" height="22" rx="2.5" fill="#fff"/>`),
-  grid: ic(`<rect x="4" y="4" width="10" height="10" rx="3" fill="#ffd84a"/><rect x="18" y="4" width="10" height="10" rx="3" fill="#ff8a2a"/><rect x="4" y="18" width="10" height="10" rx="3" fill="#3aa8e8"/><rect x="18" y="18" width="10" height="10" rx="3" fill="#7fd06a"/>`),
-  check: ic(`<path d="M7 16.5l6 6L25.5 9" fill="none" stroke="${K}" stroke-width="6.5"/><path d="M7 16.5l6 6L25.5 9" fill="none" stroke="#fff" stroke-width="3"/>`),
-  lock: ic(`<path d="M10 14v-4a6 6 0 0112 0v4" fill="none" stroke-width="3.4"/><rect x="6" y="14" width="20" height="15" rx="4" fill="#ffd84a"/><circle cx="16" cy="20.5" r="2" fill="${K}"/>`),
-  speaker: ic(`<path d="M4 12h6l7-6v20l-7-6H4z" fill="#ffd84a"/><path d="M21 11q3 5 0 10M24.5 8q5.5 8 0 16" fill="none" stroke-width="3"/>`),
-  shake: ic(`<rect x="9" y="5" width="14" height="22" rx="3.5" fill="#3aa8e8"/><rect x="12" y="8" width="8" height="12" rx="1.5" fill="#fff"/><path d="M4 11l-1.5 5L4 21M28 11l1.5 5L28 21" fill="none" stroke-width="2.6"/>`),
-  hand: ic(`<path d="M11 28V11a2.5 2.5 0 015 0v6-9a2.5 2.5 0 015 0v9-6a2.5 2.5 0 015 0v10c0 6-3 10-9 10h-2c-3 0-5-1-7-4l-4-6a2.5 2.5 0 014-3l3 3" fill="#ffd0a0"/>`),
-  sparkle: ic(`<path d="M16 3l3 9.5 9.5 3.5-9.5 3.5L16 29l-3-9.5L3.5 16l9.5-3.5z" fill="#9ae8ff"/>`),
-  trash: ic(`<path d="M7 9h18l-1.5 18a2 2 0 01-2 2h-11a2 2 0 01-2-2z" fill="#fff"/><path d="M4 8h24M12 8V4h8v4" fill="none" stroke-width="3"/><path d="M13 14v10M19 14v10" stroke-width="2.4"/>`),
-  trophy: ic(`<path d="M9 4h14v8a7 7 0 01-14 0z" fill="#ffd84a"/><path d="M9 7H4c0 5 2 7 5 7M23 7h5c0 5-2 7-5 7" fill="none" stroke-width="2.8"/><path d="M13 27h6l-1-8h-4z" fill="#ff8a2a"/><rect x="9" y="26" width="14" height="3.5" rx="1.5" fill="#ff8a2a"/>`),
+  // cut from the sheet
+  play: spr('play'), pause: spr('pause'), gear: spr('gear'), close: spr('close'), check: spr('check'), music: spr('music'), speaker: spr('sound'),
+  info: spr('info'), help: spr('help'), trophy: spr('trophy'), starOrb: spr('star'), crown: spr('crown'), more: spr('more'),
+  coin: spr('coin'), coins: spr('coins'), lock: spr('lock'), key: spr('key'), shield: spr('shield'), leaf: spr('leaf'),
+  gemBlue: spr('gem_blue'), gemGreen: spr('gem_green'), gemPurple: spr('gem_purple'),
+  // drawn to match
+  home: orb(G.home), retry: orb(G.retry, 'green'), next: orb(G.next, 'yellow'), grid: orb(G.grid, 'purple'), menu: orb(G.menu),
+  shake: orb(G.shake, 'purple'), hand: orb(G.hand, 'yellow'), sparkle: orb(G.sparkle, 'green'), trash: orb(G.trash, 'red'),
+  cloud: orb(G.cloud, 'grey'), musicOff: orb(G.musicOff, 'grey'), playOrb: orb(G.play, 'green'),
+  star: star('#ffc21a'), starOff: star('#d8dbe8'), sun: sun(true), sunOff: sun(false), clock, flag,
 };
+// plain white glyphs for inside glossy pill buttons
+export const GL = Object.fromEntries(Object.entries({ ...G, gear: '<path d="M17.6 7h4.8l.7 3.3 2.4 1 2.8-1.8 3.4 3.4-1.8 2.8 1 2.4 3.3.7v4.8l-3.3.7-1 2.4 1.8 2.8-3.4 3.4-2.8-1.8-2.4 1-.7 3.3h-4.8l-.7-3.3-2.4-1-2.8 1.8-3.4-3.4 1.8-2.8-1-2.4L7 22.4v-4.8l3.3-.7 1-2.4-1.8-2.8 3.4-3.4 2.8 1.8 2.4-1z"/><circle cx="20" cy="20" r="4.6" fill="' + N + '"/>' })
+  .map(([k, g]) => [k, `<svg class="gl" viewBox="6 6 28 28"><g fill="#fff" stroke="${N}" stroke-width="3.2" stroke-linejoin="round" paint-order="stroke">${g}</g></svg>`]));
