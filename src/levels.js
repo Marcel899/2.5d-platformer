@@ -90,7 +90,7 @@ const STYLES = {
   void:   { foes: 'void', deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.15 },
   city:   { foes: 'city', deck: {} },
   cave:   { foes: 'cave', deck: {}, stone: true },
-  haunt:  { foes: 'haunt', deck: {}, stone: true },
+  haunt:  { foes: 'haunt', deck: {}, stone: true, hard: 1.3 },
   lava:   { foes: 'lava', deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
 // each world's enemy roster: ground patrollers and flyers
@@ -430,6 +430,42 @@ function generate(n, style, plan) {
       for (let rx = x + 3.5; rx < x + L - 2.5; rx += 3.3 - d * 0.6 + r() * 0.8) { rocks.push([rx, cy, top]); coins.push([rx, top + 1.3]); }
       x += L;
     },
+    // ---- Haunted pieces
+    // ghost gallery: a long low-ceilinged hall; chandeliers drop from the ceiling while ghosts drift after you
+    hauntHall(d) {
+      const L = 22 + Math.round(d * 6), cy = top + 5;
+      ground(x, L, top);
+      solids.push([x + 1, cy, L - 2, 1.4, 'stone']);
+      for (let rx = x + 4; rx < x + L - 3; rx += 4.2 - d * 0.8 + r() * 0.8) { rocks.push([rx, cy, top]); coins.push([rx + 1.4, top + 1.3]); }
+      for (let i = 0; i < 1 + Math.round(d * 1.5); i++) enemies.push(['ghost', x + 8 + i * 7, top + 1.8, x + 2, x + L - 2]);
+      spikes.push([x + L * 0.45, top, 1.6 + d * 0.6]);
+      x += L;
+    },
+    // grand staircase: crumbling steps climb over a pit, a bat guards the landing; then a drop down the far side
+    grandStairs(d) {
+      const steps = 4 + Math.round(d * 2), rise = 1.1, run = 2.7 + d * 0.5, sw = Math.max(1.4, 2 - d * 0.5);
+      for (let i = 0; i < steps; i++) {
+        const py = top + 0.4 + i * rise;
+        solids.push([x + 1.6 + i * run, py, sw, 0.5, 'crumble', Math.max(0.4, 0.62 - d * 0.18)]);
+        if (i % 2) coins.push([x + 1.6 + i * run + sw / 2, py + 1.6]);
+      }
+      const ly = top + 0.4 + steps * rise - 0.3, lx = x + 1.6 + steps * run;
+      solids.push([lx, ly - 0.6, 3.4, 0.6, 'oneway']);
+      enemies.push(['bat', lx + 1.7, ly + 2.4, lx - 3, lx + 5]);
+      coins.push([lx + 1.7, ly + 1.2]);
+      x = lx + 3.4 + 3 + d; top = Math.min(Math.max(5, top), top + 1);
+    },
+    // trapdoor floor: the hall floor is rotten planks over a pit; they fall away under you, so keep running
+    trapdoors(d) {
+      const n = 6 + Math.round(d * 4), pw = 1.7, gap = 0.5 + d * 0.5;
+      ground(x, 3, top); x += 3;
+      for (let i = 0; i < n; i++) {
+        solids.push([x + i * (pw + gap), top - 0.5, pw, 0.5, 'crumble', Math.max(0.28, 0.42 - d * 0.12)]);
+        if (i % 3 === 1) coins.push([x + i * (pw + gap) + pw / 2, top + 1.2]);
+      }
+      if (d > 0.5) enemies.push(['ghost', x + n * (pw + gap) * 0.6, top + 2.2, x, x + n * (pw + gap)]);
+      x += n * (pw + gap) + 0.3;
+    },
     // mini tunnel: a crawlspace only a Tiny Seed fits through; everyone else climbs over
     tunnelMini(d) {
       ground(x, 4, top); solids.push([x + 1.2, top + 3.2, 1, 1, 'prize', 'mini']);
@@ -448,7 +484,7 @@ function generate(n, style, plan) {
   const script = plan.script.map(k => isl && ['chimney', 'climb', 'cave', 'tunnelMini', 'iceVault'].includes(k) ? 'pillars' : k);
   // every level keeps the classic beats: a gap crossed on floating islands, and (most levels) falling rocks
   if (!script.includes('islands')) script.splice(1 + Math.floor(r() * Math.max(1, script.length / 2)), 0, 'islands');
-  if (!script.includes('rockfall') && (n % 3 !== 1 || style.foes === 'cave')) script.splice(Math.floor(script.length * (0.55 + r() * 0.35)), 0, 'rockfall');
+  if (!script.includes('rockfall') && !script.includes('hauntHall') && (n % 3 !== 1 || style.foes === 'cave')) script.splice(Math.floor(script.length * (0.55 + r() * 0.35)), 0, 'rockfall');
   const count = script.length;
   const seq = []; let sinceCp = 0;
   for (k = 0; k < count; k++) {
@@ -543,8 +579,8 @@ const PLANS = [
   ['Skyline Sprint', 'city', { powers: ['speed', 'glide'], script: ['speedway', 'mover', 'dash', 'blink', 'bricks', 'lift', 'speedway', 'spring', 'gauntlet'] }],
   ['Crystal Caverns', 'cave', { powers: ['fire', 'mini'], script: ['cave', 'rockfall', 'iceVault', 'pillars', 'tunnelMini', 'crumble', 'secretSky', 'rockfall', 'climb'] }],
   ['Geode Depths', 'cave', { powers: ['double', 'shield'], script: ['bricks', 'rockfall', 'chimney', 'cave', 'spikes', 'lift', 'switchBridge', 'crumble', 'rockfall', 'gauntlet'] }],
-  ['Haunted Halls', 'haunt', { powers: ['fire', 'glide'], script: ['bricks', 'rockfall', 'switchBridge', 'secretSky', 'blink', 'cave', 'islands', 'gauntlet', 'rockfall', 'lift'] }],
-  ['Phantom Gallery', 'haunt', { powers: ['copter', 'mini'], script: ['crumble', 'tunnelMini', 'rockfall', 'chimney', 'mover', 'iceVault', 'blink', 'rockfall', 'climb', 'gauntlet'] }],
+  ['Haunted Halls', 'haunt', { powers: ['fire', 'glide'], script: ['hauntHall', 'blink', 'grandStairs', 'spikes', 'islands', 'trapdoors', 'secretSky', 'spinner', 'hauntHall', 'chimney', 'gauntlet', 'portal', 'trapdoors'] }],
+  ['Phantom Gallery', 'haunt', { powers: ['copter', 'mini'], script: ['trapdoors', 'spinner', 'tunnelMini', 'grandStairs', 'hauntHall', 'blink', 'portal', 'islands', 'spikes', 'chimney', 'trapdoors', 'spinner', 'hauntHall', 'gauntlet'] }],
   ['Sky Ruins', 'ruins', { powers: ['copter', 'glide'], script: ['spinner', 'portal', 'vent', 'mover', 'switchBridge', 'orbit', 'secretSky', 'spring', 'crumble'] }],
   ['Last Light', 'ruins', { powers: ['copter', 'star', 'double'], script: ['portal', 'spinner', 'orbit', 'switchBridge', 'blink', 'mover', 'secretSky', 'spring', 'crumble', 'dash', 'vent', 'gauntlet'] }],
 ];
