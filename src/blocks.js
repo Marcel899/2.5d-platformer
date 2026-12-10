@@ -55,19 +55,24 @@ const USED_TEX = canvasTex((g, S) => {
   rivets(g, S, '#5a3818', '#c8955a'); grain(g, S, 1400, 0.07);
 }, 256);
 const BRICK_TEX = canvasTex((g, S) => {
-  g.fillStyle = '#5e2410'; g.fillRect(0, 0, S, S); // deep mortar
-  const rowH = S / 4;
-  for (let r = 0; r < 4; r++) for (let c = -1; c < 3; c++) {
-    const x = c * S / 2 + (r % 2 ? S / 4 : 0) + 5, y = r * rowH + 5, w = S / 2 - 10, h = rowH - 10;
-    const tone = 0.9 + Math.random() * 0.2;
-    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, `rgb(${236 * tone | 0},${128 * tone | 0},${80 * tone | 0})`); gr.addColorStop(1, `rgb(${196 * tone | 0},${88 * tone | 0},${46 * tone | 0})`);
-    g.fillStyle = gr; g.fillRect(x, y, w, h);
-    bevel(g, x, y, w, h, 5, 'rgba(255,214,170,0.75)', 'rgba(70,20,6,0.6)');
-    if (Math.random() < 0.3) { g.strokeStyle = 'rgba(70,20,6,0.5)'; g.lineWidth = 2; g.beginPath(); const cx = x + 10 + Math.random() * (w - 20); g.moveTo(cx, y + 5); g.lineTo(cx + 6, y + h / 2); g.lineTo(cx - 2, y + h - 5); g.stroke(); }
+  // flat cartoon bricks that tile seamlessly: 2 rows, mortar split in half at every edge so neighbours line up
+  const M = 7, row = S / 2;
+  g.fillStyle = '#7a2e14'; g.fillRect(0, 0, S, S); // mortar
+  const brick = (x, y, w, h) => {
+    g.fillStyle = '#e8743a'; g.beginPath(); g.roundRect(x, y, w, h, 6); g.fill();
+    g.fillStyle = '#ff9a5a'; g.beginPath(); g.roundRect(x, y, w, h * 0.3, [6, 6, 3, 3]); g.fill();      // lit top
+    g.fillStyle = '#c4532a'; g.beginPath(); g.roundRect(x, y + h * 0.78, w, h * 0.22, [3, 3, 6, 6]); g.fill(); // shaded bottom
+    g.fillStyle = '#ffc8a0'; g.beginPath(); g.roundRect(x + 8, y + 6, w * 0.32, 6, 3); g.fill();         // small shine
+  };
+  for (let r = 0; r < 2; r++) {
+    const off = r ? -S / 4 : 0;
+    for (let c = 0; c < 3; c++) {
+      const x = off + c * S / 2 + M / 2, y = r * row + M / 2;
+      brick(x, y, S / 2 - M, row - M);
+    }
   }
-  bevel(g, 0, 0, S, S, 6, 'rgba(255,220,180,0.35)', 'rgba(40,10,0,0.45)');
-  grain(g, S, 1600, 0.08);
 }, 256);
+BRICK_TEX.wrapS = BRICK_TEX.wrapT = THREE.RepeatWrapping;
 const SW_TEX = { swA: null, swB: null };
 const swTex = (kind, col, dark) => SW_TEX[kind] || (SW_TEX[kind] = canvasTex((g, S) => {
   g.fillStyle = col; g.fillRect(0, 0, S, S);
@@ -214,7 +219,7 @@ export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
   const swCol = { swA: 0xff5a8a, swB: 0x4fd0ff };
   for (const s of list) {
     let m;
-    if (s.kind === 'brick') m = cube(s.w, s.h, 1, brickM);
+    if (s.kind === 'brick') { m = new THREE.Mesh(roundBox(s.w, s.h, 1, 0.025), brickM); m.castShadow = m.receiveShadow = true; }
     else if (s.kind === 'prize' || s.kind === 'hidden') m = cube(s.w, s.h, 1, prizeM);
     else if (s.kind === 'iceblock') m = cube(s.w, s.h, 1.6, mat({ map: ICE_TEX, color: 0xffffff, transparent: true, opacity: 0.78, roughness: 0.1, metalness: 0.1, emissive: 0x2a6a9a, emissiveIntensity: 0.25 }));
     else if (s.kind === 'swA' || s.kind === 'swB') {
