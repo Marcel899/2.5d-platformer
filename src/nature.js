@@ -70,7 +70,7 @@ export function buildNature(scene, solids, depth, theme, terraces) {
   // hand-modelled world props first (they claim their spots before trees and bushes fill in)
   const decor = decorFor(theme.label);
   for (const t of terraces) {
-    for (let x = t.x + 2 + rnd() * 3; x < t.x + t.w - 1.5; x += 6 + rnd() * 6) {
+    for (let x = t.x + 2 + rnd() * 3; x < t.x + t.w - 1.5; x += 9 + rnd() * 7) {
       const { obj, r: r0 } = decor(rnd), r = r0 * 1.4, z = t.z1 - 1.8 - rnd() * 2.2;
       obj.scale.setScalar(1.4);
       if (tall.some(s => x + r > s.x - 0.3 && x - r < s.x + s.w + 0.3 && s.y + s.h > t.top + 1)) continue;
@@ -79,13 +79,13 @@ export function buildNature(scene, solids, depth, theme, terraces) {
     }
   }  // forest on the terraces: a back row of big round trees, bushes and flowers in front (no shadows: perf)
   for (const t of terraces) {
-    for (let x = t.x + 1.5 + rnd() * 2; x < t.x + t.w - 1.5; x += 3.2 + rnd() * 2.5) {
+    for (let x = t.x + 1.5 + rnd() * 2; x < t.x + t.w - 1.5; x += 4.6 + rnd() * 3) {
       const h = 4 + rnd() * 2.5;
       // keep trees clear of walls / pillars / high platforms so canopies never poke through them
       if (tall.some(s => x + h * 0.4 > s.x - 0.5 && x - h * 0.4 < s.x + s.w + 0.5 && s.y + s.h > t.top + 1)) continue;
       if (treeSet.length) put(pick(treeSet), x, t.top, t.z0 + 1.5 + rnd() * 2, h, h * 0.35, true);
     }
-    for (let x = t.x + 1 + rnd(); x < t.x + t.w - 1; x += 1.6 + rnd() * 1.6) {
+    for (let x = t.x + 1 + rnd(); x < t.x + t.w - 1; x += 2.6 + rnd() * 2.2) {
       const h = 0.9 + rnd() * 0.7;
       if (bushSet.length) put(pick(rnd() < 0.8 ? bushSet : rockSet), x, t.top, t.z1 - 1 - rnd() * 2, h, h * 0.6, true);
     }
@@ -94,7 +94,7 @@ export function buildNature(scene, solids, depth, theme, terraces) {
   // small dressing on walkable tops (grass tufts in front, a few low bushes/rocks at the back edge)
   for (const s of solids) {
     if (s.hidden || s.custom || s.oneWay || s.moving || s.spring || s.w < 1.5) continue;
-    const top = s.y + s.h, n = Math.max(1, Math.round(s.w * 0.2));
+    const top = s.y + s.h, n = Math.max(1, Math.round(s.w * 0.1));
     for (let i = 0; i < n; i++) {
       const big = rnd() < 0.6, h = big ? 0.6 + rnd() * 0.3 : 0.4 + rnd() * 0.25;
       if (bushSet.length) put(pick(big ? bushSet : rockSet), s.x + 0.6 + rnd() * (s.w - 1.2), top, -depth / 2 + 0.6, h, h * 0.6);
@@ -109,7 +109,7 @@ export function buildNature(scene, solids, depth, theme, terraces) {
 
 // procedural daisies (instanced): white petals + yellow centre on a stem
 function flowers(scene, t, rnd, theme) {
-  const n = Math.floor(t.w * 0.5);
+  const n = Math.floor(t.w * 0.3);
   const petal = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshStandardMaterial({ color: theme.flower || 0xffffff }), n);
   const mid = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffc928 }), n);
   const m = new THREE.Matrix4();

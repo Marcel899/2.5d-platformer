@@ -14,29 +14,73 @@ const canvasTex = (draw, size = 128) => {
   const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
 };
-// lantern-flame emblem for prize blocks (our own mark: a little flame inside a ring)
+// shared painting helpers: bevelled edges (lit top-left, shaded bottom-right) and fine grain noise
+const bevel = (g, x, y, w, h, b, hi, lo) => {
+  g.fillStyle = hi; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w - b, y + b); g.lineTo(x + b, y + b); g.lineTo(x + b, y + h - b); g.lineTo(x, y + h); g.fill();
+  g.fillStyle = lo; g.beginPath(); g.moveTo(x + w, y + h); g.lineTo(x, y + h); g.lineTo(x + b, y + h - b); g.lineTo(x + w - b, y + h - b); g.lineTo(x + w - b, y + b); g.lineTo(x + w, y); g.fill();
+};
+const grain = (g, S, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = Math.random() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; g.fillRect(Math.random() * S, Math.random() * S, 2, 2); } };
+const rivets = (g, S, col, hi) => {
+  for (const [px, py] of [[26, 26], [S - 26, 26], [26, S - 26], [S - 26, S - 26]]) {
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.arc(px + 2, py + 3, 10, 0, 7); g.fill();
+    const r = g.createRadialGradient(px - 3, py - 3, 1, px, py, 10); r.addColorStop(0, hi); r.addColorStop(1, col);
+    g.fillStyle = r; g.beginPath(); g.arc(px, py, 9, 0, 7); g.fill();
+  }
+};
+// lantern-flame emblem for prize blocks (our own mark: a little flame inside a ring) on a bevelled gold plate
 const PRIZE_TEX = canvasTex((g, S) => {
-  g.fillStyle = '#ffc21a'; g.fillRect(0, 0, S, S);
-  const r = g.createRadialGradient(S / 2, S / 2, 4, S / 2, S / 2, S * 0.7); r.addColorStop(0, '#ffe680'); r.addColorStop(1, '#f0a000');
+  const r = g.createLinearGradient(0, 0, S, S); r.addColorStop(0, '#ffe066'); r.addColorStop(0.55, '#ffbe1a'); r.addColorStop(1, '#e08a00');
   g.fillStyle = r; g.fillRect(0, 0, S, S);
-  g.strokeStyle = '#fff6d0'; g.lineWidth = 9; g.beginPath(); g.arc(S / 2, S / 2, S * 0.3, 0, 7); g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(S / 2, S * 0.26); g.quadraticCurveTo(S * 0.68, S * 0.5, S * 0.6, S * 0.64);
-  g.quadraticCurveTo(S / 2, S * 0.74, S * 0.4, S * 0.64); g.quadraticCurveTo(S * 0.34, S * 0.5, S / 2, S * 0.26); g.fill();
-  g.fillStyle = '#c87000'; for (const [px, py] of [[14, 14], [S - 14, 14], [14, S - 14], [S - 14, S - 14]]) { g.beginPath(); g.arc(px, py, 6, 0, 7); g.fill(); }
-});
+  bevel(g, 0, 0, S, S, 16, '#fff2a8', '#a85e00');
+  bevel(g, 40, 40, S - 80, S - 80, 8, '#c87a00', '#fff0a0'); // recessed centre panel
+  const c = g.createRadialGradient(S / 2, S / 2, 6, S / 2, S / 2, S * 0.34); c.addColorStop(0, '#fff0a8'); c.addColorStop(1, '#f6aa10');
+  g.fillStyle = c; g.fillRect(48, 48, S - 96, S - 96);
+  g.save(); g.translate(4, 6); g.globalAlpha = 0.3; drawEmblem(g, S, '#7a3a00'); g.restore(); // drop shadow
+  drawEmblem(g, S, '#fffdf0');
+  rivets(g, S, '#b86a00', '#ffe9a0'); grain(g, S, 900, 0.05);
+}, 256);
+function drawEmblem(g, S, col) {
+  g.fillStyle = g.strokeStyle = col;
+  g.lineWidth = 16; g.beginPath(); g.arc(S / 2, S / 2, S * 0.27, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(S / 2, S * 0.3); g.quadraticCurveTo(S * 0.66, S * 0.5, S * 0.59, S * 0.63);
+  g.quadraticCurveTo(S / 2, S * 0.72, S * 0.41, S * 0.63); g.quadraticCurveTo(S * 0.34, S * 0.5, S / 2, S * 0.3); g.fill();
+}
 const USED_TEX = canvasTex((g, S) => {
-  g.fillStyle = '#9a6a3a'; g.fillRect(0, 0, S, S);
-  g.fillStyle = '#7a4f28'; for (const [px, py] of [[14, 14], [S - 14, 14], [14, S - 14], [S - 14, S - 14]]) { g.beginPath(); g.arc(px, py, 6, 0, 7); g.fill(); }
-});
+  const r = g.createLinearGradient(0, 0, S, S); r.addColorStop(0, '#b8834c'); r.addColorStop(1, '#7e5228');
+  g.fillStyle = r; g.fillRect(0, 0, S, S);
+  bevel(g, 0, 0, S, S, 16, '#d6a36a', '#5a3818');
+  bevel(g, 40, 40, S - 80, S - 80, 8, '#6a4420', '#c89460');
+  rivets(g, S, '#5a3818', '#c8955a'); grain(g, S, 1400, 0.07);
+}, 256);
 const BRICK_TEX = canvasTex((g, S) => {
-  g.fillStyle = '#7a3418'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#5e2410'; g.fillRect(0, 0, S, S); // deep mortar
   const rowH = S / 4;
   for (let r = 0; r < 4; r++) for (let c = -1; c < 3; c++) {
-    const x = c * S / 2 + (r % 2 ? S / 4 : 0) + 3, y = r * rowH + 3;
-    const gr = g.createLinearGradient(0, y, 0, y + rowH - 6); gr.addColorStop(0, '#e0784a'); gr.addColorStop(1, '#c0552c');
-    g.fillStyle = gr; g.fillRect(x, y, S / 2 - 6, rowH - 6);
+    const x = c * S / 2 + (r % 2 ? S / 4 : 0) + 5, y = r * rowH + 5, w = S / 2 - 10, h = rowH - 10;
+    const tone = 0.9 + Math.random() * 0.2;
+    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, `rgb(${236 * tone | 0},${128 * tone | 0},${80 * tone | 0})`); gr.addColorStop(1, `rgb(${196 * tone | 0},${88 * tone | 0},${46 * tone | 0})`);
+    g.fillStyle = gr; g.fillRect(x, y, w, h);
+    bevel(g, x, y, w, h, 5, 'rgba(255,214,170,0.75)', 'rgba(70,20,6,0.6)');
+    if (Math.random() < 0.3) { g.strokeStyle = 'rgba(70,20,6,0.5)'; g.lineWidth = 2; g.beginPath(); const cx = x + 10 + Math.random() * (w - 20); g.moveTo(cx, y + 5); g.lineTo(cx + 6, y + h / 2); g.lineTo(cx - 2, y + h - 5); g.stroke(); }
   }
-});
+  bevel(g, 0, 0, S, S, 6, 'rgba(255,220,180,0.35)', 'rgba(40,10,0,0.45)');
+  grain(g, S, 1600, 0.08);
+}, 256);
+const SW_TEX = { swA: null, swB: null };
+const swTex = (kind, col, dark) => SW_TEX[kind] || (SW_TEX[kind] = canvasTex((g, S) => {
+  g.fillStyle = col; g.fillRect(0, 0, S, S);
+  bevel(g, 0, 0, S, S, 14, 'rgba(255,255,255,0.6)', dark);
+  g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); // A = round dot, B = diamond: readable without letters
+  if (kind === 'swA') g.arc(S / 2, S / 2, S * 0.18, 0, 7); else { g.moveTo(S / 2, S * 0.3); g.lineTo(S * 0.7, S / 2); g.lineTo(S / 2, S * 0.7); g.lineTo(S * 0.3, S / 2); }
+  g.fill(); grain(g, S, 500, 0.05);
+}, 256));
+const ICE_TEX = canvasTex((g, S) => {
+  const r = g.createLinearGradient(0, 0, S, S); r.addColorStop(0, '#e8faff'); r.addColorStop(1, '#7ac8f0');
+  g.fillStyle = r; g.fillRect(0, 0, S, S);
+  g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 3;
+  for (let i = 0; i < 6; i++) { g.beginPath(); let x = Math.random() * S, y = Math.random() * S; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (Math.random() - 0.5) * 70; y += (Math.random() - 0.5) * 70; g.lineTo(x, y); } g.stroke(); }
+  bevel(g, 0, 0, S, S, 12, 'rgba(255,255,255,0.8)', 'rgba(30,90,140,0.5)');
+}, 256);
 const ARROW_TEX = canvasTex((g, S) => {
   g.fillStyle = '#20304a'; g.fillRect(0, 0, S, S);
   g.strokeStyle = '#5ef0ff'; g.lineWidth = 14; g.lineCap = 'round'; g.lineJoin = 'round';
@@ -98,16 +142,16 @@ function makeGem() { // Sun Gem: faceted gold gem in a sunburst ring
 
 export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
   const list = solids.filter(s => s.kind && ['brick', 'prize', 'hidden', 'swA', 'swB', 'switch', 'boost', 'iceblock'].includes(s.kind));
-  const prizeM = mat({ map: PRIZE_TEX, color: 0xffffff }), usedM = mat({ map: USED_TEX, color: 0xffffff }), brickM = mat({ map: BRICK_TEX, color: 0xffffff, roughness: 0.8 });
+  const prizeM = mat({ map: PRIZE_TEX, color: 0xffffff, metalness: 0.25, roughness: 0.32, emissive: 0xffa000, emissiveIntensity: 0.12 }), usedM = mat({ map: USED_TEX, color: 0xffffff, roughness: 0.7 }), brickM = mat({ map: BRICK_TEX, color: 0xffffff, roughness: 0.85 });
   const swCol = { swA: 0xff5a8a, swB: 0x4fd0ff };
   for (const s of list) {
     let m;
     if (s.kind === 'brick') m = cube(s.w, s.h, 1, brickM);
     else if (s.kind === 'prize' || s.kind === 'hidden') m = cube(s.w, s.h, 1, prizeM);
-    else if (s.kind === 'iceblock') m = cube(s.w, s.h, 1.6, mat({ color: 0xa8e4ff, transparent: true, opacity: 0.78, roughness: 0.1, metalness: 0.1, emissive: 0x2a6a9a, emissiveIntensity: 0.25 }));
+    else if (s.kind === 'iceblock') m = cube(s.w, s.h, 1.6, mat({ map: ICE_TEX, color: 0xffffff, transparent: true, opacity: 0.78, roughness: 0.1, metalness: 0.1, emissive: 0x2a6a9a, emissiveIntensity: 0.25 }));
     else if (s.kind === 'swA' || s.kind === 'swB') {
       m = new THREE.Group();
-      const solid = cube(s.w, s.h, 1, mat({ color: swCol[s.kind], emissive: swCol[s.kind], emissiveIntensity: 0.25 }));
+      const solid = cube(s.w, s.h, 1, mat({ map: swTex(s.kind, s.kind === 'swA' ? '#ff6a96' : '#5ad6ff', s.kind === 'swA' ? 'rgba(120,10,50,0.55)' : 'rgba(10,60,120,0.55)'), color: 0xffffff, emissive: swCol[s.kind], emissiveIntensity: 0.18 }));
       const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s.w, s.h, 1)), new THREE.LineDashedMaterial({ color: swCol[s.kind], dashSize: 0.15, gapSize: 0.1 }));
       frame.computeLineDistances(); frame.position.set(s.w / 2, s.h / 2, 0);
       m.add(solid, frame); m.userData.solid = solid; m.userData.frame = frame;
@@ -210,6 +254,7 @@ export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
     // returns a power type when you grab an item, else null
     update(dt, b, solidsNow, magnet) {
       let gotItem = null;
+      prizeM.emissiveIntensity = 0.1 + Math.max(0, Math.sin(performance.now() / 380)) * 0.14; // prize blocks breathe a warm glow
       for (const s of list) {
         if (s.bump > 0) { s.bump = Math.max(0, s.bump - dt); s.mesh.position.y = s.home + Math.sin((s.bump / 0.18) * Math.PI) * 0.28; }
         if (s.kind === 'boost') s.mesh.material.map.offset.x -= dt * 1.5;

@@ -40,8 +40,9 @@ function dripSkirt(len, long) {
   g.translate(0, 0, -0.05); return g;
 }
 const sph = new THREE.SphereGeometry(1, 12, 8);
-function instanced(mat, list) {
-  const im = new THREE.InstancedMesh(sph, mat, list.length);
+const unitBox = new THREE.BoxGeometry(1, 1, 1);
+function instanced(mat, list, geo = sph) {
+  const im = new THREE.InstancedMesh(geo, mat, list.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
   list.forEach(([p, s], i) => im.setMatrixAt(i, m.compose(p, q, s)));
   im.receiveShadow = true; return im;
@@ -57,6 +58,9 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   const matGrass = new THREE.MeshStandardMaterial({ color: th.grass, roughness: 0.7 });
   const matDrip = new THREE.MeshStandardMaterial({ color: th.drip, roughness: 0.6, emissive: th.dripGlow || 0 });
   const matPebble = new THREE.MeshStandardMaterial({ color: th.under, roughness: 0.9 });
+  const WIN_PINK = new THREE.MeshStandardMaterial({ color: 0xff8ae6, emissive: 0xff4ad8, emissiveIntensity: 0.9 });
+  const WIN_CYAN = new THREE.MeshStandardMaterial({ color: 0x8af6ff, emissive: 0x3ad8ff, emissiveIntensity: 0.8 });
+  const WIN_DARK = new THREE.MeshStandardMaterial({ color: 0x1a1a44, roughness: 0.3, metalness: 0.4 });
 
   function block(s, d, z, opts = {}) {
     const g = new THREE.Group();
@@ -78,6 +82,19 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
       m.rotation.y = ry; m.position.set(ex, yb, ry < 0 ? -(d + 0.24) / 2 : (d + 0.24) / 2); g.add(m);
     }
 
+    // city: the front face is a building facade, rows of lit windows (pink / cyan / dark) with sills
+    if (th.key === 'city' && opts.front !== false && H > 1.4 && s.w >= 2) {
+      const lit = [[], [], []], sills = [];
+      for (let y = top - capH - 1.1, row = 0; y > bottom + 0.5 && row < 7; y -= 1.3, row++)
+        for (let x = 0.7; x < s.w - 0.6; x += 1.05) {
+          const k = brnd(), i = k < 0.38 ? 0 : k < 0.7 ? 1 : 2;
+          lit[i].push([V(x, y, d / 2 + 0.01), V(0.55, 0.7, 0.05)]);
+          sills.push([V(x, y - 0.42, d / 2 + 0.04), V(0.7, 0.08, 0.1)]);
+        }
+      const wm = [WIN_PINK, WIN_CYAN, WIN_DARK];
+      lit.forEach((l, i) => { if (l.length) g.add(instanced(wm[i], l, unitBox)); });
+      if (sills.length) g.add(instanced(matStrata, sills, unitBox));
+    } else
     // wavy strata bands across the front face (and pebbles between them)
     if (opts.front !== false && H > 1.4 && s.w >= 3) {
       const bands = [], peb = [];
@@ -263,9 +280,10 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   const MIX = { meadow: ['grass', 'wood', 'log'], autumn: ['log', 'wood', 'grass'], desert: ['wood', 'stone', 'girder'], beach: ['wood', 'log', 'grass'],
     swamp: ['log', 'wood', 'grass'], snow: ['crystal', 'wood', 'stone'], candy: ['candy', 'cloud', 'grass'], night: ['crystal', 'wood', 'stone'],
     clouds: ['cloud', 'grass', 'wood'], lava: ['girder', 'stone', 'crystal'], blossom: ['wood', 'grass', 'cloud'], void: ['crystal', 'girder', 'stone'],
-    reef: ['stone', 'crystal', 'wood'], grave: ['wood', 'stone', 'crystal'], ruins: ['stone', 'cloud', 'grass'] };
+    reef: ['stone', 'crystal', 'wood'], grave: ['wood', 'stone', 'crystal'], ruins: ['stone', 'cloud', 'grass'],
+    city: ['girder', 'crystal', 'stone'], cave: ['crystal', 'stone', 'log'] };
   const mix = MIX[th.key] || ['grass', 'wood', 'stone'];
-  const CRYS = { snow: 0x9ae0ff, night: 0x8a7aff, lava: 0xff8a3a, void: 0xc070ff, reef: 0x5af0d0, grave: 0x7affb0 };
+  const CRYS = { snow: 0x9ae0ff, night: 0x8a7aff, lava: 0xff8a3a, void: 0xc070ff, reef: 0x5af0d0, grave: 0x7affb0, city: 0xff5ad8, cave: 0x5ad8ff };
   function styled(s, d) {
     const k = mix[Math.floor(hash(s.x * 0.37, s.y * 1.7, s.w) * mix.length) % mix.length];
     if (k === 'grass') return null;
