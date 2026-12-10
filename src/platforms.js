@@ -87,11 +87,11 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     // one continuous overhanging lip whose lower edge scallops into soft drips (front + both ends)
     const yb = top - capH + 0.12, long = th.dripGlow ? 0.9 : 0.5;
     const trimmed = th.key === 'city' || th.key === 'haunt';
-    if (trimmed && opts.front !== false) {
+    if (trimmed && opts.front !== false && H > capH + 0.5) {
       const cor = new THREE.Mesh(roundBox(s.w + 0.36, 0.26, 0.4, 0.06), th.key === 'city' ? matCornice : matGilt);
       cor.position.set(-0.18, top - capH - 0.2, d / 2 - 0.12); cor.castShadow = true; g.add(cor);
       const strip = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.2, 0.07, 0.06), th.key === 'city' ? (hash(s.x, s.w, 1.7) < 0.5 ? NEON_P : NEON_C) : matGilt);
-      strip.position.set(s.w / 2, top - capH - 0.36, d / 2 + 0.3); g.add(strip);
+      if (H > capH + 0.75) { strip.position.set(s.w / 2, top - capH - 0.42, d / 2 + 0.03); g.add(strip); }
     }
     if (opts.front !== false && !trimmed) {
       const m = new THREE.Mesh(dripSkirt(s.w + 0.24, long), matDrip);

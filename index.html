@@ -221,6 +221,9 @@ body.bigbtn #touch button{width:112px;height:112px}body.bigbtn #touch button[dat
   #menu .info{padding:6px 10px;gap:4px}#menu .pv h2{font-size:18px}#menu .bst .ico{width:24px;height:24px}#menu .pv .row span{font-size:12px}#menu .pv .row .ico{width:20px;height:20px}
   #menu .play{padding:4px;font-size:19px}#menu .cards{grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:8px}#menu .thumb{height:52px}#menu footer{display:none}
 }
+/* gloss sits above the button fill but under its text and icons */
+.btn,.btns button,#menu .close,#menu .play,#touch button,.hp,#banner{isolation:isolate}
+.btn::after,.btns button::after,#menu .close::after,#menu .play::after,#touch button::after{z-index:-1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 </style>
 </head>
