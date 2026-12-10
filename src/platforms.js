@@ -186,13 +186,12 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
         const w = rh * (1 + sr() * 0.9), col = `hsl(${245 + sr() * 15},${6 + sr() * 6}%,${base + sr() * 10}%)`;
         for (const dx of [0, S, -S]) {
           x.fillStyle = col; x.beginPath(); x.roundRect(cx + dx + 3, r * rh + 3, w - 6, rh - 6, 7); x.fill();
-          x.fillStyle = `rgba(255,255,255,${0.12 * light})`; x.fillRect(cx + dx + 6, r * rh + 5, w - 12, 4);
+          x.fillStyle = `rgba(255,255,255,${0.2 * light})`; x.beginPath(); x.roundRect(cx + dx + 6, r * rh + 5, w - 12, 6, 3); x.fill();
           x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(cx + dx + 6, r * rh + rh - 9, w - 12, 4);
         }
         cx += w;
       }
     }
-    for (let i = 0; i < 300; i++) { x.fillStyle = sr() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.07)'; x.fillRect(sr() * S, sr() * S, 2, 2); }
   });  const mossTex = canvasTex((x, S) => {
     x.fillStyle = '#4f9a32'; x.fillRect(0, 0, S, S);
     for (let i = 0; i < 1400; i++) {
@@ -275,23 +274,20 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   const barkM = M(0x6a4428, { roughness: 0.95 }), ringM = M(0xe0b880, { roughness: 0.8 });
   // log: grooved bark wrapping a slightly knobbly trunk, ringed end grain, a branch stub
   const ctex = (W, H, draw, wrap) => { const c = document.createElement('canvas'); c.width = W; c.height = H; draw(c.getContext('2d'), W, H); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-  const barkTex = ctex(128, 256, (g, W, H) => {
-    g.fillStyle = '#7a4e2c'; g.fillRect(0, 0, W, H);
-    for (let x = 0; x < W; x += 6 + Math.random() * 8) { // deep vertical grooves with lit ridges beside them
-      g.strokeStyle = 'rgba(40,20,8,0.75)'; g.lineWidth = 2 + Math.random() * 2; g.beginPath(); let xx = x; g.moveTo(xx, 0);
-      for (let y = 0; y <= H; y += 16) { xx += (Math.random() - 0.5) * 3; g.lineTo(xx, y); } g.stroke();
-      g.strokeStyle = 'rgba(200,150,100,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x + 3, 0); g.lineTo(x + 3 + (Math.random() - 0.5) * 4, H); g.stroke();
+  const barkTex = ctex(128, 256, (g, W, H) => { // flat cartoon bark: soft bands and a couple of simple knots
+    g.fillStyle = '#8a5630'; g.fillRect(0, 0, W, H);
+    const bands = [[0, 22, '#7a4a28'], [34, 14, '#9a6438'], [58, 26, '#7a4a28'], [96, 12, '#9a6438']];
+    for (const [x0, w, c] of bands) { g.fillStyle = c; g.beginPath(); g.roundRect(x0, -10, w, H + 20, w / 2); g.fill(); }
+    for (const [kx, ky] of [[44, 70], [100, 190]]) {
+      g.fillStyle = '#6a3e20'; g.beginPath(); g.ellipse(kx, ky, 7, 11, 0, 0, 7); g.fill();
+      g.fillStyle = '#a87448'; g.beginPath(); g.ellipse(kx - 1, ky - 3, 3, 4, 0, 0, 7); g.fill();
     }
-    for (let i = 0; i < 3; i++) { const kx = Math.random() * W, ky = Math.random() * H; // knots
-      g.fillStyle = 'rgba(50,25,10,0.8)'; g.beginPath(); g.ellipse(kx, ky, 6, 10, 0, 0, 7); g.fill();
-      g.strokeStyle = 'rgba(170,120,80,0.5)'; g.lineWidth = 2; g.beginPath(); g.ellipse(kx, ky, 9, 14, 0, 0, 7); g.stroke(); }
   }, true);
-  const ringTex = ctex(128, 128, (g, W) => {
-    const r = g.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, '#f2cf98'); r.addColorStop(1, '#c89058');
-    g.fillStyle = r; g.fillRect(0, 0, W, W);
-    for (let k = 6; k < 60; k += 5 + Math.random() * 3) { g.strokeStyle = `rgba(150,95,50,${0.35 + Math.random() * 0.3})`; g.lineWidth = 1.5; g.beginPath(); g.ellipse(64, 64, k, k * (0.95 + Math.random() * 0.08), Math.random(), 0, 7); g.stroke(); }
-    g.strokeStyle = 'rgba(110,60,25,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 64); g.lineTo(100, 40); g.stroke(); // drying crack
-    g.strokeStyle = '#5a3418'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.stroke(); // bark edge
+  const ringTex = ctex(128, 128, (g, W) => { // flat end grain: even rings, bark rim
+    g.fillStyle = '#f0c890'; g.fillRect(0, 0, W, W);
+    g.strokeStyle = '#d8a468'; g.lineWidth = 3; for (let k = 12; k < 54; k += 10) { g.beginPath(); g.arc(64, 64, k, 0, 7); g.stroke(); }
+    g.fillStyle = '#d8a468'; g.beginPath(); g.arc(64, 64, 4, 0, 7); g.fill();
+    g.strokeStyle = '#6a3e20'; g.lineWidth = 10; g.beginPath(); g.arc(64, 64, 59, 0, 7); g.stroke();
   });
   const stubM = M(0x6a4428, { roughness: 0.95 });
   function logPlat(s, d) {

@@ -143,12 +143,13 @@ function cactus() {
   // ribs and spines: darker vertical ribs, and little pale needles sticking out all around
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; add(g, mesh(box(0.035, h * 0.92, 0.035), std(0x3a7a36), Math.cos(a) * 0.235, h / 2, Math.sin(a) * 0.235)); }
   const spots = [];
-  for (let y = 0.2; y < h; y += 0.16) for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + (y * 7 % 1) * 0.4; spots.push([Math.cos(a) * 0.25, y, Math.sin(a) * 0.25, a]); }
+  for (let y = 0.25, row = 0; y < h - 0.05; y += 0.24, row++) for (let i = 0; i < 6; i++) { const a = (i + (row % 2) * 0.5) / 6 * Math.PI * 2; spots.push([Math.cos(a) * 0.24, y, Math.sin(a) * 0.24, a]); }
   g.traverse(o => { // spines on the arms too: anything slimmer than the trunk
     if (!o.isMesh || !o.geometry.parameters || o.geometry.parameters.radiusTop !== 0.12) return;
-    for (let k = 0; k < 10; k++) { const a = Math.random() * Math.PI * 2; spots.push([o.position.x + Math.cos(a) * 0.12, o.position.y + (Math.random() - 0.5) * 0.3, Math.sin(a) * 0.12, a]); }
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + 0.3; spots.push([o.position.x + Math.cos(a) * 0.12, o.position.y + (k % 2 ? 0.1 : -0.1), Math.sin(a) * 0.12, a]); }
   });
-  const im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.018, 0.12, 4), std(0xfff4d8), spots.length), mx = new THREE.Matrix4(), q = new THREE.Quaternion();
+  shadeGradient(g); // tree-style vertical shading before the spines go on
+  const im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.04, 0.17, 5), std(0xfff0c8, { roughness: 0.5 }), spots.length), mx = new THREE.Matrix4(), q = new THREE.Quaternion();
   spots.forEach(([sx, sy, sz, a], i) => { // point outward from the stem
     q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.cos(a), 0.25, Math.sin(a)).normalize());
     im.setMatrixAt(i, mx.compose(new THREE.Vector3(sx + Math.cos(a) * 0.04, sy, sz + Math.sin(a) * 0.04), q, new THREE.Vector3(1, 1, 1)));
