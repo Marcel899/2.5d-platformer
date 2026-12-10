@@ -36,6 +36,8 @@ export const THEMES = {
   reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.6, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },
 };
+for (const k in THEMES) THEMES[k].key = k;
+
 const level1 = {
   solids: [
     [-10, -2, 30, 2], [24, -2, 14, 2], [42, -2, 22, 2], [70, -2, 44, 2],
@@ -46,13 +48,19 @@ const level1 = {
     [48, 0, 3, 3], [54, 0, 3, 5],
     // staircase up to the goal plateau (each step +2)
     [96, 0, 3, 2], [99, 0, 3, 4], [102, 0, 3, 6], [105, 0, 9, 8], // goal plateau, top at 8
+    [1, 3.2, 1, 1, 'brick', 'coin'], [2, 3.2, 1, 1, 'prize', 'double'], [3, 3.2, 1, 1, 'brick', 0], [4, 3.2, 1, 1, 'prize', 'coin'],
+    [19, 10, 1, 1, 'hidden', 'coin'], [20, 11.5, 3, 0.6, 'oneway'],
+    [44, 3.2, 1, 1, 'brick', 0], [45, 3.2, 1, 1, 'prize', 'glide'], [46, 3.2, 1, 1, 'brick', 'coin'],
+    [72, 3.2, 1, 1, 'prize', 'coins'], [86, 7, 1, 1, 'hidden', 'coin'], [37.5, 12.5, 3, 0.6, 'oneway'],
+    [100, 9, 1, 1, 'brick', 'coin'], [101, 9, 1, 1, 'brick', 'coin'], [106, 11.4, 3, 0.6, 'oneway'],
   ],
   movers: [[64, 2, 4, 0.6, 'x', 4, 1.2], [80, 1, 3, 0.6, 'y', 4, 1.0], [88, 5, 3, 0.6, 'x', 3, 1.6]],
   checkpoints: [[0, 0], [72, 0]],
   goal: [110, 8],
+  gems: [[21, 12.5], [39, 14], [107, 13]],
   coins: [[4.5, 1], [8, 4], [20.5, 8.5], [32, 4], [39, 11], [49.5, 4], [55.5, 6], [66, 4], [81.5, 4], [89.5, 7], [100.5, 6], [106, 10]],
   enemies: [['walker', 14, 0, 10, 19], ['shooter', 76, 0]],
-  boxes: [[2.5, 3.3, 'double'], [44.5, 3.3, 'speed'], [74, 3.3, 'magnet'], [92, 3.3, 'star'], [26, 3.3, 'shield']],
+  boxes: [],
 };
 
 // Each theme draws from its own deck of challenge set-pieces, so levels play differently.
@@ -60,6 +68,7 @@ const level1 = {
 // Challenges test platforming (precise gaps, wall jumps, timing), not enemy spam.
 // Every crumbling / blinking tile hangs over a pit (void or liquid), so a slip costs something.
 const STYLES = {
+  meadow: { foes: 'meadow', deck: {} },
   autumn: { foes: 'autumn', deck: { upper: 2, pillars: 3, mover: 2, crumble: 2, chimney: 1, spikes: 2 } },
   desert: { foes: 'desert', deck: { upper: 2, pillars: 2, spikes: 3, chimney: 2, crumble: 2, dash: 1 }, stone: true },
   beach:  { foes: 'beach', deck: { upper: 2, mover: 3, pillars: 2, crumble: 2, spring: 2 } },
@@ -69,14 +78,15 @@ const STYLES = {
   night:  { foes: 'night', deck: { upper: 2, blink: 2, mover: 3, lift: 2, chimney: 2, dash: 1 }, stone: true },
   clouds: { foes: 'clouds', deck: { pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 1, dash: 1 }, islands: true },
   blossom: { foes: 'blossom', deck: { upper: 2, pillars: 2, chimney: 2, mover: 2, crumble: 2, blink: 1, spring: 2, lift: 1, dash: 1 }, stone: true, hard: 1.1 },
-  grave:  { foes: 'grave', deck: { chimney: 2, crumble: 3, blink: 2, spikes: 2, mover: 2, upper: 2, lift: 1, pillars: 2, dash: 1 }, stone: true, hard: 1.4 },
-  ruins:  { foes: 'ruins', deck: { portal: 2, orbit: 2, pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 2, spinner: 1, dash: 1 }, islands: true, hard: 1.45 },
-  reef:   { foes: 'reef', deck: { vent: 3, current: 3, pillars: 2, mover: 2, crumble: 2, upper: 1, spikes: 1 }, stone: true, hard: 1.35 },
-  void:   { foes: 'void', deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.3 },
+  grave:  { foes: 'grave', deck: { chimney: 2, crumble: 3, blink: 2, spikes: 2, mover: 2, upper: 2, lift: 1, pillars: 2, dash: 1 }, stone: true, hard: 1.15 },
+  ruins:  { foes: 'ruins', deck: { portal: 2, orbit: 2, pillars: 2, mover: 2, crumble: 2, blink: 2, spring: 2, spinner: 1, dash: 1 }, islands: true, hard: 1.2 },
+  reef:   { foes: 'reef', deck: { vent: 3, current: 3, pillars: 2, mover: 2, crumble: 2, upper: 1, spikes: 1 }, stone: true, hard: 1.1 },
+  void:   { foes: 'void', deck: { orbit: 3, spinner: 3, portal: 3, blink: 1, crumble: 1 }, islands: true, hard: 1.15 },
   lava:   { foes: 'lava', deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
 // each world's enemy roster: ground patrollers and flyers
 const FOES = {
+  meadow: { ground: ['walker', 'slime'], air: ['crow'] },
   autumn: { ground: ['walker', 'slime'], air: ['crow'] },
   desert: { ground: ['golem', 'walker'], air: ['crow'] },
   beach:  { ground: ['slime'], air: ['jelly'] },
@@ -94,13 +104,15 @@ const FOES = {
 };// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
 const EASY = new Set(['vent', 'orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
-function generate(n, style) {
+function generate(n, style, plan) {
   let s = n * 7919 + 13;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const pick = (a, b) => a + r() * (b - a);
-  const diff = Math.min(1, 0.15 + n * 0.11);
+  const diff = Math.min(1, 0.12 + 0.88 * (n - 1) / 29); // 30 levels: a steady curve
   const solids = [[-12, -2, 2, 40, 'invisible']], movers = [], enemies = [], checkpoints = [[0, 0]];
-  const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [], zones = [];
+  const coins = [], boxes = [], spikes = [], fires = [], orbs = [], portals = [], zones = [], gems = [];
+  const powers = plan.powers || ['double'];
+  let pw = 0; const nextPower = () => powers[pw++ % powers.length];
   const isl = !!style.islands;
   let x = -10, top = 0, enemyCount = 0, airCount = 0, shooters = 0, k = 0;
   const ground = (gx, w, y, ice = false) => {
@@ -121,7 +133,7 @@ function generate(n, style) {
       for (let i = 0; i < count; i++) {
         const w = wBase * (0.7 + r() * 0.9);
         const up = [-1.5, -0.5, 0.5, 1.5, 2][Math.floor(r() * 5)];
-        const ny = Math.max(isl ? -1 : 0.5, Math.min(5, top + up));
+        const ny = Math.max(isl ? -1 : 0.5, Math.min(Math.max(5, top), top + up));
         const gap = (ny > top ? 3.0 : 3.4) + r() * (0.8 + d * 1.4);
         arc(x, x + gap, Math.max(top, ny));
         const st = style.stone || r() < 0.35;
@@ -151,7 +163,7 @@ function generate(n, style) {
     // chain of crumbling planks over a pit: they give way faster in later levels
     crumble(d) {
       const count = 3 + Math.round(r() * (1 + d)), pw = Math.max(1.3, 2.2 - d * 0.7), step = pw + 3.3 + d * 0.8; // gaps wide enough that no plank can be skipped
-      const shake = Math.max(0.22, 0.5 - d * 0.28);
+      const shake = Math.max(0.38, 0.6 - d * 0.2); // always long enough to react
       for (let i = 0; i < count; i++) {
         const py = top + 0.2 + Math.sin(i * 1.3 + n) * (0.4 + d * 0.8);
         solids.push([x + 1.4 + i * step, py, pw, 0.6, 'crumble', shake]);
@@ -168,7 +180,7 @@ function generate(n, style) {
         if (i % 2) coins.push([x + 2.3 + i * bs, py + 1.8]);
         py = Math.max(isl ? -0.5 : 0.3, py + dir * 0.7);
       }
-      x += 1.3 + count * bs - 3.3 + 3.3; top = Math.max(isl ? -1 : 0, Math.min(5, Math.round(py)));
+      x += 1.3 + count * bs - 3.3 + 3.3; top = Math.max(isl ? -1 : 0, Math.min(Math.max(5, top), Math.round(py)));
     },
     // wall-jump shaft: a hanging wall and a tall pillar face each other; the only way on is up
     chimney(d) {
@@ -180,12 +192,12 @@ function generate(n, style) {
       if (isl) solids.push([rx, top - 1, 2.4, H + 1]); else solids.push([rx, -2, 2.4, top + H + 2, 'stone']); // tall stone pillar
       for (let y = top + 2; y < top + H; y += 1.6) coins.push([lx + 1.2 + gapW / 2, y]);
       coins.push([rx + 1.2, top + H + 1]);
-      x = rx + 2.4 + 2.5 + r() * 1.5; top = Math.max(isl ? -1 : 0, Math.min(5, top + H - 4));
+      x = rx + 2.4 + 2.5 + r() * 1.5; top = Math.max(isl ? -1 : 0, Math.min(Math.max(5, top), top + H - 4));
     },
     // bounce pad launches you over a wide pit up to a high ledge
     spring(d) {
       ground(x, 4, top); solids.push([x + 2.2, top, 1.3, 0.45, 'spring']);
-      const gap = 4.5 + d * 1.5, ny = Math.min(5, top + 3 + Math.round(r() * 2));
+      const gap = 4.5 + d * 1.5, ny = Math.min(Math.max(5, top), top + 3 + Math.round(r() * 2));
       coins.push([x + 4 + gap * 0.3, top + 6], [x + 4 + gap * 0.6, top + 7], [x + 4 + gap * 0.9, ny + 2]);
       x += 4 + gap; top = ny;
     },
@@ -196,7 +208,7 @@ function generate(n, style) {
       coins.push([x + 2.1, top + 3.5]);
       let ny = top + 3;
       if (two) { movers.push([x + 5, top + 3.2, 2.6, 0.6, 'y', 1.8, 1.2 + d * 0.5]); coins.push([x + 6.3, top + 6.2]); ny = top + 5.5; x += 4.2; }
-      x += 4.4; top = Math.min(6, ny);
+      x += 4.4; top = Math.min(Math.max(6, top), ny);
     },
     // a floor of spikes with small pads to hop across: land on the pads, never on the floor
     spikes(d) {
@@ -256,7 +268,7 @@ function generate(n, style) {
     // rift portals: the gap ahead is far too wide; step into the rift and come out on a far ledge
     portal(d) {
       ground(x, 4, top);
-      const gap = 11 + d * 5, ny = Math.max(-1, Math.min(5, top + Math.round(pick(-1, 3))));
+      const gap = 11 + d * 5, ny = Math.max(-1, Math.min(Math.max(5, top), top + Math.round(pick(-1, 3))));
       portals.push([x + 2.6, top, x + 4 + gap + 1.2, ny]);
       coins.push([x + 4 + gap * 0.5, top + 2]);
       x += 4 + gap; top = ny;
@@ -265,7 +277,7 @@ function generate(n, style) {
     // bubble vent: a column of rising water over a pit lifts you to a ledge far too high to swim to
     vent(d) {
       ground(x, 3.5, top);
-      const vw = 2.2, gapR = 2.4 + d * 1.2, ny = Math.min(7.5, top + 5.5 + Math.round(r() * (1 + d)));
+      const vw = 2.2, gapR = 2.4 + d * 1.2, ny = Math.min(Math.max(7.5, top), top + 5.5 + Math.round(r() * (1 + d)));
       zones.push([x + 3.5 + 0.6, top - 6, vw, ny - top + 8.2, 0, 80]);
       for (let y = top + 1.5; y < ny + 1; y += 1.8) coins.push([x + 3.5 + 0.6 + vw / 2, y]);
       x += 3.5 + 0.6 + vw + gapR; top = ny;
@@ -286,25 +298,122 @@ function generate(n, style) {
     },
   };
 
+
+  Object.assign(P, {
+    // block row over open ground: bricks (some hide coins), a prize block with this world's power-up
+    bricks(d) {
+      const L = 12 + Math.round(r() * 4);
+      ground(x, L, top);
+      const bx = x + 3 + Math.floor(r() * 2), by = top + 3.2, n = 4 + Math.floor(r() * 2), pi = 1 + Math.floor(r() * (n - 2));
+      for (let i = 0; i < n; i++) {
+        if (i === pi) solids.push([bx + i, by, 1, 1, 'prize', nextPower()]);
+        else if (i === n - 1 && r() < 0.5) solids.push([bx + i, by, 1, 1, 'prize', 'coin']);
+        else solids.push([bx + i, by, 1, 1, 'brick', r() < 0.35 ? 'coin' : 0]);
+      }
+      if (r() < 0.6) { const hy = by + 3.4; solids.push([bx + n + 1.5, hy - 0.2, 1, 1, 'brick', 'coin'], [bx + n + 2.5, hy - 0.2, 1, 1, 'prize', 'coins']); }
+      for (let i = 0; i < n; i++) coins.push([bx + i + 0.5, by + 1.7]);
+      if (k > 0) { const g = FOES[style.foes]?.ground || ['walker']; enemies.push([g[0], x + L - 3, top, x + 2, x + L - 1]); }
+      x += L;
+    },
+    // vertical climb: zig-zag ledges up a tall cliff, flyers on the way, a Sun Gem tucked off the route
+    climb(d) {
+      const H = Math.round(10 + r() * 4 + d * 4), steps = Math.ceil(H / 2.4), W = 9;
+      ground(x, W + 2, top);
+      for (let i = 1; i <= steps; i++) {
+        const lx = x + (i % 2 ? 1.2 : W - 3.4), ly = top + i * (H / steps);
+        solids.push([lx, ly - 0.6, 3.2, 0.6, 'oneway']); coins.push([lx + 1.6, ly + 1.2]);
+        if (i === Math.floor(steps / 2) && FOES[style.foes]?.air) { const a = FOES[style.foes].air; enemies.push([a[0], x + W / 2 + 1, ly + 1.2, x + 1, x + W]); }
+      }
+      solids.push([x + W + 2, -2, 3.5, top + H + 2, style.stone ? 'stone' : undefined].filter(v => v !== undefined)); // cliff top
+      const gx0 = x - 0.5; solids.push([gx0, top + H + 1.2, 2, 0.6, 'oneway']); gems.push([gx0 + 1, top + H + 2.6]);
+      x += W + 2 + 3.5; top = top + H;
+    },
+    // cave: a long low stone ceiling; two bricks in it hide the way up to a secret room on the roof
+    cave(d) {
+      const L = 18 + Math.round(d * 6), ch = top + 3.6, hole = x + 6 + Math.floor(r() * (L - 12));
+      ground(x, L, top);
+      solids.push([x, ch, hole - x, 2, 'stone'], [hole, ch, 1, 1, 'brick', 0], [hole, ch + 1, 1, 1, 'brick', 'coin'], [hole + 1, ch, x + L - hole - 1, 2, 'stone']);
+      for (let i = 0; i < 5; i++) coins.push([hole + 2 + i * 1.2, ch + 3]);
+      gems.push([x + L - 1.5, ch + 3.2]);
+      coins.push([hole + 0.5, top + 1.8]);
+      const g = FOES[style.foes]?.ground || ['walker'];
+      enemies.push([g[Math.floor(r() * g.length)], x + L * 0.35, top, x + 1, hole - 1], [g[0], x + L * 0.75, top, hole + 2, x + L - 1]);
+      solids.push([x + 3, top + 2.1, 1, 1, 'hidden', 'coins']);
+      x += L;
+    },
+    // timed switch bridge: press the button, race across a bridge that only exists for a few seconds
+    switchBridge(d) {
+      ground(x, 5, top); solids.push([x + 2, top, 1.3, 0.45, 'switch']);
+      const G = Math.round(7 + d * 3);
+      solids.push([x + 5, top - 0.5, G, 0.5, 'swB']);
+      for (let i = 1; i < 4; i++) coins.push([x + 5 + G * i / 4, top + 1.2]);
+      x += 5 + G;
+      // gem cage made of A-blocks, which vanish while the switch is on
+      const L = 9; ground(x, L, top);
+      const cx = x + 5; solids.push([cx, top, 0.6, 2.2, 'swA'], [cx + 2.4, top, 0.6, 2.2, 'swA'], [cx, top + 2.2, 3, 0.6, 'swA']); gems.push([cx + 1.5, top + 1]);
+      x += L;
+    },
+    // speedway: speed pads fling you across a chain of gaps; a gem floats over the last, widest one
+    speedway(d) {
+      const segs = 3 + Math.round(r() + d);
+      for (let i = 0; i < segs; i++) {
+        const w = 6 + Math.round(r() * 3); ground(x, w, top); solids.push([x + 1, top, 2, 0.25, 'boost', 1]);
+        for (let j = 0; j < 4; j++) coins.push([x + 3 + j * 1.2, top + 1]);
+        x += w;
+        const g = i === segs - 1 ? 8.5 : 4 + r() * (2 + d * 2);
+        if (i === segs - 1) gems.push([x + g / 2, top + 3.6]); else arc(x, x + g, top);
+        x += g;
+      }
+    },
+    // enemy gauntlet: a wide arena with a mixed crowd from this world, and a star block to turn the tables
+    gauntlet(d) {
+      const L = 18 + Math.round(d * 4); ground(x, L, top);
+      const f = FOES[style.foes] || { ground: ['walker'] };
+      for (let i = 0; i < 2 + Math.round(d); i++) enemies.push([f.ground[i % f.ground.length], x + 4 + i * 5, top, x + 1, x + L - 1]);
+      if (f.air) enemies.push([f.air[0], x + L / 2, top + 3.2, x + 2, x + L - 2]);
+      solids.push([x + 2.5, top + 3.2, 1, 1, 'prize', 'star'], [x + 3.5, top + 3.2, 1, 1, 'brick', 'coin']);
+      coins.push([x + L - 3, top + 1.2], [x + L - 2, top + 1.2]);
+      x += L;
+    },
+    // secret sky: invisible blocks lead up to a coin cloud with a gem (one stray coin hints at the first)
+    secretSky(d) {
+      const L = 11; ground(x, L, top);
+      solids.push([x + 3, top + 3.2, 1, 1, 'hidden', 'coin'], [x + 6, top + 5.6, 1, 1, 'hidden', 'coin']);
+      coins.push([x + 3.5, top + 2.1]);
+      solids.push([x + 7.5, top + 8.4, 4, 0.6, 'oneway']);
+      for (let i = 0; i < 4; i++) coins.push([x + 8 + i, top + 9.8]);
+      gems.push([x + 11, top + 10]);
+      x += L;
+    },
+    // ice vault: a gem sealed in a little stone hut behind an ice wall; the Ember power nearby melts it
+    iceVault(d) {
+      const L = 14; ground(x, L, top); solids.push([x + 2.5, top + 3.2, 1, 1, 'prize', 'fire']);
+      const hx = x + 7;
+      solids.push([hx, top, 0.8, 2, 'iceblock'], [hx + 3.2, top, 0.8, 2, 'stone'], [hx, top + 2, 4, 0.6, 'stone']);
+      gems.push([hx + 2, top + 0.9]); coins.push([hx + 2, top + 3.4]);
+      x += L;
+    },
+    // mini tunnel: a crawlspace only a Tiny Seed fits through; everyone else climbs over
+    tunnelMini(d) {
+      ground(x, 4, top); solids.push([x + 1.2, top + 3.2, 1, 1, 'prize', 'mini']);
+      x += 4; const L = 8;
+      ground(x, L, top);
+      solids.push([x, top + 2.2, 1.6, 0.6, 'oneway']);
+      solids.push([x + 2, top + 1.05, L - 2, 3.2, 'stone']);
+      gems.push([x + L / 2 + 1, top + 0.5]); coins.push([x + 3, top + 0.5], [x + L - 1, top + 0.5]);
+      x += L;
+    },
+  });
+
   // ---- build: warm-up, then a run of set-pieces that never repeats back to back
   ground(x, 20, 0); x += 20; coins.push([5, 1.2]);
-  const count = 7 + Math.floor(n / 2) + (style.hard ? 2 : 0);
-  const deck = Object.entries(style.deck);
-  const recent = [], uses = {}, seq = [], pairs = new Set(); let sinceCp = 0;
+  // each level follows its own hand-written script of set-pieces (see PLANS): no two levels share a structure
+  const script = plan.script.map(k => isl && ['chimney', 'climb', 'cave', 'tunnelMini', 'iceVault'].includes(k) ? 'pillars' : k);
+  const count = script.length;
+  const seq = []; let sinceCp = 0;
   for (k = 0; k < count; k++) {
     const prog = k / (count - 1), d = Math.min(style.hard || 1, diff * (style.hard || 1) * (0.6 + 0.5 * prog)); // ramps up within the level
-    let kind;
-    for (let tries = 0; tries < 30; tries++) {
-      // pieces used often lose weight, so a level keeps mixing instead of settling into a loop
-      const wt = deck.map(([kk, w]) => [kk, w / (1 + 1.5 * (uses[kk] || 0))]);
-      const t = wt.reduce((a, [, w]) => a + w, 0); let v = r() * t;
-      kind = wt.find(([, w]) => (v -= w) < 0)[0];
-      // never reuse a transition (A then B) already seen in this level: that is what made levels loop
-      if (!recent.includes(kind) && (k > 0 || EASY.has(kind)) && !(kind === 'dash' && diff < 0.5) && (tries > 20 || !pairs.has(seq[seq.length - 1] + '>' + kind))) break;
-    }
-    if (isl && kind === 'chimney') kind = 'pillars';
-    recent.push(kind); if (recent.length > 3) recent.shift(); uses[kind] = (uses[kind] || 0) + 1;
-    if (seq.length) pairs.add(seq[seq.length - 1] + '>' + kind);
+    const kind = script[k];
     P[kind](d); seq.push(kind);
     // rest ground: a breather; checkpoints here, the odd box, rarely a single enemy
     const w = Math.round(r() < 0.3 ? pick(3, 4) : pick(5, 10));
@@ -322,7 +431,7 @@ function generate(n, style) {
       enemies.push([kind, x + w / 2, y, x - 1, x + w + 1]); airCount++;
     }
     else if (diff > 0.5 && shooters < 1 && k > 2 && r() < 0.3) { enemies.push(['shooter', x + w - 1.2, top]); shooters++; }
-    if (k % 3 === 1) boxes.push([x + w / 2, top + 3.3]);
+    if (k % 4 === 2 && w >= 5) solids.push([x + w / 2 - 0.5, top + 3.2, 1, 1, 'prize', r() < 0.5 ? nextPower() : 'coins']);
     x += w;
     // the gap into the next set-piece varies: some are a plain step, some a proper jump
     const g = r() < 0.4 ? 0 : pick(2.4, 3.2 + diff * 2);
@@ -352,12 +461,46 @@ function generate(n, style) {
       if (b[0] <= a[0] + a[2] + 0.01 && b[0] >= a[0] - 0.01) { a[2] = Math.max(a[2], b[0] + b[2] - a[0]); solids.splice(j, 1); j = i; }
     }
   }
-  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, goal, seq };
+    // every level hides exactly three Sun Gems: top up from the highest coins if the script placed fewer
+  const extra = coins.filter(c => c[1] > top + 3).sort((a, b) => b[1] - a[1]);
+  while (gems.length < 3 && extra.length) { const c = extra.shift(); gems.push([c[0], c[1] + 1.4]); }
+  while (gems.length < 3) gems.push([x - 6 - gems.length * 3, top + 9]);
+  return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, goal, seq, gems: gems.slice(0, 3) };
 }
 
-const ORDER = [
-  ['Green Hills', 'meadow'], ['Leafy Lane', 'autumn'], ['Dune Dash', 'desert'], ['Sunny Shore', 'beach'], ['Bog Hop', 'swamp'],
-  ['Frost Peaks', 'snow'], ['Sugar Rush', 'candy'], ['Moonlit Run', 'night'], ['Cloud Climb', 'clouds'], ['Magma Core', 'lava'], ['Blossom Peaks', 'blossom'], ['Void Rift', 'void'], ['Deep Reef', 'reef'], ['Haunted Hollow', 'grave'], ['Sky Ruins', 'ruins'],
+// 30 levels, two per world. Each has its own script (the order of set-pieces), power-ups and finale,
+// so the pair from one world shares a look but never a structure.
+const PLANS = [
+  ['Green Hills', 'meadow', null],
+  ['Clover Climb', 'meadow', { powers: ['glide', 'double'], script: ['bricks', 'climb', 'upper', 'secretSky', 'mover', 'gauntlet', 'speedway', 'pillars'] }],
+  ['Leafy Lane', 'autumn', { powers: ['glide', 'speed'], script: ['bricks', 'pillars', 'climb', 'secretSky', 'mover', 'upper', 'crumble', 'gauntlet'] }],
+  ['Acorn Hollow', 'autumn', { powers: ['double', 'shield'], script: ['bricks', 'switchBridge', 'chimney', 'cave', 'spikes', 'mover', 'secretSky', 'crumble', 'pillars'] }],
+  ['Dune Dash', 'desert', { powers: ['speed', 'double'], script: ['speedway', 'spikes', 'cave', 'pillars', 'switchBridge', 'chimney', 'speedway', 'crumble'] }],
+  ['Pyramid Depths', 'desert', { powers: ['fire', 'mini'], script: ['bricks', 'cave', 'crumble', 'tunnelMini', 'spikes', 'gauntlet', 'iceVault', 'dash', 'pillars'] }],
+  ['Sunny Shore', 'beach', { powers: ['glide', 'magnet'], script: ['mover', 'spring', 'bricks', 'secretSky', 'pillars', 'upper', 'speedway', 'crumble'] }],
+  ['Coral Cove', 'beach', { powers: ['mini', 'double'], script: ['bricks', 'switchBridge', 'mover', 'spring', 'gauntlet', 'tunnelMini', 'pillars', 'mover', 'secretSky'] }],
+  ['Bog Hop', 'swamp', { powers: ['mini', 'shield'], script: ['bricks', 'crumble', 'tunnelMini', 'lift', 'spikes', 'gauntlet', 'pillars', 'switchBridge', 'mover'] }],
+  ['Mire Maze', 'swamp', { powers: ['double', 'glide'], script: ['lift', 'cave', 'crumble', 'upper', 'secretSky', 'mover', 'gauntlet', 'pillars', 'crumble'] }],
+  ['Frost Peaks', 'snow', { powers: ['fire', 'double'], script: ['bricks', 'climb', 'iceVault', 'chimney', 'crumble', 'speedway', 'spring', 'pillars'] }],
+  ['Glacier Gate', 'snow', { powers: ['fire', 'speed'], script: ['iceVault', 'cave', 'dash', 'mover', 'gauntlet', 'climb', 'crumble', 'iceVault'] }],
+  ['Sugar Rush', 'candy', { powers: ['copter', 'double'], script: ['bricks', 'switchBridge', 'spring', 'blink', 'secretSky', 'chimney', 'blink', 'switchBridge'] }],
+  ['Gumdrop Tower', 'candy', { powers: ['copter', 'glide'], script: ['spring', 'climb', 'blink', 'gauntlet', 'switchBridge', 'climb', 'speedway', 'pillars', 'spring'] }],
+  ['Moonlit Run', 'night', { powers: ['fire', 'shield'], script: ['bricks', 'cave', 'mover', 'blink', 'gauntlet', 'lift', 'cave', 'secretSky', 'dash'] }],
+  ['Owl Woods', 'night', { powers: ['mini', 'glide'], script: ['chimney', 'switchBridge', 'blink', 'mover', 'tunnelMini', 'climb', 'gauntlet', 'lift'] }],
+  ['Cloud Climb', 'clouds', { powers: ['copter', 'glide'], script: ['bricks', 'vent', 'mover', 'pillars', 'blink', 'spring', 'secretSky', 'vent', 'crumble'] }],
+  ['Breezy Bridges', 'clouds', { powers: ['glide', 'double'], script: ['spring', 'crumble', 'vent', 'switchBridge', 'mover', 'speedway', 'blink', 'secretSky', 'vent'] }],
+  ['Magma Core', 'lava', { powers: ['fire', 'shield'], script: ['bricks', 'fire', 'cave', 'iceVault', 'crumble', 'chimney', 'gauntlet', 'lift', 'fire', 'mover'] }],
+  ['Cinder Keep', 'lava', { powers: ['fire', 'mini'], script: ['fire', 'mover', 'tunnelMini', 'cave', 'switchBridge', 'fire', 'crumble', 'chimney', 'dash'] }],
+  ['Blossom Peaks', 'blossom', { powers: ['glide', 'copter'], script: ['bricks', 'climb', 'upper', 'spring', 'secretSky', 'pillars', 'blink', 'climb', 'crumble'] }],
+  ['Petal Pass', 'blossom', { powers: ['speed', 'double'], script: ['switchBridge', 'chimney', 'mover', 'speedway', 'lift', 'gauntlet', 'pillars', 'secretSky', 'spring'] }],
+  ['Void Rift', 'void', { powers: ['double', 'star'], script: ['portal', 'orbit', 'blink', 'spinner', 'secretSky', 'crumble', 'orbit', 'switchBridge', 'portal'] }],
+  ['Star Abyss', 'void', { powers: ['copter', 'shield'], script: ['spinner', 'switchBridge', 'orbit', 'portal', 'blink', 'bricks', 'spinner', 'crumble', 'orbit', 'portal'] }],
+  ['Deep Reef', 'reef', { powers: ['mini', 'shield'], script: ['vent', 'current', 'tunnelMini', 'cave', 'mover', 'secretSky', 'pillars', 'vent'] }],
+  ['Sunken Temple', 'reef', { powers: ['mini', 'double'], script: ['bricks', 'vent', 'current', 'spikes', 'cave', 'crumble', 'mover', 'tunnelMini', 'vent'] }],
+  ['Haunted Hollow', 'grave', { powers: ['fire', 'shield'], script: ['bricks', 'cave', 'switchBridge', 'blink', 'gauntlet', 'chimney', 'secretSky', 'crumble', 'lift'] }],
+  ['Crypt Crawl', 'grave', { powers: ['mini', 'fire'], script: ['crumble', 'spikes', 'cave', 'mover', 'tunnelMini', 'blink', 'switchBridge', 'chimney', 'gauntlet'] }],
+  ['Sky Ruins', 'ruins', { powers: ['copter', 'glide'], script: ['spinner', 'portal', 'vent', 'mover', 'switchBridge', 'orbit', 'secretSky', 'spring', 'crumble'] }],
+  ['Last Light', 'ruins', { powers: ['copter', 'star', 'double'], script: ['portal', 'spinner', 'orbit', 'switchBridge', 'blink', 'mover', 'secretSky', 'spring', 'crumble', 'dash', 'vent', 'gauntlet'] }],
 ];
 // Cleanup pass: nothing may spawn inside anything else.
 function sanitize(lv) {
@@ -414,4 +557,4 @@ function sanitize(lv) {
 }
 const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const LEVELS = ORDER.map(([name, t], i) => ({ name, theme: THEMES[t], ...sanitize(i === 0 ? level1 : generate(i + 1, STYLES[t])) }));
+export const LEVELS = PLANS.map(([name, t, plan], i) => ({ id: i, name, theme: THEMES[t], world: Math.floor(i / 2) + 1, ...sanitize(i === 0 ? level1 : generate(i + 1, { ...STYLES[t], deck: STYLES[t]?.deck || {} }, plan)) }));

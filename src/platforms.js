@@ -207,12 +207,85 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     g.position.set(s.x + s.w / 2, s.y, 0); scene.add(g); return g;
   }
+
+  // ---- extra platform materials, mixed per world so a level is never one terrain
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
+  const woodCols = [0xb87a44, 0xa86a38, 0xc4884e].map(c => M(c, { roughness: 0.8 })), beamM = M(0x7a4a26), nailM = M(0x3a3438, { metalness: 0.5 });
+  function woodPlat(s, d) { // plank deck on two cross beams
+    const g = new THREE.Group(), n = Math.max(1, Math.round(s.w / 0.55)), pw = s.w / n;
+    for (let i = 0; i < n; i++) {
+      const p = new THREE.Mesh(roundBox(pw - 0.05, Math.min(0.32, s.h), d, 0.05), woodCols[Math.floor(brnd() * 3)]);
+      p.position.set(i * pw + 0.025, s.h - Math.min(0.32, s.h) + (brnd() - 0.5) * 0.03, 0); g.add(p);
+      for (const zz of [-d / 2 + 0.3, d / 2 - 0.3]) { const nl = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 4), nailM); nl.position.set(i * pw + pw / 2, s.h + 0.005, zz); g.add(nl); }
+    }
+    for (const bx of [0.35, s.w - 0.6]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, d + 0.2), beamM); b.position.set(bx + 0.12, s.h - 0.45, 0); g.add(b); }
+    return g;
+  }
+  const barkM = M(0x6a4428, { roughness: 0.95 }), ringM = M(0xe0b880, { roughness: 0.8 });
+  function logPlat(s, d) { // a fallen log lying along the path
+    const g = new THREE.Group(), r = Math.max(0.32, s.h * 0.75);
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(r, r, s.w, 14), barkM); log.rotation.z = Math.PI / 2; log.position.set(s.w / 2, s.h - r, 0); g.add(log);
+    for (const ex of [0, s.w]) { const c = new THREE.Mesh(new THREE.CircleGeometry(r * 0.92, 14), ringM); c.rotation.y = ex ? Math.PI / 2 : -Math.PI / 2; c.position.set(ex + (ex ? 0.01 : -0.01), s.h - r, 0); g.add(c); }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.08, d * 0.6), barkM); top.position.set(s.w / 2, s.h - 0.04, 0); top.visible = false; g.add(top);
+    return g;
+  }
+  const cloudM = M(0xffffff, { roughness: 0.95, emissive: 0x8aa0c0, emissiveIntensity: 0.12 });
+  function cloudPlat(s, d) { // puffy cloud: overlapping soft balls, flat-ish top
+    const list = [];
+    for (let x = 0.2; x < s.w; x += 0.45) for (const zz of [-d / 4, d / 4]) list.push([V(x, s.h - 0.25 + brnd() * 0.08, zz), V(0.42 + brnd() * 0.12, 0.32, 0.55)]);
+    for (let x = 0.5; x < s.w - 0.3; x += 0.7) list.push([V(x, s.h - 0.55, 0), V(0.5, 0.35, 0.7)]);
+    const g = new THREE.Group(); g.add(instanced(cloudM, list)); return g;
+  }
+  const crysM = (c) => M(c, { roughness: 0.15, metalness: 0.2, emissive: c, emissiveIntensity: 0.25, transparent: true, opacity: 0.9, flatShading: true });
+  function crystalPlat(s, d, col) { // glassy slab with shards hanging underneath
+    const g = new THREE.Group(), m = crysM(col);
+    const slab = new THREE.Mesh(roundBox(s.w, Math.min(0.5, s.h + 0.2), d, 0.08), m); slab.position.y = s.h - Math.min(0.5, s.h + 0.2); g.add(slab);
+    for (let x = 0.3; x < s.w - 0.2; x += 0.55) { const sh = new THREE.Mesh(new THREE.ConeGeometry(0.16 + brnd() * 0.1, 0.4 + brnd() * 0.6, 5), m); sh.rotation.x = Math.PI; sh.position.set(x, s.h - 0.6 - brnd() * 0.2, (brnd() - 0.5) * d * 0.5); g.add(sh); }
+    return g;
+  }
+  const girderM = M(0xc8402a, { metalness: 0.45, roughness: 0.4 }), rivetM = M(0xe8e0d0, { metalness: 0.6, roughness: 0.3 });
+  function girderPlat(s, d) { // steel I-beam with cross bracing and rivets
+    const g = new THREE.Group(), H = Math.max(0.6, s.h);
+    for (const yy of [s.h - 0.14, s.h - H + 0.02]) { const f = new THREE.Mesh(new THREE.BoxGeometry(s.w, 0.14, d * 0.7), girderM); f.position.set(s.w / 2, yy + 0.06, 0); g.add(f); }
+    const n = Math.max(1, Math.round(s.w / 0.8));
+    for (let i = 0; i < n; i++) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.08, H * 1.25, 0.08), girderM); br.position.set((i + 0.5) * s.w / n, s.h - H / 2, d * 0.32); br.rotation.z = i % 2 ? 0.7 : -0.7; g.add(br); }
+    for (let x = 0.2; x < s.w; x += 0.5) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), rivetM); r.position.set(x, s.h + 0.01, d * 0.3); g.add(r); }
+    return g;
+  }
+  const candyTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff4fa'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#ff6ab0'; for (let i = -64; i < 64; i += 22) { x.beginPath(); x.moveTo(i, 64); x.lineTo(i + 11, 64); x.lineTo(i + 75, 0); x.lineTo(i + 64, 0); x.fill(); } const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  function candyPlat(s, d) { // peppermint-striped slab with an icing top
+    const g = new THREE.Group(), tex = candyTex.clone(); tex.needsUpdate = true; tex.repeat.set(s.w / 1.2, 1);
+    const b = new THREE.Mesh(roundBox(s.w, Math.max(0.45, s.h), d, 0.15), M(0xffffff, { map: tex, roughness: 0.35 })); b.position.y = s.h - Math.max(0.45, s.h); g.add(b);
+    const ic = new THREE.Mesh(roundBox(s.w + 0.1, 0.16, d + 0.1, 0.07), M(0xffffff, { roughness: 0.3 })); ic.position.set(-0.05, s.h - 0.1, 0); g.add(ic);
+    return g;
+  }
+  // which materials each world mixes in for floating pads and moving platforms
+  const MIX = { meadow: ['grass', 'wood', 'log'], autumn: ['log', 'wood', 'grass'], desert: ['wood', 'stone', 'girder'], beach: ['wood', 'log', 'grass'],
+    swamp: ['log', 'wood', 'grass'], snow: ['crystal', 'wood', 'stone'], candy: ['candy', 'cloud', 'grass'], night: ['crystal', 'wood', 'stone'],
+    clouds: ['cloud', 'grass', 'wood'], lava: ['girder', 'stone', 'crystal'], blossom: ['wood', 'grass', 'cloud'], void: ['crystal', 'girder', 'stone'],
+    reef: ['stone', 'crystal', 'wood'], grave: ['wood', 'stone', 'crystal'], ruins: ['stone', 'cloud', 'grass'] };
+  const mix = MIX[th.key] || ['grass', 'wood', 'stone'];
+  const CRYS = { snow: 0x9ae0ff, night: 0x8a7aff, lava: 0xff8a3a, void: 0xc070ff, reef: 0x5af0d0, grave: 0x7affb0 };
+  function styled(s, d) {
+    const k = mix[Math.floor(hash(s.x * 0.37, s.y * 1.7, s.w) * mix.length) % mix.length];
+    if (k === 'grass') return null;
+    if (k === 'stone') return stoneBlock(s, d);
+    const g = { wood: woodPlat, log: s.w <= 3.4 && s.h <= 0.8 ? logPlat : woodPlat, cloud: cloudPlat, crystal: (a, b) => crystalPlat(a, b, CRYS[th.key] || 0x9ae0ff), girder: girderPlat, candy: candyPlat }[k](s, d);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.position.set(s.x, s.y, 0); scene.add(g); return g;
+  }
   const isGround = s => !s.oneWay && !s.moving && !s.spring && s.y <= -1.9;
   for (const s of solids) {
-    if (s.hidden) continue;
+    if (s.hidden || s.custom) continue;
     if (s.spring) { s.mesh = springPad(s); continue; }
     if (s.stone) { s.mesh = stoneBlock(s, s.y <= -1.9 ? DEPTH : 2.4); continue; }
     const d = s.oneWay ? 2.2 : s.moving ? 2.4 : DEPTH;
+    // floating pads and movers mix materials; some raised ground pillars become stone columns
+    if ((s.oneWay || s.moving) && !s.crumble && !s.blink && !s.spring) {
+      const m = styled(s, d);
+      if (m) { s.mesh = m; continue; }
+    }
+    if (!s.oneWay && !s.moving && s.y <= -1.9 && !th.allStone && ((s.h > 3 && s.w < 4.5 && hash(s.x, s.h, 3.1) < 0.45) || (s.h > 6 && s.w < 14 && hash(s.x, s.w, 7.3) < 0.5))) { s.mesh = stoneBlock(s, DEPTH); continue; }
     const supported = solids.some(t => t !== s && !t.hidden && Math.abs(t.y + t.h - s.y) < 0.01 && t.x < s.x + s.w && t.x + t.w > s.x);
     s.mesh = block(s, d, 0, { deep: isGround(s), under: !isGround(s) && !supported && s.h <= 3 });
   }
@@ -221,7 +294,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
   const terraces = [];
   const TD = 9, tz = -DEPTH / 2 - TD / 2 - 0.5;
   for (const s of solids) {
-    if (s.hidden || !isGround(s) || s.w < 4) continue;
+    if (s.hidden || s.custom || !isGround(s) || s.w < 4) continue;
     // flush with the playfield (a hair lower to avoid z-fighting) so the ground reads as one deep slab
     const t = { x: s.x, y: s.y - 0.04, w: s.w, h: s.h };
     block(t, TD, tz, { deep: true, front: false, sides: false });

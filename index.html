@@ -127,6 +127,12 @@ body.portrait #power{top:calc(76px + env(safe-area-inset-top))}
 #touch button.on{transform:translateY(3px) scale(.94);box-shadow:0 2px 0 #0003;filter:brightness(1.15)}
 #movepad{gap:6px!important;background:#00000022;border-radius:999px;padding:6px}
 @media (max-height:500px),(max-width:600px){#touch svg{width:32px;height:32px}}
+/* new HUD bits: Sun Gems, switch timer, banner tip line, pound button */
+.hp.gem{gap:3px;padding:4px 10px}.hp.gem i{width:22px;height:22px;background:none;color:#d8cfb8;font-size:20px}.hp.gem i.on{color:#ffb000;filter:drop-shadow(0 0 4px #ffd84a)}.hp.gem i.old{color:#e8c878;opacity:.6}
+.hp.sw{color:#1a8ad0;animation:swp 1s infinite}@keyframes swp{50%{transform:scale(1.1)}}
+#banner small{display:block;font-size:14px;font-weight:500;opacity:.9;text-align:center}
+#touch button[data-k=pound]{width:64px;height:64px;background:radial-gradient(circle at 50% 35%,#c9a0ff,#7a4ad8cc)}
+.gd{color:#ffb000;font-size:11px;letter-spacing:1px}.gd s{color:#d8cfb8;text-decoration:none}
 </style>
 </head>
 <body>
@@ -144,8 +150,8 @@ body.portrait #power{top:calc(76px + env(safe-area-inset-top))}
   <div class="bigstars"></div><h1>Level complete!</h1><div class="stats"></div>
   <div class="btns"><button class="levels">Levels</button><button class="retry">Replay</button><button class="next primary">Next level ▶</button></div>
 </div></div>
-<div id="help"><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> dash</span><span><kbd>S</kbd>+<kbd>Space</kbd> drop</span><span><kbd>R</kbd> respawn</span><span><kbd>N</kbd> music</span><span><kbd>Esc</kbd> levels</span></div>
-<div id="touch"><div id="movepad"><button data-k="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div><button data-k="dash" aria-label="Dash"><svg viewBox="0 0 24 24"><path d="M3 9h8M5 15h6"/><path d="M13 6l6 6-6 6"/></svg><span>DASH</span></button><button data-k="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/><path d="M8 20h8" opacity=".55"/></svg><span>JUMP</span></button></div></div>
+<div id="help"><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> dash / throw</span><span><kbd>S</kbd> in air: pound</span><span><kbd>S</kbd>+<kbd>Space</kbd> drop</span><span><kbd>R</kbd> respawn</span><span><kbd>N</kbd> music</span><span><kbd>Esc</kbd> levels</span></div>
+<div id="touch"><div id="movepad"><button data-k="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div><button data-k="pound" aria-label="Ground pound"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M5 21h14"/></svg></button><button data-k="dash" aria-label="Dash / throw"><svg viewBox="0 0 24 24"><path d="M3 9h8M5 15h6"/><path d="M13 6l6 6-6 6"/></svg><span>DASH</span></button><button data-k="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/><path d="M8 20h8" opacity=".55"/></svg><span>JUMP</span></button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script type="module" src="src/main.js"></script>

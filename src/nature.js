@@ -52,7 +52,7 @@ const BARE = L('Tree_Bare_1_A_Color1 Tree_Bare_1_B_Color1 Tree_Bare_1_C_Color1 T
 export function buildNature(scene, solids, depth, theme, terraces) {
   const treeSet = { green: TREES, bare: BARE, mixed: TREES.concat(BARE), none: [] }[theme.trees] || TREES;
   TINT = theme.tint ? new THREE.Color(theme.tint) : null;
-  const blockers = solids.filter(s => !s.hidden && !s.moving);
+  const blockers = solids.filter(s => !s.hidden && !s.moving && !s.custom);
   const tall = blockers.filter(s => s.h > 2.5 || s.y > 1); // walls, pillars, high ledges
   const bushSet = (theme.bushes ? BUSHES : []).concat(theme.rocks ? ROCKS : []);
   const rockSet = theme.rocks ? ROCKS : bushSet;
@@ -93,7 +93,7 @@ export function buildNature(scene, solids, depth, theme, terraces) {
   }
   // small dressing on walkable tops (grass tufts in front, a few low bushes/rocks at the back edge)
   for (const s of solids) {
-    if (s.hidden || s.oneWay || s.moving || s.spring || s.w < 1.5) continue;
+    if (s.hidden || s.custom || s.oneWay || s.moving || s.spring || s.w < 1.5) continue;
     const top = s.y + s.h, n = Math.max(1, Math.round(s.w * 0.2));
     for (let i = 0; i < n; i++) {
       const big = rnd() < 0.6, h = big ? 0.6 + rnd() * 0.3 : 0.4 + rnd() * 0.25;

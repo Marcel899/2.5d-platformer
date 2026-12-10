@@ -5,6 +5,7 @@ import { buildNature, buildCoins } from './nature.js';
 import { createFX } from './fx.js';
 import { shadeGradient } from './decor.js';
 import { createEnemies } from './enemies.js';
+import { createBlocks, ITEM_COLORS } from './blocks.js';
 import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
@@ -28,13 +29,16 @@ const params = new URLSearchParams(location.search);
 const levelIdx = Math.min(LEVELS.length - 1, Math.max(0, (parseInt(params.get('level'), 10) || 1) - 1));
 const LV = LEVELS[levelIdx], TH = LV.theme;
 setMusicTrack(levelIdx % 3 + 1);
+document.body.dataset.world = TH.label;
 const menu = initMenu(LEVELS, levelIdx, !params.has('level'));
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
 const CHECKPOINTS = LV.checkpoints;
 const solids = LV.solids.map(([x, y, w, h, k, p]) => ({ x, y, w, h,
   oneWay: k === 'oneway' || k === 'spring' || k === 'crumble' || k === 'blink', hidden: k === 'invisible', spring: k === 'spring',
-  crumble: k === 'crumble', blink: k === 'blink', stone: k === 'stone', phase: p || 0, ice: k === 'ice' }));
+  crumble: k === 'crumble', blink: k === 'blink', stone: k === 'stone', phase: typeof p === 'number' ? p : 0, ice: k === 'ice',
+  kind: k, p, custom: ['brick', 'prize', 'hidden', 'swA', 'swB', 'switch', 'boost', 'iceblock'].includes(k) }));
+for (const s of solids) if (s.kind === 'boost' || s.kind === 'switch') s.oneWay = true;
 // moving platforms are one-way (jump up through, ride on top) so they can never shove or crush the player
 const movers = LV.movers.map(([x, y, w, h, axis, range, speed]) => {
   const s = { x, y, w, h, oneWay: true, moving: true, dx: 0, dy: 0, ox: x, oy: y, axis, range, speed };
@@ -286,6 +290,11 @@ const goal = new THREE.Group();
 // player visuals
 const body = new Body(CHECKPOINTS[0][0], CHECKPOINTS[0][1]);
 const pc = new PlayerController(body);
+if (params.has('x')) { // debug: start further into the level (?x=120)
+  const tx = +params.get('x'); let ty = 30;
+  for (const s of solids) if (!s.hidden && tx > s.x && tx < s.x + s.w && s.y + s.h < ty + 40) ty = Math.max(ty === 30 ? -99 : ty, s.y + s.h);
+  Object.assign(body, { x: tx, y: params.has('y') ? +params.get('y') : (ty === 30 ? 10 : ty) + 0.1 });
+}
 // underwater: floaty, slower, heavy drag on falls, and two swim strokes in the air (refilled on landing)
 const SWIM = TH.underwater ? { jumpHeight: 2.8, timeToApex: 0.44, fallGravityMult: 1.3, maxFall: 8.5, maxRun: 6.4, groundAccel: 80, airAccel: 38, airDecel: 18, dashSpeed: 15, wallJumpY: 12.5, wallJumpX: 8, wallSlideMax: 1.6 } : null;
 if (SWIM) { Object.assign(pc.t, SWIM); pc.d = derived(pc.t); }
@@ -317,6 +326,32 @@ const feet = [-0.2, 0.2].map(fz => {
 });
 pGroup.add(pMesh); scene.add(pGroup);
 let blinkT = 2, runPhase = 0, idleK = 0, idleT = 0;
+// power-up outfits, parented to the body so they squash and stretch with it
+const outfit = (() => {
+  const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, ...o });
+  const top = body.h / 2;
+  const fire = new THREE.Group(); // flame tuft on the head
+  for (const [x, h, c] of [[-0.12, 0.34, 0xff7a1a], [0.06, 0.46, 0xffc040], [0.2, 0.3, 0xff5a1a]]) {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.11, h, 8), M(c, { emissive: c, emissiveIntensity: 0.7 })); f.position.set(x, top + h / 2 - 0.02, 0); fire.add(f);
+  }
+  const glide = new THREE.Group(); // leaf cape on the back
+  const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10), M(0x5ccf4a)); leaf.scale.set(0.55, 1, 0.12); leaf.position.set(-0.05, 0.05, -0.48); glide.add(leaf);
+  const vein = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.06), M(0x2f8a2a)); vein.position.set(-0.05, 0.05, -0.55); glide.add(vein);
+  glide.userData.leaf = leaf;
+  const copter = new THREE.Group(); // cap with a propeller
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0x4fc3ff)); cap.position.y = top - 0.04; copter.add(cap);
+  const prop = new THREE.Group(); prop.position.y = top + 0.36; copter.add(prop);
+  prop.add(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.04, 0.16), M(0xffffff)));
+  prop.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 6), M(0xffffff)));
+  copter.userData.prop = prop;
+  const dbl = new THREE.Group(); // little wings
+  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), M(0xffffff, { emissive: 0x4f8cff, emissiveIntensity: 0.2 })); w.scale.set(0.3, 0.6, 1); w.position.set(-0.32, 0.25, s * 0.42); w.rotation.x = s * 0.5; dbl.add(w); }
+  dbl.userData.wings = dbl.children;
+  const all = { fire, glide, copter, double: dbl };
+  for (const g of Object.values(all)) { g.visible = false; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); pMesh.add(g); }
+  return all;
+})();
+const BODY_COL = { fire: 0xff4a2a, glide: 0xff9a3a, copter: 0xff8a2a, mini: 0xc07aff, double: 0xff8a2a };
 
 // particles + enemies
 const fx = createFX(scene);
@@ -333,6 +368,8 @@ const groundedBoxes = (LV.boxes || []).map(([x, y, k]) => {
 }).filter(Boolean);
 const powerBoxes = createPowerBoxes(scene, groundedBoxes, fx);
 const traps = createTraps(scene, solids, LV, fx, TH, sfx);
+const blocks = createBlocks(scene, solids, LV, fx, sfx, enemies);
+if (params.has('x')) window.__dbg = { blocks, body, pc };
 
 // ---------- power-ups: one active at a time (shield stacks on top until it blocks a hit)
 const power = { type: null, t: 0, shield: false };
@@ -346,11 +383,31 @@ const ICONS = {
   double: svg('<path d="M5 13l7-6 7 6M5 19l7-6 7 6" fill="none" stroke-width="3"/>'),
   speed: svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z" stroke-width="1"/>'),
   shield: svg('<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" stroke-width="1"/>'),
+  fire: svg('<path d="M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" stroke-width="1"/>'),
+  glide: svg('<path d="M4 20C4 10 10 4 20 4c0 10-6 16-16 16z" stroke-width="1"/><path d="M5 19L15 9" stroke="#0004" stroke-width="2"/>'),
+  copter: svg('<path d="M3 6h18" stroke-width="3"/><path d="M12 6v4" stroke-width="2.5"/><path d="M5 18a7 7 0 0114 0z" stroke-width="1"/>'),
+  mini: svg('<ellipse cx="12" cy="15" rx="5" ry="6" stroke-width="1"/><path d="M12 9c0-3 3-5 6-5-1 3-3 5-6 5z" stroke-width="1"/>'),
+  gem: svg('<path d="M12 2l6 8-6 12-6-12z" stroke-width="1"/>'),
   magnet: svg('<path d="M6 3v9a6 6 0 0012 0V3" fill="none" stroke-width="4.5"/><path d="M4 3h4M16 3h4" stroke="#0005" stroke-width="3"/>'),
   star: svg('<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21l1.5-7L2 9.3l7-.8z" stroke-width="1"/>'),
   coins: svg('<circle cx="12" cy="12" r="9" stroke-width="0"/><path d="M12 7v10" stroke="#0004" stroke-width="2.5"/>'),
   clock: svg('<circle cx="12" cy="12" r="9" fill="none" stroke-width="2.5"/><path d="M12 7v5l3 2" fill="none" stroke-width="2.5"/>'),
 };
+// power-ups: abilities (Ember, Glider, Gust Cap, Tiny Seed, Double Jump) last until you get hit, which
+// knocks the power off instead of sending you back; timed ones (Speed, Magnet, Star) run down
+const SIZE = { w: body.w, h: body.h };
+function setMini(on) {
+  const cx = body.x + body.w / 2;
+  if (on) { body.w = 0.5; body.h = 0.8; Object.assign(pc.t, { jumpHeight: BASE.jumpHeight * 1.12, timeToApex: BASE.timeToApex * 1.12, maxFall: BASE.maxFall * 0.7 }); }
+  else {
+    // only grow back if there is room overhead (else stay tiny a moment longer)
+    const box = { x: cx - SIZE.w / 2, y: body.y, w: SIZE.w, h: SIZE.h };
+    if (solids.some(s => !s.off && !s.oneWay && !s.hidden && box.x < s.x + s.w && box.x + box.w > s.x && box.y < s.y + s.h && box.y + box.h > s.y)) { mini.pending = true; return; }
+    body.w = SIZE.w; body.h = SIZE.h; Object.assign(pc.t, { jumpHeight: BASE.jumpHeight, timeToApex: BASE.timeToApex, maxFall: BASE.maxFall });
+  }
+  mini.pending = false; body.x = cx - body.w / 2; pc.d = derived(pc.t);
+}
+const mini = { pending: false };
 function givePower(type) {
   if (type === 'coins') { // coin burst instead of a power-up
     coinCount += 5; sfx('bonus');
@@ -358,18 +415,27 @@ function givePower(type) {
     showBanner(`${ICONS.coins} +5 Coins!`, 0xf0a800); return;
   }
   const P = POWERS[type];
-  sfx('power');
+  sfx('grow'); hitStop = 0.12; transformT = 0.5;
   if (type === 'shield') { power.shield = true; }
   else { clearPower(); power.type = type; power.t = P.time; }
   if (type === 'double') pc.maxAirJumps = pc.airJumps = BASE_AIR + 1;
   if (type === 'speed') { pc.t.maxRun = 14; pc.t.groundAccel = 170; pc.t.airAccel = 100; }
-  showBanner(`${ICONS[type]} ${P.name}!`, P.color);
+  if (type === 'glide') pc.glide = true;
+  if (type === 'copter') pc.copter = true;
+  if (type === 'mini') setMini(true);
+  const col = ITEM_COLORS[type] || P.color;
+  fx.ring(body.x + body.w / 2, body.y + 0.8, col, 3.5); fx.sparkle(body.x + body.w / 2, body.y + 0.8, 20, col);
+  showBanner(`${ICONS[type] || ''} ${P.name}!<small>${P.tip}</small>`, P.color);
 }
 function clearPower() {
   if (power.type === 'double') pc.maxAirJumps = pc.airJumps = BASE_AIR;
   if (power.type === 'speed') { pc.t.maxRun = BASE.maxRun; pc.t.groundAccel = BASE.groundAccel; pc.t.airAccel = BASE.airAccel; }
+  if (power.type === 'glide') pc.glide = false;
+  if (power.type === 'copter') pc.copter = false;
+  if (power.type === 'mini') setMini(false);
   power.type = null; power.t = 0;
 }
+let transformT = 0;
 function showBanner(text, color) {
   const el = document.getElementById('banner');
   el.innerHTML = text; el.style.color = '#fff'; el.style.textShadow = '0 2px 0 #0004';
@@ -378,13 +444,14 @@ function showBanner(text, color) {
 }
 
 // ---------- input
-const keys = new Set(); let jumpPressed = false, dashPressed = false;
+const keys = new Set(); let jumpPressed = false, dashPressed = false, downPressed = false;
 const JUMP = ['Space', 'KeyW', 'ArrowUp', 'KeyZ'], DASH = ['ShiftLeft', 'ShiftRight', 'KeyX', 'KeyK'];
 const dbg = document.getElementById('dbg');
 addEventListener('keydown', e => {
   if (e.repeat) return;
   if (JUMP.includes(e.code)) jumpPressed = true;
   if (DASH.includes(e.code)) dashPressed = true;
+  if (['ArrowDown', 'KeyS'].includes(e.code)) downPressed = true;
   if (e.code === 'KeyR') respawn();
   if (e.code === 'F1' || e.code === 'Backquote') { e.preventDefault(); dbg.style.display = dbg.style.display === 'block' ? 'none' : 'block'; }
   keys.add(e.code);
@@ -399,10 +466,10 @@ addEventListener('touchstart', () => setTouch(true), { passive: true });
 addEventListener('keydown', e => { if (!e.code.startsWith('F')) setTouch(false); });
 const buzz = ms => navigator.vibrate?.(ms);
 // action buttons: press = trigger, release = let go
-document.querySelectorAll('#touch button[data-k=jump], #touch button[data-k=dash]').forEach(b => {
+document.querySelectorAll('#touch button[data-k=jump], #touch button[data-k=dash], #touch button[data-k=pound]').forEach(b => {
   const k = 'T_' + b.dataset.k;
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); keys.add(k); buzz(8);
-    if (k === 'T_jump') jumpPressed = true; if (k === 'T_dash') dashPressed = true; });
+    if (k === 'T_jump') jumpPressed = true; if (k === 'T_dash') dashPressed = true; if (k === 'T_pound') downPressed = true; });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, () => { keys.delete(k); b.classList.remove('on'); }));
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
@@ -433,10 +500,14 @@ function readInput() {
     jumpHeld ||= j;
     const d = gp.buttons[2]?.pressed || gp.buttons[5]?.pressed;
     if (d && !readInput.gpD) dashPressed = true; readInput.gpD = d;
-    down ||= (gp.axes[1] || 0) > 0.5 || gp.buttons[13]?.pressed;
+    const gd = (gp.axes[1] || 0) > 0.5 || gp.buttons[13]?.pressed;
+    if (gd && !readInput.gpDn) downPressed = true; readInput.gpDn = gd;
+    down ||= gd;
   }
-  const inp = { x, down, jumpHeld, jumpPressed, dashPressed };
-  jumpPressed = dashPressed = false;
+  const inp = { x, down, jumpHeld, jumpPressed, dashPressed, downPressed };
+  // with Ember, the dash button throws a fireball instead
+  if (dashPressed && power.type === 'fire') { inp.dashPressed = false; inp.fire = true; }
+  jumpPressed = dashPressed = downPressed = false;
   return inp;
 }
 
@@ -450,7 +521,7 @@ let hitStop = 0;
 function respawn() {
   const [x, y] = CHECKPOINTS[checkpoint];
   Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++; squash = 0.25; camShake = 0.12;
-  enemies.reset(); traps.reset(); hurtCool = 0.6; clearPower(); power.shield = false;
+  enemies.reset(); traps.reset(); blocks.reset(); hurtCool = 0.6; clearPower(); power.shield = false; pc.pound = null; pc.boostT = 0;
   fx.dust(x + 0.4, y + 0.3, 14, 4); fx.ring(x + 0.4, y + 0.6, 0xffe066, 3);
   camX = x; camY = y; // snap the camera instead of a long swoop back
   const fl = document.getElementById('flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
@@ -463,6 +534,10 @@ function damage(fromTrap) {
     power.shield = false; hurtCool = 1.2; sfx('shieldpop');
     body.vy = 9; body.vx = -pc.facing * 8;
     fx.ring(body.x + body.w / 2, body.y + 0.75, 0x7cf5d0, 4); fx.sparkle(body.x + body.w / 2, body.y + 0.75, 14, 0x7cf5d0);
+  } else if (power.type && power.type !== 'star') { // the power-up takes the hit
+    const col = ITEM_COLORS[power.type] || 0xffffff; clearPower(); hurtCool = 1.6; sfx('shrink'); hitStop = 0.15; camShake = 0.1;
+    body.vy = 8; body.vx = -pc.facing * 6;
+    fx.poof(body.x + body.w / 2, body.y + 0.7, col); fx.ring(body.x + body.w / 2, body.y + 0.7, col, 3);
   } else { sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
 }
 const updateTraps = dt => traps.update(dt, body);
@@ -470,7 +545,7 @@ const trapHit = () => traps.hits(body);
 
 const DT = 1 / 120;
 let acc = 0, last = performance.now(), squash = 1, camX = body.x, camY = body.y, lookAhead = 0;
-let prevVy = 0, stepT = 0, camShake = 0, coinPop = 0; // player-interaction VFX state
+let prevVy = 0, stepT = 0, camShake = 0, coinPop = 0, throwT = 0, spinT = 0, gemPop = 0; // player-interaction VFX state
 function fixedStep() {
   time += DT; if (!finished) runT += DT;
   for (const m of movers) {
@@ -485,7 +560,13 @@ function fixedStep() {
   const warp = traps.portal(body); // rift portals: come out at the exit with your momentum
   if (warp) { fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 2.5); Object.assign(body, { x: warp[0], y: warp[1] + 0.05 }); camX = body.x; camY = body.y; fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 3); fx.sparkle(body.x + body.w / 2, body.y + 0.8, 14, 0xd8a0ff); sfx('bonus'); }
   prevVy = body.vy; const prevVx = body.vx;
-  pc.step(DT, readInput(), solids.filter(s => !s.off));
+  const inp = readInput();
+  if (inp.fire) { if (blocks.throwFire(body.x + body.w / 2 + pc.facing * 0.5, body.y + body.h * 0.6, pc.facing)) { squash = 0.85; throwT = 0.18; } }
+  blocks.preStep(body);
+  pc.step(DT, inp, solids.filter(s => !s.off));
+  blocks.afterStep(body, pc, prevVy);
+  if (blocks.boosted) { blocks.boosted = false; sfx('boost'); fx.ring(body.x + body.w / 2, body.y + 0.5, 0x5ef0ff, 2.4); camShake = 0.05; }
+  if (mini.pending && power.type !== 'mini') setMini(false);
   // running: little dust kicks per stride; sharp turn: skid burst; wall slide: scraping dust
   stepT -= DT;
   if (body.grounded && Math.abs(body.vx) > 4 && stepT <= 0) { stepT = 0.16; fx.dust(body.x + body.w / 2 - Math.sign(body.vx) * 0.3, body.y + 0.05, 2, 1.2); }
@@ -499,6 +580,13 @@ function fixedStep() {
       sfx('land'); squash = 1 - 0.3 * k; fx.impact(body.x + body.w / 2, body.y, (k - 0.2) / 0.5);
       if (k >= 0.7) camShake = 0.08;
     }
+    if (ev === 'poundstart') { sfx('poundstart'); squash = 0.8; }
+    if (ev === 'poundland') {
+      sfx('pound'); camShake = 0.14; hitStop = 0.05; squash = 0.55;
+      fx.impact(body.x + body.w / 2, body.y, 1); fx.ring(body.x + body.w / 2, body.y + 0.2, 0xffffff, 3.2);
+      enemies.smash(body.x + body.w / 2, body.y + 0.3, 1.9); // shockwave knocks out foes beside you
+    }
+    if (ev === 'spin') { sfx('spin'); squash = 1.3; fx.ring(body.x + body.w / 2, body.y + 0.4, 0x4fc3ff, 2.6); for (let i = 0; i < 8; i++) fx.dust(body.x + body.w / 2, body.y, 1, 4, 0xe8f6ff); spinT = 0.6; }
     if (ev === 'dash') { sfx('dash'); puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
   }
   hurtCool -= DT;
@@ -514,7 +602,11 @@ function fixedStep() {
   }
   const box = powerBoxes.update(DT, body);
   if (box) givePower(box);
-  if (power.type && (power.t -= DT) <= 0) clearPower();
+  const item = blocks.update(DT, body, solids, power.type === 'magnet');
+  if (item) givePower(item);
+  if (blocks.coins) { coinCount += blocks.coins; blocks.coins = 0; coinPop = 0.25; }
+  if (blocks.gemFlash) { blocks.gemFlash = 0; gemPop = 0.4; hitStop = 0.1; showBanner(`${ICONS.gem} Sun Gem ${blocks.gemCount}/3`, 0xf0a000); }
+  if (power.type && POWERS[power.type].time && (power.t -= DT) <= 0) clearPower();
   // bounce pads
   if (body.grounded && body.ground?.spring) {
     sfx('spring'); body.vy = 24; body.grounded = false; pc.jumping = false; pc.canDash = true; squash = 1.5;
@@ -534,6 +626,9 @@ function fixedStep() {
   const [gx, gy] = LV.goal;
   if (!finished && Math.abs(body.x + body.w / 2 - gx) < 1 && body.y > gy - 0.5 && body.y < gy + 4.5) {
     finished = true; sfx('goal');
+    const hk = THREE.MathUtils.clamp((body.y - gy) / 4, 0, 1), bonus = Math.round(hk * 4) * 5; // grab the flag high for a bonus
+    if (bonus) { coinCount += bonus; setTimeout(() => showBanner(`${ICONS.coins} Flag bonus +${bonus}`, 0xf0a800), 300); }
+    const gemsTotal = blocks.saveGems(); menu.gems = { got: blocks.gemCount, total: gemsTotal };
     for (let i = 0; i < 5; i++) fx.sparkle(gx + (Math.random() - 0.5) * 2, gy + 1 + Math.random() * 3, 14, 0xffe066);
     fx.ring(gx, gy + 2, 0xffe066, 6);
     const nb = !BEST || runT < BEST; if (nb) localStorage.setItem('best_' + levelIdx, runT.toFixed(2));
@@ -881,8 +976,22 @@ function frame(now) {
     f.visible = pMesh.visible;
   });
   pGroup.position.set(body.x + body.w / 2, body.y, 0);
+  // outfits, size and power animations
+  for (const [k, g] of Object.entries(outfit)) g.visible = power.type === k;
+  const wantCol = new THREE.Color(BODY_COL[power.type] || 0xff8a2a).convertSRGBToLinear();
+  pMat.color.lerp(wantCol, Math.min(1, dt * 8));
+  transformT = Math.max(0, transformT - dt);
+  const tiny = body.h < 1 ? 0.55 : 1, flick = transformT > 0 && Math.floor(transformT * 16) % 2 ? 0.8 : 1;
+  pGroup.scale.setScalar(tiny * flick);
+  outfit.copter.userData.prop.rotation.y += dt * (spinT > 0 || (!body.grounded && pc.copter && !pc.spinReady) ? 40 : 6);
+  outfit.double.userData.wings.forEach((w, i) => { w.rotation.y = Math.sin(now / 90) * (body.grounded ? 0.1 : 0.6) * (i ? 1 : -1); });
+  const gliding = pc.glide && !body.grounded && body.vy < -1 && keys.size > 0;
+  outfit.glide.userData.leaf.scale.x += ((gliding ? 1.4 : 0.55) - outfit.glide.userData.leaf.scale.x) * Math.min(1, dt * 10);
+  spinT = Math.max(0, spinT - dt); throwT = Math.max(0, throwT - dt);
   pGroup.rotation.y += ((pc.facing > 0 ? 0.35 : Math.PI - 0.35) - pGroup.rotation.y) * Math.min(1, dt * 16);
   pMesh.rotation.z = -body.vx * 0.012;
+  if (pc.pound === 'wind') pMesh.rotation.z = (1 - pc.poundT / 0.16) * Math.PI * 2; // front flip into the slam
+  pMesh.rotation.y = spinT > 0 ? spinT * 26 : 0;
   if (power.type === 'star') pMat.emissive.setHSL((now / 300) % 1, 1, 0.45);
   else pMat.emissive.setHex(pc.canDash ? 0x552200 : 0x111111);
   shieldMesh.visible = power.shield; shieldMesh.position.set(body.x + body.w / 2, body.y + body.h / 2, 0);
@@ -933,17 +1042,21 @@ function frame(now) {
   const pw = [];
   const hex = c => '#' + c.toString(16).padStart(6, '0');
   if (power.type) {
-    const P = POWERS[power.type], pct = Math.round(Math.max(0, power.t / P.time) * 50) * 2;
-    pw.push(`<div class="pw" style="--c:${hex(P.color)}"><i>${ICONS[power.type]}</i><span>${P.name}</span><em>${Math.ceil(power.t)}s</em><u style="width:${pct}%"></u></div>`);
+    const P = POWERS[power.type], pct = P.time ? Math.round(Math.max(0, power.t / P.time) * 50) * 2 : 100;
+    pw.push(`<div class="pw" style="--c:${hex(P.color)}"><i>${ICONS[power.type]}</i><span>${P.name}</span>${P.time ? `<em>${Math.ceil(power.t)}s</em>` : ''}<u style="width:${pct}%"></u></div>`);
   }
   if (power.shield) pw.push(`<div class="pw" style="--c:#2fbf98"><i>${ICONS.shield}</i><span>Shield</span></div>`);
   const pwHtml = pw.join(' ');
   if (hudPower.innerHTML !== pwHtml) hudPower.innerHTML = pwHtml;
+  const dashLbl = document.querySelector('#touch [data-k=dash] span'), want = power.type === 'fire' ? 'FIRE' : 'DASH';
+  if (dashLbl && dashLbl.textContent !== want) dashLbl.textContent = want;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const hudHtml = `<div class="hp lv"><b>${levelIdx + 1}</b>${LV.name}</div>` +
     `<div class="hp coin"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
     `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${ICONS.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
-    `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>`;
+    `<div class="hp gem">${blocks.gems.map(g => `<i class="${g.taken ? 'on' : g.old ? 'old' : ''}">${ICONS.gem}</i>`).join('')}</div>` +
+    `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>` +
+    (blocks.switchT > 0 ? `<div class="hp sw">⏱ ${Math.ceil(blocks.switchT)}</div>` : '');
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
   coinPop = Math.max(0, coinPop - dt); const ce = hud.children[1];
   if (ce) ce.style.transform = coinPop > 0 ? `scale(${1 + coinPop * 0.8})` : '';
