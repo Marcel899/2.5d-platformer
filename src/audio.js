@@ -1,3 +1,4 @@
+import { settings } from './settings.js';
 // Tiny WebAudio synth for game SFX (no audio files). Starts on the first key/tap (browser autoplay rule).
 let ctx = null, master = null, musicGain = null;
 const samples = {}; // name -> AudioBuffer (assets/sfx/*.mp3)
@@ -95,7 +96,7 @@ const SFX = {
 };
 
 export function sfx(name) {
-  if (!ctx || ctx.state !== 'running') return;
+  if (!ctx || ctx.state !== 'running' || !settings.sfx) return;
   try {
     // recorded clips where we have them, synth as fallback
     if (name === 'power' && sample('bonus', { vol: 0.7, maxDur: 1.6 })) return;

@@ -9,6 +9,8 @@ import { createBlocks, ITEM_COLORS } from './blocks.js';
 import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
+import { IC } from './icons.js';
+import { settings } from './settings.js';
 import { sfx, toggleMusic, isMusicOn, whenAudioReady, setMusicTrack } from './audio.js';
 // jingle when the level starts (as soon as the browser allows sound), clicks on every button, music toggle (N)
 whenAudioReady(() => sfx('start'));
@@ -17,7 +19,7 @@ const musicBtn = document.getElementById('musicBtn');
 const NOTE = '<path d="M9 17V5l10-2v12" fill="none" stroke-width="2.4"/><circle cx="6.5" cy="17" r="3"/><circle cx="16.5" cy="15" r="3"/>';
 const paintMusic = () => {
   const on = isMusicOn();
-  musicBtn.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-linecap="round">${NOTE}${on ? '' : '<path d="M3 3l18 18" stroke-width="2.6"/>'}</svg>`;
+  musicBtn.innerHTML = on ? IC.music : IC.musicOff;
   musicBtn.classList.toggle('off', !on); musicBtn.title = on ? 'Music on (N)' : 'Music off (N)';
 };
 musicBtn.addEventListener('click', () => { toggleMusic(); paintMusic(); musicBtn.blur(); }); paintMusic();
@@ -30,7 +32,8 @@ const levelIdx = Math.min(LEVELS.length - 1, Math.max(0, (parseInt(params.get('l
 const LV = LEVELS[levelIdx], TH = LV.theme;
 setMusicTrack(levelIdx % 3 + 1);
 document.body.dataset.world = TH.label;
-const menu = initMenu(LEVELS, levelIdx, !params.has('level'));
+document.body.classList.toggle('bigbtn', !!settings.bigButtons);
+const menu = initMenu(LEVELS, levelIdx, !params.has('level'), { paintMusic: () => paintMusic() });
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
 const CHECKPOINTS = LV.checkpoints;
@@ -47,8 +50,9 @@ const movers = LV.movers.map(([x, y, w, h, axis, range, speed]) => {
 
 // ---------- three.js scene
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.shadowMap.enabled = true;
+const LOWQ = settings.quality === 'low';
+renderer.setPixelRatio(LOWQ ? 1 : Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = !LOWQ;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 document.body.prepend(renderer.domElement);
@@ -467,7 +471,7 @@ function givePower(type) {
   if (type === 'coins') { // coin burst instead of a power-up
     coinCount += 5; sfx('bonus');
     for (let i = 0; i < 5; i++) fx.sparkle(body.x + body.w / 2 + (Math.random() - 0.5) * 2, body.y + 1.5 + Math.random(), 6, 0xffd23a);
-    showBanner(`${ICONS.coins} +5 Coins!`, 0xf0a800); return;
+    showBanner(`${IC.coin} +5 Coins!`, 0xf0a800); return;
   }
   const P = POWERS[type];
   sfx('grow'); hitStop = 0.12; transformT = 0.5;
@@ -660,7 +664,7 @@ function fixedStep() {
   const item = blocks.update(DT, body, solids, power.type === 'magnet');
   if (item) givePower(item);
   if (blocks.coins) { coinCount += blocks.coins; blocks.coins = 0; coinPop = 0.25; }
-  if (blocks.gemFlash) { blocks.gemFlash = 0; gemPop = 0.4; hitStop = 0.1; showBanner(`${ICONS.gem} Sun Coin ${blocks.gemCount}/3`, 0xf0a000); }
+  if (blocks.gemFlash) { blocks.gemFlash = 0; gemPop = 0.4; hitStop = 0.1; showBanner(`${IC.sun} Sun Coin ${blocks.gemCount}/3`, 0xf0a000); }
   if (power.type && POWERS[power.type].time && (power.t -= DT) <= 0) clearPower();
   // bounce pads
   if (body.grounded && body.ground?.spring) {
@@ -682,7 +686,7 @@ function fixedStep() {
   if (!finished && Math.abs(body.x + body.w / 2 - gx) < 1 && body.y > gy - 0.5 && body.y < gy + 4.5) {
     finished = true; sfx('goal');
     const hk = THREE.MathUtils.clamp((body.y - gy) / 4, 0, 1), bonus = Math.round(hk * 4) * 5; // grab the flag high for a bonus
-    if (bonus) { coinCount += bonus; setTimeout(() => showBanner(`${ICONS.coins} Flag bonus +${bonus}`, 0xf0a800), 300); }
+    if (bonus) { coinCount += bonus; setTimeout(() => showBanner(`${IC.coin} Flag bonus +${bonus}`, 0xf0a800), 300); }
     const gemsTotal = blocks.saveGems(); menu.gems = { got: blocks.gemCount, total: gemsTotal };
     for (let i = 0; i < 5; i++) fx.sparkle(gx + (Math.random() - 0.5) * 2, gy + 1 + Math.random() * 3, 14, 0xffe066);
     fx.ring(gx, gy + 2, 0xffe066, 6);
@@ -1070,7 +1074,7 @@ function frame(now) {
   camX = THREE.MathUtils.clamp(camX, body.x - 6, body.x + 6);
   camY = THREE.MathUtils.clamp(camY, body.y - 3, body.y + 5);
   // low, side-on framing: ground fills the bottom third, world reads like a diorama
-  camShake = Math.max(0, camShake - dt); const sh = camShake * 1.2;
+  camShake = Math.max(0, camShake - dt); const sh = camShake * 1.2 * (settings.shake ? 1 : 0);
   // with on-screen buttons covering the bottom, frame the hero a bit higher
   const drop = document.body.classList.contains('touchui') ? 1.1 : 0;
   camera.position.set(camX + (Math.random() - 0.5) * sh, camY + 1.6 - drop + (Math.random() - 0.5) * sh, camDist);
@@ -1111,11 +1115,11 @@ function frame(now) {
   if (dashLbl && dashLbl.textContent !== want) dashLbl.textContent = want;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const hudHtml = `<div class="hp lv"><b>${levelIdx + 1}</b>${LV.name}</div>` +
-    `<div class="hp coin"><i>${ICONS.coins}</i>${coinCount}<small>/${coins.total}</small></div>` +
-    `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${ICONS.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
-    `<div class="hp gem">${blocks.gems.map(g => `<i class="${g.taken ? 'on' : g.old ? 'old' : ''}">${ICONS.gem}</i>`).join('')}</div>` +
-    `<div class="hp cp">⚑ ${checkpoint + 1}/${CHECKPOINTS.length}</div>` +
-    (blocks.switchT > 0 ? `<div class="hp sw">⏱ ${Math.ceil(blocks.switchT)}</div>` : '');
+    `<div class="hp coin"><i>${IC.coin}</i>${coinCount}<small>/${coins.total}</small></div>` +
+    `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${IC.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
+    `<div class="hp gem">${blocks.gems.map(g => `<i class="${g.taken ? 'on' : g.old ? 'old' : ''}">${g.taken || g.old ? IC.sun : IC.sunOff}</i>`).join('')}</div>` +
+    `<div class="hp cp"><i>${IC.flag}</i>${checkpoint + 1}/${CHECKPOINTS.length}</div>` +
+    (blocks.switchT > 0 ? `<div class="hp sw"><i>${IC.clock}</i>${Math.ceil(blocks.switchT)}</div>` : '');
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
   coinPop = Math.max(0, coinPop - dt); const ce = hud.children[1];
   if (ce) ce.style.transform = coinPop > 0 ? `scale(${1 + coinPop * 0.8})` : '';
