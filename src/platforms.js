@@ -39,13 +39,24 @@ function dripSkirt(len, long) {
   const g = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 3, curveSegments: 6 });
   g.translate(0, 0, -0.05); return g;
 }
-const sph = new THREE.SphereGeometry(1, 12, 8);
+const sph = new THREE.SphereGeometry(1, 7, 5); // pebbles and strata blobs are small: a light sphere is plenty
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
+// three r128 never frustum-culls an InstancedMesh, so a level's worth of pebbles/strata was drawn every frame.
+// Split each list into 24-unit chunks, each with bounds covering its own instances, and let culling skip the off-screen ones.
 function instanced(mat, list, geo = sph) {
-  const im = new THREE.InstancedMesh(geo, mat, list.length);
+  const out = new THREE.Group(), chunks = new Map();
+  for (const it of list) { const k = Math.floor(it[0].x / 24); (chunks.get(k) || chunks.set(k, []).get(k)).push(it); }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  list.forEach(([p, s], i) => im.setMatrixAt(i, m.compose(p, q, s)));
-  im.receiveShadow = true; return im;
+  for (const part of chunks.values()) {
+    const g = new THREE.BufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+    const box = new THREE.Box3();
+    part.forEach(([p, s]) => box.expandByPoint(new THREE.Vector3(p.x - Math.abs(s.x), p.y - Math.abs(s.y), p.z - Math.abs(s.z))).expandByPoint(new THREE.Vector3(p.x + Math.abs(s.x), p.y + Math.abs(s.y), p.z + Math.abs(s.z))));
+    g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const im = new THREE.InstancedMesh(g, mat, part.length);
+    part.forEach(([p, s], i) => im.setMatrixAt(i, m.compose(p, q, s)));
+    im.receiveShadow = true; im.frustumCulled = true; out.add(im);
+  }
+  return out;
 }
 
 export const GROUND_BOTTOM = -16;

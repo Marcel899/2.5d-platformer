@@ -722,7 +722,7 @@ net.onEvent(m => {
 if (COOP) setTimeout(() => showBanner(`${LV.name}: ${LV.hint}`, 0x2a62e0), 900);
 const inRoom = () => document.body.classList.toggle('inroom', !!net.room()); net.onChange(inRoom); inRoom();
 document.querySelector('#touch [data-k=ping]')?.addEventListener('pointerdown', e => { e.preventDefault(); ping(); });
-if (params.has('x')) window.__dbg = { blocks, body, pc, givePower, net, get coop() { return coop; } };
+if (params.has('x')) { window.__r = renderer; window.__scene = scene; } if (params.has('x')) window.__dbg = { blocks, body, pc, givePower, net, get coop() { return coop; } };
 if (params.has('ui')) window.__menu = menu; // screenshot hook
 
 // ---------- power-ups: one active at a time (shield stacks on top until it blocks a hit)
@@ -1026,7 +1026,7 @@ let camDist = 19;
 const petals = TH.label === 'Blossom' && (() => {
   const N = 70, geo = new THREE.CircleGeometry(0.09, 6); geo.scale(1.6, 1, 1);
   const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffb8d8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }), N);
-  im.frustumCulled = false; scene.add(im);
+  im.frustumCulled = false; im.userData.live = true; scene.add(im);
   const list = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 18, z: -6 + Math.random() * 12, s: 0.6 + Math.random() * 0.8, p: Math.random() * 6 }));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
   return dt => list.forEach((pt, i) => {
@@ -1100,7 +1100,7 @@ const reefFx = TH.underwater && (() => {
   const surf = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), transparent: true, blending: THREE.AdditiveBlending, fog: false, depthWrite: false }));
   surf.position.set(0, 0.35, 0.03); surf.renderOrder = -8; sky.add(surf);  const N = 60, geo = new THREE.SphereGeometry(0.07, 8, 6);
   const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xe0f8ff, transparent: true, opacity: 0.55 }), N);
-  im.frustumCulled = false; scene.add(im);
+  im.frustumCulled = false; im.userData.live = true; scene.add(im);
   const list = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 18, z: -5 + Math.random() * 10, s: 0.5 + Math.random() * 1.4, p: Math.random() * 6 }));
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), v = new THREE.Vector3();
   let t = 0;
@@ -1216,7 +1216,7 @@ const graveFx = TH.label === 'Graveyard' && (() => {
     m.position.set(L / 2 - 30, -0.5, sp > 0 ? -6 : -6.05); scene.add(m); banks.push({ tx, sp, m, op, p: sd });
   }  const N = 26, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8ad0ff }), N);
   const halo = new THREE.InstancedMesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0x4a90ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }), N);
-  im.frustumCulled = halo.frustumCulled = false; scene.add(im, halo);
+  im.frustumCulled = halo.frustumCulled = false; im.userData.live = halo.userData.live = true; scene.add(im, halo);
   const w = Array.from({ length: N }, () => ({ x: (Math.random() - 0.5) * 40, y: Math.random() * 7, z: -6 + Math.random() * 8, p: Math.random() * 9 }));
   const flash = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xd8d0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, fog: false, depthWrite: false }));
   flash.position.z = 0.05; flash.renderOrder = -7; sky.add(flash);
@@ -1523,5 +1523,15 @@ function frame(now) {
   autoRes(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
+}
+// static instanced decoration (moss, flowers, studs): give each mesh bounds that cover its instances so it can be culled
+{ const mm = new THREE.Matrix4(), v = new THREE.Vector3();
+  scene.traverse(o => {
+    if (!o.isInstancedMesh || o.frustumCulled || o.userData.live) return;
+    const gb = o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere), box = new THREE.Box3();
+    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, mm); v.copy(gb.center).applyMatrix4(mm); const r = gb.radius * mm.getMaxScaleOnAxis(); box.expandByPoint(v.clone().addScalar(r)).expandByPoint(v.clone().addScalar(-r)); }
+    const g = new THREE.BufferGeometry(); g.index = o.geometry.index; for (const k in o.geometry.attributes) g.setAttribute(k, o.geometry.attributes[k]);
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); o.geometry = g; o.frustumCulled = true;
+  });
 }
 requestAnimationFrame(frame);
