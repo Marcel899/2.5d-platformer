@@ -4,13 +4,19 @@ Open `index.html` through any static server (`python3 -m http.server`). Three.js
 
 Movement: acceleration/turn/decel curves, jump defined by height + time-to-apex, variable jump height, heavier fall, apex hang, coyote time, jump buffer, wall slide, wall jump, air dash, one-way platforms (down+jump to drop), moving platforms that carry you. Tune everything in `TUNING`.
 
-## Play together on the same Wi-Fi
+## Play together (iPads, phones, computers)
 
-1. On one computer run `python server.py` in this folder (no installs needed).
-2. It prints an address like `http://192.168.1.20:8123`. Everyone on the same Wi-Fi opens it.
-3. Pick the same level and you see each other (name tags, dots on the progress bar). The home screen's **Online** button lists who is connected and lets you jump straight into a friend's level.
+No server to run. Open the game (https://marcel899.github.io/2.5d-platformer/) on every device:
 
-Windows may ask to allow Python through the firewall the first time: allow it on private networks.
+1. One player taps **Online → Host a room** and reads out the 4-letter code.
+2. Everyone else taps **Online**, types the code and taps **Join**.
+3. Pick a **Team level** (or a normal level): whoever picks brings the whole room along.
+
+Devices talk to each other directly (WebRTC via PeerJS); PeerJS's free public service only introduces them, so an internet connection is needed. The host's device has to stay in the game.
+
+**Team levels** (`src/coop.js`) are built for 2+ players: pressure plates that only work while someone stands on them, weight plates that need two players, levers (some spring back after a few seconds), timer buttons, doors that need several of these at once, pound plates that launch a teammate off a pad, and smooth walls you can only get up by standing on a buddy's head. There are no checkpoints. If you die you turn into a bubble you can steer; a living teammate touches it to bring you back. If everyone is a bubble, the team restarts the level. Coins are shared, and the level ends when the whole team reaches the flag. **Q** (or the pin button on touch screens) drops a ping your teammates can see.
+
+Wall jumps (all modes): one jump per wall, so you must bounce to the other wall before that one works again, up to 20 in a row before you need to touch the ground.
 
 ## Checking every level is beatable
 
@@ -20,3 +26,5 @@ Windows may ask to allow Python through the firewall the first time: allow it on
 const { solve } = await import('/tools/solver.js'); const { LEVELS } = await import('/src/levels.js');
 LEVELS.map(L => `${L.id + 1} ${L.name}: ${solve(L).ok ? 'OK' : 'STUCK'}`).join('\n')
 ```
+
+For team levels pass `{ stack: true }` (doors count as open, and the solver may also jump off a teammate's head): `const { COOP_LEVELS } = await import('/src/coop.js'); COOP_LEVELS.map(L => solve(L, { stack: true }).ok)`.

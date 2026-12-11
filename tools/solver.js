@@ -15,7 +15,7 @@ export function buildWorld(L, { melt = false } = {}) {
     if (k === 'iceblock' && melt) continue;          // fire melts these
     const s = { x, y, w, h, kind: k, p };
     s.oneWay = ['oneway', 'spring', 'crumble', 'blink', 'boost', 'switch', 'swA', 'swB'].includes(k);
-    s.spring = k === 'spring'; s.boost = k === 'boost';
+    s.spring = k === 'spring'; s.boost = k === 'boost'; s.nowall = p === 'nowall';
     solids.push(s);
   }
   for (const [x, y, w, h, axis, range] of L.movers) {
@@ -23,6 +23,8 @@ export function buildWorld(L, { melt = false } = {}) {
       : Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * range, Math.sin(i * Math.PI / 4) * range]);
     for (const [dx, dy] of pts) solids.push({ x: x + dx, y: y + dy, w, h, oneWay: true, kind: 'mover' });
   }
+  // co-op levels: doors count as open (the team opens them), launch pads act as big springs
+  if (L.coop) for (const p of L.coop.pads) solids.push({ x: p.x, y: p.y - 0.3, w: p.w, h: 0.3, oneWay: true, spring: true, vy: p.vy, kind: 'pad' });
   const t = L.theme || {};
   const hazardY = t.hazard ? (t.hazard === 'water' ? -1.3 : -2) : null;
   return { solids, spikes: (L.spikes || []).map(([x, y, w]) => ({ x, y, w })), zones: (L.zones || []).map(([x, y, w, h, fx, fy]) => ({ x, y, w, h, fx, fy })),
@@ -48,7 +50,7 @@ function sim(W, local, sx, sy, act) {
     warpCool -= DT;
     if (warpCool <= 0) for (const p of W.portals) if (b.x + b.w > p.ax - 0.5 && b.x < p.ax + 0.5 && b.y < p.ay + 2 && b.y + b.h > p.ay + 0.2) { b.x = p.bx - b.w / 2; b.y = p.by + 0.05; warpCool = 0.6; local = W.solids.filter(s => s.x < b.x + 30 && s.x + s.w > b.x - 30); break; }
     pc.step(DT, { x: dir, down: false, downPressed: false, jumpPressed, jumpHeld, dashPressed }, local);
-    if (b.grounded && b.ground?.spring) { b.vy = 24; b.grounded = false; pc.jumping = false; pc.canDash = true; continue; }
+    if (b.grounded && b.ground?.spring) { b.vy = b.ground.vy || 24; b.grounded = false; pc.jumping = false; pc.canDash = true; continue; }
     if (b.grounded && b.ground?.boost) { const d = b.ground.p < 0 ? -1 : 1; pc.facing = d; pc.boostDir = d; if (pc.boostT <= 0) pc.boostT = 0.7; pc.canDash = true; if (!left) { dir = d; } }
     // goal
     const [gx, gy] = W.goal;
@@ -115,13 +117,15 @@ export function solve(L, opts = {}) {
     for (const act of ACTS) {
       let sx = x;
       if (act.edge) { if (act.dir > 0 && Math.abs(x - b) > 0.05) continue; if (act.dir < 0 && Math.abs(x - a) > 0.05) continue; }
+      for (const lift of opts.stack ? [0, 1.5] : [0]) { // stack: also jump off a teammate's head
       sims++;
-      const r = sim(W, local, sx, top, act);
+      const r = sim(W, local, sx, top + lift, act);
       if (!r) continue;
       if (r.goal) return { ok: true, sims, best };
       if (r.g && !r.g.kind?.startsWith?.('mover')) visit(r.g, r.x);
       else if (r.g) { // landed on a sampled mover: stand on it like a surface
         visit(r.g, r.x);
+      }
       }
     }
   }

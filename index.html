@@ -77,7 +77,14 @@ canvas{display:block}button{font-family:inherit}
 .hs.coin{transition:transform .08s;transform-origin:center}.hs.coin span{color:#c27a00}
 .hs.time.over{background:#ffe2dc}.hs.time.over span{color:#d0302a}
 .hs.gem{gap:0;padding:0 6px}.hs.gem i{margin:0 -1px}.hs.gem i.old{opacity:.7}.hs.gem i.on .ico{animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
-.hs.sw{background:linear-gradient(#e6c4ff,#b27af5);animation:swp 1s infinite}.hs.mp{background:#eaf9ff}.hs.mp span{color:#1a7ac0}@keyframes swp{50%{transform:scale(1.08)}}
+.hs.sw{background:linear-gradient(#e6c4ff,#b27af5);animation:swp 1s infinite}
+.hs.team{gap:4px;padding:0 10px 0 8px;background:#eaf9ff}.hs.team span{color:#1a7ac0;margin-left:4px}
+.tm{width:20px!important;height:20px!important;border-radius:50%;background:var(--c);border:2.5px solid var(--ink);position:relative}.tm.me{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.tm.bub{background:radial-gradient(circle at 35% 30%,#fff,#bfe8ff 45%,#7ab8e0);animation:swp 1s infinite}.tm.goal::after{content:'';position:absolute;right:-6px;top:-7px;width:9px;height:9px;border-radius:2px;background:#5ee06a;border:2px solid var(--ink)}
+#teamclear{z-index:16}#teamclear .card{min-width:min(460px,90vw);padding-top:36px;text-align:center;color:var(--ink);font:600 16px Fredoka}#teamclear .tl{margin:0 0 10px;font-weight:700;color:var(--muted)}
+#teamclear .tstats{display:flex;gap:10px;justify-content:center;margin-bottom:14px}#teamclear .tstats div{display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 14px;min-width:92px}
+#teamclear .tstats .ico{width:30px;height:30px}#teamclear .tstats b{font-size:22px}#teamclear .tstats small{font-size:13px;color:var(--muted)}#teamclear em{color:#d0302a;font-style:normal}
+#touch button[data-k=ping]{--l:#9fe0ff;--m:#4fb0ff;--d:#1a7ac0;width:56px;height:56px;display:none}body.inroom #touch button[data-k=ping]{display:grid}@keyframes swp{50%{transform:scale(1.08)}}
 #musicBtn,#menuBtn{position:fixed;top:calc(6px + var(--safe-t));width:50px;height:50px;z-index:3}
 #musicBtn{right:calc(66px + var(--safe-r))}#menuBtn{right:calc(10px + var(--safe-r))}#musicBtn.off .ico{filter:drop-shadow(0 4px 0 #0a143c88)}
 #power{position:fixed;top:calc(74px + var(--safe-t));left:calc(14px + var(--safe-l));pointer-events:none;display:flex;flex-direction:column;gap:6px;z-index:3}
@@ -143,7 +150,14 @@ body.touchui.portrait #rotate{display:block}body.portrait #power{top:calc(100px 
 #online .nm{display:flex;align-items:center;gap:10px;font-weight:700}#online input{flex:1;font:700 18px Fredoka;color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:6px 10px;background:#fff;outline:none}
 #online .ppl{display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow:auto}#online .pp{display:flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:6px 8px 6px 10px;box-shadow:inset 0 -3px 0 #e8dcc0}
 #online .pp i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--ink);flex:none}#online .pp span{flex:1;color:var(--muted);font-size:14px}#online .pp .join{padding:4px 14px;font-size:15px}
-#online .none{margin:0;color:var(--muted)}#online .how{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 14px}#online .how ol{margin:6px 0 0;padding-left:20px;line-height:1.6}#online code{background:#eef1ff;border-radius:6px;padding:1px 6px;font-size:14px}
+#online .none{margin:0;color:var(--muted)}#online .orow{display:flex;gap:10px}#online .orow .btn{flex:1;justify-content:center}
+#online .ocode{flex:1;min-width:0;text-align:center;letter-spacing:.4em;font-size:26px;text-transform:uppercase}#online .ocode.bad{border-color:#d0302a;animation:swp .4s 2}
+#online .hint{margin:0;color:var(--muted);font-size:14px;line-height:1.4}#online .osub{font-size:17px}
+#online .ocode-big{display:flex;flex-direction:column;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:6px 10px}#online .ocode-big small{color:var(--muted);font-weight:700}
+#online .ocode-big b{font-size:44px;letter-spacing:.25em;line-height:1.1;padding-left:.25em}#online .pp.me{background:#fff8dc}
+#online .clist{display:grid;grid-template-columns:1fr 1fr;gap:8px}#online .clist .btn{display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:16px;text-align:left}#online .clist .btn b{font-size:20px;min-width:18px}#online .clist .btn span{flex:1}#online .clist .btn i{font-style:normal;color:#ffe066}
+#online{overflow:auto}#online .oc{margin:auto}
+#touch button[data-k=ping] svg{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}#online .how{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 14px}#online .how ol{margin:6px 0 0;padding-left:20px;line-height:1.6}#online code{background:#eef1ff;border-radius:6px;padding:1px 6px;font-size:14px}
 #settings .sc{min-width:min(420px,88vw);display:flex;flex-direction:column;gap:10px;padding-top:36px}
 #settings .tg{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:6px 12px 6px 8px;font:600 18px Fredoka;color:var(--ink);cursor:pointer;box-shadow:inset 0 -4px 0 #e8dcc0,0 4px 0 var(--ink);transition:transform .08s}
 #settings .tg:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
@@ -283,7 +297,7 @@ body.touchui #menu footer{display:none}
   <div class="btns"><button class="levels">Levels</button><button class="retry">Replay</button><button class="next primary">Next level ▶</button></div>
 </div></div>
 <div id="help"><span><kbd>A</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>Shift</kbd> dash / throw</span><span><kbd>S</kbd> in air: pound</span><span><kbd>S</kbd>+<kbd>Space</kbd> drop</span><span><kbd>R</kbd> respawn</span><span><kbd>N</kbd> music</span><span><kbd>Esc</kbd> pause</span></div>
-<div id="touch"><div id="movepad"><button data-k="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div><button data-k="pound" aria-label="Ground pound"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M5 21h14"/></svg></button><button data-k="dash" aria-label="Dash / throw"><svg viewBox="0 0 24 24"><path d="M3 9h8M5 15h6"/><path d="M13 6l6 6-6 6"/></svg><span>DASH</span></button><button data-k="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/><path d="M8 20h8" opacity=".55"/></svg><span>JUMP</span></button></div></div>
+<div id="touch"><div id="movepad"><button data-k="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button data-k="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div><button data-k="ping" aria-label="Ping teammates"><svg viewBox="0 0 24 24"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg></button><button data-k="pound" aria-label="Ground pound"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M5 21h14"/></svg></button><button data-k="dash" aria-label="Dash / throw"><svg viewBox="0 0 24 24"><path d="M3 9h8M5 15h6"/><path d="M13 6l6 6-6 6"/></svg><span>DASH</span></button><button data-k="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/><path d="M8 20h8" opacity=".55"/></svg><span>JUMP</span></button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script type="module" src="src/main.js"></script>

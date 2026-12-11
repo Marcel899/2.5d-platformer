@@ -26,6 +26,7 @@ export const TUNING = {
   wallJumpY: 17.5,
   wallJumpLock: 0.1,      // seconds of reduced air control after wall jump
   wallStickTime: 0.18,   // grace period to press away & still wall-jump
+  wallJumpMax: 20,       // wall jumps allowed before touching the ground (alternating walls only)
 
   dashSpeed: 22,
   dashTime: 0.14,
@@ -78,6 +79,7 @@ export class PlayerController {
     this.copter = false;  // Gust Cap: jump again in the air for a spinning lift
     this.spinReady = false;
     this.boostT = 0; this.boostDir = 1;
+    this.wjSide = 0; this.wjCount = 0; // last wall jumped from (-1/1) and wall jumps since landing
   }
 
   // input: {x:-1..1, down:bool, jumpPressed, jumpHeld, dashPressed}
@@ -94,7 +96,7 @@ export class PlayerController {
     this.dropThrough = Math.max(0, this.dropThrough - dt);
     if (b.wall && !b.grounded) { this.wallStick = t.wallStickTime; this.lastWall = b.wall; }
     else this.wallStick = Math.max(0, this.wallStick - dt);
-    if (b.grounded) { this.canDash = true; this.airJumps = this.maxAirJumps; this.spinReady = true; }
+    if (b.grounded) { this.canDash = true; this.airJumps = this.maxAirJumps; this.spinReady = true; this.wjSide = 0; this.wjCount = 0; }
 
     // ---- ground pound: down in mid-air -> short hang, then a hard slam straight down
     if (input.downPressed && !b.grounded && !this.pound && this.dashT <= 0) {
@@ -139,7 +141,9 @@ export class PlayerController {
         b.grounded = false;
         if (input.down && b.ground && b.ground.oneWay) { b.vy = 0; this.dropThrough = 0.2; this.jumping = false; this.airJumps = 0; } // no jumping back up after a drop
         else this.events.push('jump');
-      } else if (this.buffer > 0 && this.wallStick > 0) {
+      } else if (this.buffer > 0 && this.wallStick > 0 && this.lastWall !== this.wjSide && this.wjCount < t.wallJumpMax) {
+        // one jump per wall: you must bounce to the OTHER wall before this one works again (up to wallJumpMax in a row)
+        this.wjSide = this.lastWall; this.wjCount++;
         b.vy = t.wallJumpY; b.vx = -this.lastWall * t.wallJumpX;
         this.facing = -this.lastWall;
         this.buffer = 0; this.wallStick = 0; this.lock = t.wallJumpLock; this.jumping = true;
@@ -192,7 +196,7 @@ export function moveAndCollide(b, dt, solids, ignoreOneWay = false) {
     b.vx = 0;
   }
   // wall probe
-  const probe = (dx) => solids.some(s => !s.oneWay && overlaps({ x: b.x + dx, y: b.y + 0.1, w: b.w, h: b.h - 0.2 }, s));
+  const probe = (dx) => solids.some(s => !s.oneWay && !s.nowall && overlaps({ x: b.x + dx, y: b.y + 0.1, w: b.w, h: b.h - 0.2 }, s)); // smooth walls can't be clung to
   if (probe(0.05)) b.wall = 1; else if (probe(-0.05)) b.wall = -1;
 
   // Y

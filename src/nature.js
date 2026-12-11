@@ -193,10 +193,13 @@ export function buildCoins(scene, spots, groundAt) {
     return { m, x, y, got: false };
   });
   let t = 0;
+  coins.forEach((c, i) => { c.i = i; });
   return {
     total: coins.length,
+    picked: [], // indices collected in the last update (shared with teammates)
+    take(i) { const c = coins[i]; if (!c || c.got) return false; c.got = true; return true; }, // a teammate grabbed it
     update(dt, b, magnet) {
-      t += dt; let n = 0;
+      t += dt; let n = 0; this.picked.length = 0;
       const bx = b.x + b.w / 2, by = b.y + b.h / 2;
       for (const c of coins) {
         if (magnet && !c.got) { // pull nearby coins toward the player
@@ -212,7 +215,7 @@ export function buildCoins(scene, spots, groundAt) {
         c.m.position.y = c.y + Math.sin(t * 3 + c.x) * 0.1;
         const bl = c.m.userData.blob;
         if (bl) { const k = Math.max(0.3, 1 - (c.m.position.y - bl.userData.gy) * 0.12); bl.scale.setScalar(0.75 * k); bl.material.opacity = k; bl.position.x = c.x; }
-        if (Math.abs(b.x + b.w / 2 - c.x) < b.w / 2 + 0.35 && c.y > b.y - 0.35 && c.y < b.y + b.h + 0.35) { c.got = true; n++; }
+        if (Math.abs(b.x + b.w / 2 - c.x) < b.w / 2 + 0.35 && c.y > b.y - 0.35 && c.y < b.y + b.h + 0.35) { c.got = true; n++; this.picked.push(c.i); }
       }
       return n;
     },

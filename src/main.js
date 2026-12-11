@@ -10,6 +10,7 @@ import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
 import { createNet } from './net.js';
+import { COOP_LEVELS, createCoop } from './coop.js';
 import { IC } from './icons.js';
 import { settings } from './settings.js';
 import { sfx, toggleMusic, isMusicOn, whenAudioReady, setMusicTrack } from './audio.js';
@@ -30,19 +31,24 @@ const THREE = window.THREE;
 // ---------- level select: ?level=N (1-based); no param = open the level menu over level 1
 const params = new URLSearchParams(location.search);
 const levelIdx = Math.min(LEVELS.length - 1, Math.max(0, (parseInt(params.get('level'), 10) || 1) - 1));
-const LV = LEVELS[levelIdx], TH = LV.theme;
-const FOE_TEMPO = 1 + 0.3 * Math.max(0, levelIdx - 3) / (LEVELS.length - 4); // foes move a little quicker in later worlds
-setMusicTrack(levelIdx % 3 + 1);
+// ?coop=N: a team level built for playing together (no checkpoints, revive bubbles, team goal)
+const COOP = params.has('coop'), coopIdx = Math.min(COOP_LEVELS.length - 1, Math.max(0, (parseInt(params.get('coop'), 10) || 1) - 1));
+const LV = COOP ? COOP_LEVELS[coopIdx] : LEVELS[levelIdx], TH = LV.theme;
+const FOE_TEMPO = COOP ? 1.1 : 1 + 0.3 * Math.max(0, levelIdx - 3) / (LEVELS.length - 4); // foes move a little quicker in later worlds
+setMusicTrack((COOP ? coopIdx : levelIdx) % 3 + 1);
 document.body.dataset.world = TH.label;
 document.body.classList.toggle('bigbtn', !!settings.bigButtons);
-const net = createNet(params.has('level') ? levelIdx : -1); // same-Wi-Fi multiplayer (only when served by server.py)
-const menu = initMenu(LEVELS, levelIdx, !params.has('level'), { paintMusic: () => paintMusic(), net });
+const PLAYING = params.has('level') || COOP;
+const net = createNet(COOP ? 1000 + coopIdx : PLAYING ? levelIdx : -1); // room play: everyone in the same level sees each other
+const menu = initMenu(LEVELS, levelIdx, !PLAYING, { paintMusic: () => paintMusic(), net, coop: COOP_LEVELS });
+// the whole room follows when someone picks a level for the team
+net.onEvent(m => { if (m.k === 'go') location.search = m.coop ? '?coop=' + m.coop : '?level=' + m.level; });
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
 const CHECKPOINTS = LV.checkpoints;
 const solids = LV.solids.map(([x, y, w, h, k, p]) => ({ x, y, w, h,
   oneWay: k === 'oneway' || k === 'spring' || k === 'crumble' || k === 'blink', hidden: k === 'invisible', spring: k === 'spring',
-  crumble: k === 'crumble', blink: k === 'blink', stone: k === 'stone', phase: typeof p === 'number' ? p : 0, ice: k === 'ice',
+  crumble: k === 'crumble', blink: k === 'blink', stone: k === 'stone', nowall: p === 'nowall', phase: typeof p === 'number' ? p : 0, ice: k === 'ice',
   kind: k, p, custom: ['brick', 'prize', 'hidden', 'swA', 'swB', 'switch', 'boost', 'iceblock'].includes(k) }));
 for (const s of solids) if (s.kind === 'boost' || s.kind === 'switch') s.oneWay = true;
 // moving platforms are one-way (jump up through, ride on top) so they can never shove or crush the player
@@ -295,7 +301,8 @@ const goal = new THREE.Group();
 
 
 // player visuals
-const body = new Body(CHECKPOINTS[0][0], CHECKPOINTS[0][1]);
+const spawnShift = () => net.room() && !net.isHost() ? 1.1 + ((net.id().charCodeAt(net.id().length - 1) || 0) % 3) * 0.4 : 0; /* teammates don't spawn inside each other */
+const body = new Body(CHECKPOINTS[0][0] + spawnShift(), CHECKPOINTS[0][1]);
 const pc = new PlayerController(body);
 if (params.has('x')) { // debug: start further into the level (?x=120)
   const tx = +params.get('x'); let ty = 30;
@@ -332,20 +339,31 @@ const feet = [-0.2, 0.2].map(fz => {
   f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); f.castShadow = true; pGroup.add(f); return f;
 });
 pGroup.add(pMesh); scene.add(pGroup);
-// other players on the same Wi-Fi: the same little block character in their own colour, with a name tag
+// other players in the room: the same little block character in their own colour, with a name tag
 const buddies = new Map();
+const bubbleGeo = new THREE.SphereGeometry(1.05, 24, 16);
+const bubbleMat = () => new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.2, emissive: 0x3a7aa8, emissiveIntensity: 0.25, depthWrite: false });
+function nameTag(text, color) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 34px Fredoka, sans-serif';
+  const w = Math.ceil(x.measureText(text).width) + 64; c.width = w; c.height = 58;
+  const y = c.getContext('2d'); y.font = '700 34px Fredoka, sans-serif'; y.textBaseline = 'middle';
+  y.fillStyle = '#0e1d52d8'; y.beginPath(); y.roundRect(3, 3, w - 6, 52, 26); y.fill();
+  y.fillStyle = color; y.beginPath(); y.arc(29, 29, 11, 0, 7); y.fill(); y.lineWidth = 3; y.strokeStyle = '#fff'; y.stroke();
+  y.fillStyle = '#fff'; y.fillText(text, 48, 31);
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); s.scale.set(w / 58 * 0.5, 0.5, 1); s.renderOrder = 20; return s;
+}
 function makeBuddy(p) {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: p.color, emissive: 0x101010, roughness: 0.45 });
-  const bodyM = new THREE.Mesh(roundBox(body.w, body.h, body.w, 0.14), m); bodyM.position.set(-body.w / 2, 0.08, 0); bodyM.castShadow = true; g.add(bodyM);
-  for (const ex of [0.2, -0.05]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.08), darkMat); e.position.set(ex, 0.08 + body.h / 2 + 0.35, body.w / 2 + 0.005); g.add(e); }
+  const inner = new THREE.Group(); g.add(inner);
+  const bodyM = new THREE.Mesh(roundBox(body.w, body.h, body.w, 0.14), m); bodyM.position.set(-body.w / 2, 0, -body.w / 2 + body.w / 2); bodyM.castShadow = true; inner.add(bodyM);
+  for (const ex of [0.2, -0.05]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.08), darkMat); e.position.set(ex, body.h / 2 + 0.35, body.w / 2 + 0.005); inner.add(e); }
   const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.color).multiplyScalar(0.7), roughness: 0.6 });
-  for (const fz of [-0.2, 0.2]) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), fm); f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); g.add(f); }
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-  x.font = '700 34px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#0e1d52'; x.lineJoin = 'round';
-  x.strokeText(p.name, 128, 34); x.fillStyle = p.color; x.fillText(p.name, 128, 34);
-  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); tag.scale.set(2.4, 0.6, 1); tag.position.y = body.h + 0.75; tag.renderOrder = 20; g.add(tag);
-  g.userData = { name: p.name, mat: m }; scene.add(g); return g;
+  const ft = [-0.2, 0.2].map(fz => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), fm); f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); g.add(f); return f; });
+  inner.position.y = 0.08;
+  const bub = new THREE.Mesh(bubbleGeo, bubbleMat()); bub.position.y = 0.75; bub.visible = false; g.add(bub);
+  const tag = nameTag(p.name, p.color); tag.position.y = body.h + 0.8; g.add(tag);
+  g.userData = { name: p.name, inner, ft, bub, tag, sq: 1, wasG: true, ph: 0 }; scene.add(g); return g;
 }
 function updateBuddies(dt) {
   net.update(dt);
@@ -354,8 +372,19 @@ function updateBuddies(dt) {
   for (const p of list) {
     let g = buddies.get(p.id);
     if (!g || g.userData.name !== p.name) { if (g) scene.remove(g); g = makeBuddy(p); buddies.set(p.id, g); }
-    g.position.set(p.x, p.y, -0.35); // a step behind you, so you never hide each other
+    const u = g.userData;
+    g.position.set(p.x, p.y, -0.3); // a hair behind you, so you never hide each other
     g.rotation.y += ((p.f > 0 ? 0.35 : Math.PI - 0.35) - g.rotation.y) * Math.min(1, dt * 12);
+    // landing squash, running feet, lean into speed: the same body language as your own hero
+    if (p.grounded && !u.wasG) u.sq = 0.7; u.wasG = p.grounded;
+    u.sq += (1 - u.sq) * Math.min(1, dt * 10);
+    const st = p.grounded ? u.sq : THREE.MathUtils.clamp(1 + p.vy * 0.012, 0.85, 1.18);
+    u.inner.scale.set(1 / Math.sqrt(st), st, 1 / Math.sqrt(st)); u.inner.rotation.z = -p.vx * 0.012;
+    const sp = Math.abs(p.vx); u.ph += dt * sp * 2.2;
+    u.ft.forEach((f, i) => { const ph = u.ph + i * Math.PI; f.position.x = p.grounded && sp > 0.5 ? Math.sin(ph) * 0.18 : -0.05; f.position.y = 0.08 + (p.grounded && sp > 0.5 ? Math.max(0, Math.cos(ph)) * 0.12 : 0); f.visible = !p.bub; });
+    u.bub.visible = p.bub; u.inner.visible = true;
+    if (p.bub) { u.inner.scale.setScalar(0.7); u.inner.position.y = 0.35 + Math.sin(performance.now() / 300) * 0.08; u.bub.scale.setScalar(1 + Math.sin(performance.now() / 180) * 0.04); }
+    else u.inner.position.y = 0.08;
   }
 }
 let blinkT = 2, runPhase = 0, idleK = 0, idleT = 0;
@@ -446,7 +475,7 @@ const fx = createFX(scene);
 const puff = (x, y, n, spread = 3) => fx.dust(x, y, n, spread);
 const enemies = createEnemies(scene, fx, LV.enemies, sfx);
 let hurtCool = 0;
-const posts = createCheckpoints(scene, CHECKPOINTS, fx);
+const posts = createCheckpoints(scene, net.room() ? CHECKPOINTS.slice(0, 1) : CHECKPOINTS, fx); /* in a room only the start post stands */
 posts.activate(0, true);
 // gift boxes rest on whatever solid is under them
 const groundedBoxes = (LV.boxes || []).map(([x, y, k]) => {
@@ -457,7 +486,103 @@ const groundedBoxes = (LV.boxes || []).map(([x, y, k]) => {
 const powerBoxes = createPowerBoxes(scene, groundedBoxes, fx);
 const traps = createTraps(scene, solids, LV, fx, TH, sfx);
 const blocks = createBlocks(scene, solids, LV, fx, sfx, enemies);
-if (params.has('x')) window.__dbg = { blocks, body, pc, givePower };
+
+// ---------- playing together: co-op level runtime, revive bubbles, teammates' heads, pings
+const coop = COOP ? createCoop({ scene, LV, net, solids, fx, sfx }) : null;
+let bub = null, atGoal = false, waitShown = false, wipeT = 0;
+const myBubble = new THREE.Mesh(bubbleGeo, bubbleMat()); myBubble.visible = false; scene.add(myBubble);
+// teammates are one-way platforms: stand on a buddy's head to reach high ledges (and ride along)
+const heads = new Map();
+function withHeads(list) {
+  const ps = net.peers(); if (!ps.length) return list;
+  const out = list.slice();
+  for (const p of ps) {
+    if (p.bub) continue;
+    let h = heads.get(p.id);
+    if (!h) { h = { x: p.x - 0.4, y: p.y, w: 0.8, h: 1.5, oneWay: true, head: true, dx: 0, dy: 0 }; heads.set(p.id, h); }
+    h.dx = p.x - 0.4 - h.x; h.dy = p.y - h.y; h.x = p.x - 0.4; h.y = p.y;
+    out.push(h);
+  }
+  return out;
+}
+// losing your last hit: alone you restart, with a team you become a bubble someone has to pop
+function die(manual) {
+  if (bub || finished) return;
+  if (net.count() > 0 && (COOP || manual !== true)) {
+    bub = { t: 0 }; deaths++; sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xbfe8ff);
+    Object.assign(body, { vx: 0, vy: 0, y: Math.max(body.y, 1.5) }); clearPower(); /* pits and lava: the bubble pops up above */ power.shield = false; pc.pound = null; pc.boostT = 0;
+    showBanner('You\'re a bubble! Float to a teammate to be revived', 0x3a7aa8);
+    return;
+  }
+  respawn();
+}
+function bubbleStep(dt) {
+  const inp = readInput();
+  const ux = inp.x, uy = (inp.jumpHeld ? 1 : 0) - (inp.down || keys.has('T_pound') ? 1 : 0);
+  body.vx += (ux * 6.5 - body.vx) * Math.min(1, dt * 4); body.vy += (uy * 6.5 - body.vy) * Math.min(1, dt * 4);
+  body.x = THREE.MathUtils.clamp(body.x + body.vx * dt, CHECKPOINTS[0][0] - 8, LV.goal[0] + 4);
+  body.y = THREE.MathUtils.clamp(body.y + body.vy * dt, 0.5, 30);
+  bub.t += dt;
+  // a living teammate touching the bubble pops it: back in the game right there
+  const cx = body.x + body.w / 2, cy = body.y + 0.75;
+  const saver = net.peers().find(p => !p.bub && Math.abs(p.x - cx) < 1.45 && Math.abs(p.y + 0.75 - cy) < 1.8); /* buddy's box touches the bubble */
+  if (saver && bub.t > 0.6) {
+    bub = null; unstick(); body.vy = 9; hurtCool = 1.5; sfx('bonus'); fx.ring(cx, cy, 0xbfe8ff, 3.5); fx.sparkle(cx, cy, 18, 0xffffff);
+    showBanner(`${saver.name} saved you!`, 0x22891f); net.event({ k: 'saved', by: saver.id });
+    return;
+  }
+  // everyone's a bubble (or the team left): the whole team starts the level again
+  const team = net.peers();
+  if (!team.length || team.every(p => p.bub)) { if ((wipeT += dt) > 1.2) { net.event({ k: 'wipe' }); teamRestart(); } } else wipeT = 0;
+}
+// a bubble can float through walls: when it pops, lift the player clear of anything solid
+function unstick() {
+  const ss = solids.filter(s => !s.off && !s.oneWay && !s.head);
+  const inside = () => ss.some(s => body.x < s.x + s.w && body.x + body.w > s.x && body.y < s.y + s.h && body.y + body.h > s.y);
+  for (let i = 0; i < 80 && inside(); i++) body.y += 0.25;
+}
+function teamRestart() {
+  bub = null; wipeT = 0; waitShown = false; checkpoint = 0; coop?.reset();
+  showBanner('Team down! Back to the start', 0xd0302a); respawn();
+}
+function coopTick() {
+  if (!coop) return;
+  const ps = [{ x: body.x, y: body.y, w: body.w, h: body.h, grounded: body.grounded, bub: !!bub, local: true }];
+  for (const p of net.peers()) ps.push({ x: p.x - 0.4, y: p.y, w: 0.8, h: 1.5, grounded: p.grounded, bub: p.bub });
+  coop.update(DT, ps, bub ? null : body, pc);
+}
+// ping: "over here!" marker your teammates can see (Q / ping button)
+const pingMarks = [];
+function pingAt(x, y, color) {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.12, 8, 28), new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false }));
+  m.position.set(x, y + 2.6, 0.5); m.renderOrder = 21; scene.add(m); pingMarks.push({ m, t: 3 }); fx.ring(x, y + 0.4, color, 3); sfx('checkpoint');
+}
+function ping() { if (!net.count()) return; pingAt(body.x + body.w / 2, body.y, 0xffd23a); net.event({ k: 'ping', x: body.x + body.w / 2, y: body.y }); }
+function teamClear(nb) {
+  const el = document.createElement('div'); el.id = 'teamclear'; el.className = 'panel';
+  const next = coopIdx + 1 < COOP_LEVELS.length;
+  el.innerHTML = `<div class="card"><h1 class="tab">Team clear!</h1><p class="tl">${LV.name}</p>
+    <div class="tstats"><div>${IC.coin}<b>${coinCount}<small>/${coins.total}</small></b>team coins</div><div>${IC.clock}<b>${Math.floor(runT / 60)}:${String(Math.floor(runT % 60)).padStart(2, '0')}</b>${nb ? '<em>new best!</em>' : 'time'}</div><div>${IC.flag}<b>${deaths}</b>pops</div></div>
+    <div class="btns"><button class="btn blue tmenu">Menu</button><button class="btn green tagain">Again</button>${next ? '<button class="btn green tnext">Next level</button>' : ''}</div></div>`;
+  document.body.append(el);
+  el.addEventListener('click', e => {
+    const go = n => { net.event({ k: 'go', coop: n }); location.search = '?coop=' + n; }; // take the whole team along
+    if (e.target.closest('.tnext')) go(coopIdx + 2);
+    if (e.target.closest('.tagain')) go(coopIdx + 1);
+    if (e.target.closest('.tmenu')) location.href = location.pathname;
+  });
+}
+net.onEvent(m => {
+  if (m.lv !== net.level) return;
+  if (m.k === 'coin' && coins.take(m.i)) { coinCount++; coinPop = 0.25; }
+  if (m.k === 'wipe') teamRestart();
+  if (m.k === 'ping') pingAt(m.x, m.y, 0x4fd0ff);
+  if (m.k === 'saved' && m.by === net.id()) { showBanner('You saved a teammate!', 0x22891f); coinCount += 3; }
+});
+if (COOP) setTimeout(() => showBanner(`${LV.name}: ${LV.hint}`, 0x2a62e0), 900);
+const inRoom = () => document.body.classList.toggle('inroom', !!net.room()); net.onChange(inRoom); inRoom();
+document.querySelector('#touch [data-k=ping]')?.addEventListener('pointerdown', e => { e.preventDefault(); ping(); });
+if (params.has('x')) window.__dbg = { blocks, body, pc, givePower, net, get coop() { return coop; } };
 if (params.has('ui')) window.__menu = menu; // screenshot hook
 
 // ---------- power-ups: one active at a time (shield stacks on top until it blocks a hit)
@@ -541,7 +666,8 @@ addEventListener('keydown', e => {
   if (JUMP.includes(e.code)) jumpPressed = true;
   if (DASH.includes(e.code)) dashPressed = true;
   if (['ArrowDown', 'KeyS'].includes(e.code)) downPressed = true;
-  if (e.code === 'KeyR') respawn();
+  if (e.code === 'KeyR') die(true);
+  if (e.code === 'KeyQ') ping();
   if (e.code === 'F1' || e.code === 'Backquote') { e.preventDefault(); dbg.style.display = dbg.style.display === 'block' ? 'none' : 'block'; }
   keys.add(e.code);
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -605,11 +731,12 @@ let checkpoint = 0, deaths = 0, time = 0;
 const hud = document.getElementById('hud');
 const PAR = Math.round(LV.goal[0] / 4.5 / 5) * 5 + 10; // target time to beat (seconds)
 let runT = 0; // the level's run clock (stops at the goal)
-const BEST = parseFloat(localStorage.getItem('best_' + levelIdx)) || 0;
+const BEST_KEY = COOP ? 'best_coop' + coopIdx : 'best_' + levelIdx;
+const BEST = parseFloat(localStorage.getItem(BEST_KEY)) || 0;
 let hitStop = 0;
 function respawn() {
   const [x, y] = CHECKPOINTS[checkpoint];
-  Object.assign(body, { x, y, vx: 0, vy: 0 }); deaths++; squash = 0.25; camShake = 0.12;
+  Object.assign(body, { x: x + spawnShift(), y, vx: 0, vy: 0 }); deaths++; squash = 0.25; camShake = 0.12;
   enemies.reset(); traps.reset(); blocks.reset(); hurtCool = 0.6; clearPower(); power.shield = false; pc.pound = null; pc.boostT = 0;
   fx.dust(x + 0.4, y + 0.3, 14, 4); fx.ring(x + 0.4, y + 0.6, 0xffe066, 3);
   camX = x; camY = y; // snap the camera instead of a long swoop back
@@ -627,7 +754,7 @@ function damage(fromTrap) {
     const col = ITEM_COLORS[power.type] || 0xffffff; clearPower(); hurtCool = 1.6; sfx('shrink'); hitStop = 0.15; camShake = 0.1;
     body.vy = 8; body.vx = -pc.facing * 6;
     fx.poof(body.x + body.w / 2, body.y + 0.7, col); fx.ring(body.x + body.w / 2, body.y + 0.7, col, 3);
-  } else { sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); respawn(); }
+  } else { sfx('hurt'); fx.poof(body.x + body.w / 2, body.y + 0.6, 0xffb070); die(); }
 }
 const updateTraps = dt => traps.update(dt, body);
 const trapHit = () => traps.hits(body);
@@ -645,6 +772,7 @@ function fixedStep() {
     m.dx = nx - m.x; m.dy = ny - m.y; m.x = nx; m.y = ny;
   }
   updateTraps(DT);
+  if (bub) { bubbleStep(DT); coopTick(); enemies.update(DT * FOE_TEMPO, { x: -999, y: -999, w: 0, h: 0, vx: 0, vy: 0 }, {}); return; } // a bubble floats free until a teammate pops it
   traps.push(body, DT); // water currents and bubble vents
   const warp = traps.portal(body); // rift portals: come out at the exit with your momentum
   if (warp) { fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 2.5); Object.assign(body, { x: warp[0], y: warp[1] + 0.05 }); camX = body.x; camY = body.y; fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 3); fx.sparkle(body.x + body.w / 2, body.y + 0.8, 14, 0xd8a0ff); sfx('bonus'); }
@@ -652,8 +780,9 @@ function fixedStep() {
   const inp = readInput();
   if (inp.fire) { if (blocks.throwFire(body.x + body.w / 2 + pc.facing * 0.5, body.y + body.h * 0.6, pc.facing)) { squash = 0.85; throwT = 0.18; } }
   blocks.preStep(body);
-  pc.step(DT, inp, solids.filter(s => !s.off));
+  pc.step(DT, inp, withHeads(solids.filter(s => !s.off)));
   blocks.afterStep(body, pc, prevVy);
+  coopTick();
   if (blocks.boosted) { blocks.boosted = false; sfx('boost'); fx.ring(body.x + body.w / 2, body.y + 0.5, 0x5ef0ff, 2.4); camShake = 0.05; }
   if (mini.pending && power.type !== 'mini') setMini(false);
   // running: little dust kicks per stride; sharp turn: skid burst; wall slide: scraping dust
@@ -674,6 +803,7 @@ function fixedStep() {
       sfx('pound'); camShake = 0.14; hitStop = 0.05; squash = 0.55;
       fx.impact(body.x + body.w / 2, body.y, 1); fx.ring(body.x + body.w / 2, body.y + 0.2, 0xffffff, 3.2);
       enemies.smash(body.x + body.w / 2, body.y + 0.3, 1.9); // shockwave knocks out foes beside you
+      coop?.pounded(body); // pound plates launch whoever is on the linked pad
     }
     if (ev === 'spin') { sfx('spin'); squash = 1.3; fx.ring(body.x + body.w / 2, body.y + 0.4, 0x4fc3ff, 2.6); for (let i = 0; i < 8; i++) fx.dust(body.x + body.w / 2, body.y, 1, 4, 0xe8f6ff); spinT = 0.6; }
     if (ev === 'dash') { sfx('dash'); puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
@@ -708,25 +838,30 @@ function fixedStep() {
   }
   if (hazard && !body.grounded && body.y < HAZARD_Y - 0.1) {
     sfx('splash');
-    fx.dust(body.x + body.w / 2, HAZARD_Y + 0.2, 16, 5, TH.hazard === 'lava' ? 0xff8a3a : 0xdff6ff); respawn();
+    fx.dust(body.x + body.w / 2, HAZARD_Y + 0.2, 16, 5, TH.hazard === 'lava' ? 0xff8a3a : 0xdff6ff); die();
   }
-  if (body.y < -5) respawn(); // bottomless pits end quickly
-  CHECKPOINTS.forEach(([x, y], i) => {
+  if (body.y < -5) die(); // bottomless pits end quickly
+  if (!net.room()) CHECKPOINTS.forEach(([x, y], i) => { // no checkpoints when playing together: the team gets through as one
     if (i > checkpoint && Math.abs(body.x - x) < 1.5 && Math.abs(body.y - y) < 2.5) {
       sfx('checkpoint'); checkpoint = i; posts.activate(i);
       fx.sparkle(x + 0.8, y + 1.7, 16, 0x7cf5d0); fx.ring(x + 0.8, y + 1.7, 0x7cf5d0, 4);
     }
   });
   const [gx, gy] = LV.goal;
-  if (!finished && Math.abs(body.x + body.w / 2 - gx) < 1 && body.y > gy - 0.5 && body.y < gy + 4.5) {
+  atGoal = Math.abs(body.x + body.w / 2 - gx) < (COOP ? 2.5 : 1) && body.y > gy - 0.5 && body.y < gy + 4.5;
+  // co-op: the level ends only when the whole team stands at the flag
+  const teamHere = !COOP || net.peers().every(p => p.goal && !p.bub);
+  if (COOP && atGoal && !teamHere && !waitShown) { waitShown = true; showBanner('Wait for your team at the flag!', 0x2a62e0); }
+  if (!finished && atGoal && teamHere) {
     finished = true; sfx('goal');
     const hk = THREE.MathUtils.clamp((body.y - gy) / 4, 0, 1), bonus = Math.round(hk * 4) * 5; // grab the flag high for a bonus
     if (bonus) { coinCount += bonus; setTimeout(() => showBanner(`${IC.coin} Flag bonus +${bonus}`, 0xf0a800), 300); }
     const gemsTotal = blocks.saveGems(); menu.gems = { got: blocks.gemCount, total: gemsTotal };
     for (let i = 0; i < 5; i++) fx.sparkle(gx + (Math.random() - 0.5) * 2, gy + 1 + Math.random() * 3, 14, 0xffe066);
     fx.ring(gx, gy + 2, 0xffe066, 6);
-    const nb = !BEST || runT < BEST; if (nb) localStorage.setItem('best_' + levelIdx, runT.toFixed(2));
-    setTimeout(() => menu.complete(coinCount, coins.total, deaths, runT, nb), 700);
+    const nb = !BEST || runT < BEST; if (nb) localStorage.setItem(BEST_KEY, runT.toFixed(2));
+    if (COOP) setTimeout(() => teamClear(nb), 700);
+    else setTimeout(() => menu.complete(coinCount, coins.total, deaths, runT, nb), 700);
   }
 }
 
@@ -1070,13 +1205,16 @@ function frame(now) {
     f.visible = pMesh.visible;
   });
   pGroup.position.set(body.x + body.w / 2, body.y, 0);
+  myBubble.visible = !!bub;
+  if (bub) { const now2 = performance.now(); pGroup.position.y += 0.3 + Math.sin(now2 / 300) * 0.08; myBubble.position.set(body.x + body.w / 2, body.y + 0.75, 0); myBubble.scale.setScalar(1 + Math.sin(now2 / 180) * 0.04); }
+  for (let i = pingMarks.length - 1; i >= 0; i--) { const pm = pingMarks[i]; pm.t -= dt; pm.m.rotation.y += dt * 4; pm.m.material.opacity = Math.min(1, pm.t); if (pm.t <= 0) { scene.remove(pm.m); pingMarks.splice(i, 1); } }
   // outfits, size and power animations
   for (const [k, g] of Object.entries(outfit)) g.visible = power.type === k;
   const wantCol = new THREE.Color(BODY_COL[power.type] || 0xff8a2a).convertSRGBToLinear();
   pMat.color.lerp(wantCol, Math.min(1, dt * 8));
   transformT = Math.max(0, transformT - dt);
   const tiny = body.h < 1 ? 0.55 : 1, flick = transformT > 0 && Math.floor(transformT * 16) % 2 ? 0.8 : 1;
-  pGroup.scale.setScalar(tiny * flick);
+  pGroup.scale.setScalar(tiny * flick * (bub ? 0.7 : 1));
   outfit.copter.userData.prop.rotation.y += dt * (spinT > 0 || (!body.grounded && pc.copter && !pc.spinReady) ? 40 : 6);
   outfit.double.userData.wings.forEach((w, i) => { w.rotation.z = Math.sin(now / 90) * (body.grounded ? 0.15 : 0.75) * (i ? 1 : -1); });
   const gliding = pc.glide && !body.grounded && body.vy < -1 && keys.size > 0;
@@ -1134,8 +1272,10 @@ function frame(now) {
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
   pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
-  updateBuddies(dt); net.send({ x: body.x + body.w / 2, y: body.y, vx: body.vx, f: pc.facing, gone: finished });
-  const got = coins.update(dt, body, power.type === 'magnet');
+  updateBuddies(dt); net.send({ x: body.x + body.w / 2, y: body.y, vx: +body.vx.toFixed(2), vy: +body.vy.toFixed(2), f: pc.facing, gr: body.grounded, b: bub ? 1 : 0, g: atGoal ? 1 : 0, lev: coop ? coop.mask() : 0, gone: finished && !COOP });
+  if (coop) { let m = 0; for (const p of net.peers()) m |= p.lev; if (m) coop.applyMask(m); }
+  const got = bub ? 0 : coins.update(dt, body, power.type === 'magnet');
+  if (got) for (const i of coins.picked) net.event({ k: 'coin', i }); // teammates see the coin vanish and share the count
   coinStreakT = Math.max(0, coinStreakT - dt); if (!coinStreakT) coinStreak = 0;
   if (got) { coinStreak = Math.min(12, coinStreak + got); coinStreakT = 0.7; sfx('coin', Math.pow(2, (coinStreak - 1) / 12)); coinCount += got; /* coin runs climb the scale */ fx.sparkle(body.x + body.w / 2, body.y + 1); coinPop = 0.25; }
   fx.update(dt);
@@ -1153,13 +1293,14 @@ function frame(now) {
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const X0 = CHECKPOINTS[0][0], XG = LV.goal[0], prog = x => Math.round(THREE.MathUtils.clamp((x - X0) / (XG - X0), 0, 1) * 100);
   const others = net.peers().map(p => `<i class="op" style="left:${prog(p.x)}%;background:${p.color}" title="${p.name}"></i>`).join('');
-  const hudHtml = `<div class="hb"><div class="hs lvl"><b>${levelIdx + 1}</b><div class="nm"><span>${LV.name}</span><div class="prog"><u style="width:${prog(body.x)}%"></u>` +
-    CHECKPOINTS.slice(1).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') + others + `<i class="me" style="left:${prog(body.x)}%"></i></div></div></div>` +
+  const hudHtml = `<div class="hb"><div class="hs lvl"><b>${COOP ? 'C' + (coopIdx + 1) : levelIdx + 1}</b><div class="nm"><span>${LV.name}</span><div class="prog"><u style="width:${prog(body.x)}%"></u>` +
+    (net.room() ? [] : CHECKPOINTS.slice(1)).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') + others + `<i class="me" style="left:${prog(body.x)}%"></i></div></div></div>` +
     `<div class="hs coin"><i>${IC.coin}</i><span>${coinCount}</span><small>/${coins.total}</small></div>` +
     `<div class="hs time${runT > PAR ? ' over' : ''}"><i>${IC.clock}</i><span>${fmt(runT)}</span><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
     `<div class="hs gem">${blocks.gems.map(g => `<i class="${g.taken ? 'on' : g.old ? 'old' : ''}">${g.taken || g.old ? IC.sun : IC.sunOff}</i>`).join('')}</div>` +
     (blocks.switchT > 0 ? `<div class="hs sw"><i>${IC.clock}</i><span>${Math.ceil(blocks.switchT)}</span></div>` : '') +
-    (net.count() ? `<div class="hs mp"><i><svg class="ico" viewBox="0 0 32 32"><g stroke="#0e1d52" stroke-width="2.5"><circle cx="21" cy="11" r="5" fill="#ff5a7a"/><path d="M12 28c0-6 4-9 9-9s9 3 9 9z" fill="#ff5a7a"/><circle cx="11" cy="12" r="5.5" fill="#4fb0ff"/><path d="M1 29c0-6.5 4.5-10 10-10s10 3.5 10 10z" fill="#4fb0ff"/></g></svg></i><span>${net.count() + 1}</span><small>here</small></div>` : '') + '</div>';
+    (net.count() || COOP ? `<div class="hs team">` + [{ name: net.name, color: net.color(), bub: !!bub, goal: atGoal, me: true }, ...net.peers()]
+      .map(p => `<i class="tm${p.bub ? ' bub' : ''}${p.goal ? ' goal' : ''}${p.me ? ' me' : ''}" style="--c:${p.color}" title="${p.name}"></i>`).join('') + (COOP ? `<span>${[atGoal, ...net.peers().map(p => p.goal)].filter(Boolean).length}/${net.count() + 1}</span><small>at flag</small>` : '') + '</div>' : '') + '</div>';
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
   coinPop = Math.max(0, coinPop - dt); const ce = hud.querySelector('.hs.coin');
   if (ce) ce.style.transform = coinPop > 0 ? `scale(${1 + coinPop * 0.8})` : '';

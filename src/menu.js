@@ -56,7 +56,9 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   root.addEventListener('mouseover', e => { const n = e.target.closest('.lc'); if (n && +n.dataset.i !== sel) showSign(+n.dataset.i); });
 ;  const best = i => parseFloat(localStorage.getItem('best_' + i)) || 0;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const go = i => { location.search = '?level=' + (i + 1); };
+  // in a room the whole team follows whoever picks a level
+  const go = i => { if (hooks.net?.room()) hooks.net.event({ k: 'go', level: i + 1 }); location.search = '?level=' + (i + 1); };
+  const goCoop = n => { if (hooks.net?.room()) hooks.net.event({ k: 'go', coop: n }); location.search = '?coop=' + n; };
   root.addEventListener('click', e => {
     const b = e.target.closest('.lc'); if (b) go(+b.dataset.i);
     if (e.target.closest('.play')) go(sel);
@@ -101,7 +103,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   const home = document.createElement('div'); home.id = 'home'; home.className = 'panel'; home.hidden = true;
   home.innerHTML = `<div class="hs">
     <div class="logo"><div class="plq"><span class="crwn">${IC.crown}</span><i class="pst l">${IC.star}</i><h1>Lantern Run</h1><i class="pst r">${IC.star}</i></div><svg class="lantern" viewBox="0 0 64 80"><path d="M32 4v8" stroke="#0e1d52" stroke-width="4" stroke-linecap="round"/><rect x="18" y="12" width="28" height="8" rx="4" fill="#ff8a2a" stroke="#0e1d52" stroke-width="4"/><rect x="14" y="20" width="36" height="42" rx="12" fill="#ffd84a" stroke="#0e1d52" stroke-width="4"/><path d="M32 30c6 7 6 14 0 20-6-6-6-13 0-20z" fill="#ff7a1a"/><rect x="18" y="62" width="28" height="8" rx="4" fill="#ff8a2a" stroke="#0e1d52" stroke-width="4"/></svg></div>
-    <div class="hbtns"><button class="btn green solo">${GL.play}<span>Solo</span></button><button class="btn purple online">${GL.cloud}<span>Online</span><em>Same Wi-Fi</em></button><button class="btn blue hset">${GL.gear}<span>Settings</span></button></div>
+    <div class="hbtns"><button class="btn green solo">${GL.play}<span>Solo</span></button><button class="btn purple online">${GL.cloud}<span>Online</span><em>With friends</em></button><button class="btn blue hset">${GL.gear}<span>Settings</span></button></div>
     <small class="ver">${IC.star} ${levels.reduce((a, _, i) => a + starsOf(i), 0)} / ${levels.length * 3}</small></div>`;
   const setp = document.createElement('div'); setp.id = 'settings'; setp.className = 'panel'; setp.hidden = true;
   document.body.append(home, setp);
@@ -132,21 +134,37 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   const onl = document.createElement('div'); onl.id = 'online'; onl.className = 'panel'; onl.hidden = true; document.body.append(onl);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function renderOnline() {
-    const net = hooks.net, st = net?.status() || 'offline', ppl = net?.everyone() || [];
-    onl.innerHTML = `<div class="card oc"><h1 class="tab">Play together</h1>
-      <p class="ost ${st}">${st === 'online' ? '● Connected to the Wi-Fi game' : st === 'connecting' ? '● Connecting…' : '● Not connected'}</p>
-      ${st === 'online' ? `<label class="nm">Your name <input maxlength="16" value="${esc(net.name)}"></label>
-      <div class="ppl">${ppl.length ? ppl.map(p => `<div class="pp"><i style="background:${p.color}"></i><b>${esc(p.name)}</b><span>${p.lv >= 0 ? 'Level ' + (p.lv + 1) + ' · ' + esc(levels[p.lv]?.name || '') : 'in the menu'}</span>${p.lv >= 0 ? `<button class="btn green join" data-lv="${p.lv}">Join</button>` : ''}</div>`).join('') : '<p class="none">Nobody else yet. Ask a friend to open the same address on this Wi-Fi.</p>'}</div>`
-      : `<div class="how"><b>How to play together</b><ol><li>On one computer, open the game folder and run <code>python server.py</code></li><li>It shows an address like <code>http://192.168.1.20:8123</code></li><li>Everyone on the same Wi-Fi opens that address</li><li>Pick the same level and you'll see each other</li></ol></div>`}
-      <div class="btns"><button class="btn blue oback">Back</button><button class="btn green oplay">Pick a level</button></div></div>`;
+    const net = hooks.net, st = net?.status() || 'offline', room = net?.room(), ppl = net?.everyone() || [], coop = hooks.coop || [];
+    const where = lv => lv >= 1000 ? 'Team: ' + esc(coop[lv - 1000]?.name || '') : lv >= 0 ? 'Level ' + (lv + 1) : 'in the menu';
+    const name = `<label class="nm">Your name <input class="oname" maxlength="16" value="${esc(net.name)}" autocomplete="off"></label>`;
+    const html = `<div class="card oc"><h1 class="tab">Play together</h1>${!room ? `${name}
+      <div class="orow"><button class="btn green ohost">${GL.cloud}<span>Host a room</span></button></div>
+      <div class="orow"><input class="ocode" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" inputmode="text"><button class="btn blue ojoin">Join</button></div>
+      <p class="hint">One player hosts and reads out the 4-letter code. Everyone else types it in. Works on iPads, phones and computers, anywhere with internet.</p>`
+    : `<div class="ocode-big"><small>Room code</small><b>${room.code}</b><span class="ost ${st}">${st === 'online' ? (room.host ? '● You are the host' : '● Connected') : '● ' + (esc(net.note()) || 'Connecting…')}</span></div>
+      ${name}
+      <div class="ppl"><div class="pp me"><i style="background:${net.color()}"></i><b>${esc(net.name)} (you)</b><span>in the menu</span></div>${ppl.map(p => `<div class="pp"><i style="background:${p.color}"></i><b>${esc(p.name)}</b><span>${where(p.lv)}</span></div>`).join('')}
+      ${ppl.length ? '' : `<p class="none">Waiting for friends: they tap Online and type <b>${room.code}</b>.</p>`}</div>
+      <b class="osub">Team levels</b><div class="clist">${coop.map((L, i) => `<button class="btn ${['green', 'blue', 'purple', 'red'][i % 4]} oc-go" data-n="${i + 1}"><b>${i + 1}</b><span>${esc(L.name)}</span>${localStorage.getItem('best_coop' + i) ? '<i>★</i>' : ''}</button>`).join('')}</div>
+      <p class="hint">Whoever picks a level brings the whole team along. Team levels have no checkpoints: if you fall you become a bubble, and a teammate has to touch you to bring you back.</p>`}
+      <div class="btns"><button class="btn blue oback">Back</button>${room ? '<button class="btn red oleave">Leave room</button><button class="btn green oplay">Normal levels</button>' : ''}</div></div>`;
+    if (html !== lastOnl) { lastOnl = html; onl.innerHTML = html; } // only repaint when something changed (taps never land on a stale button)
   }
-  hooks.net?.onChange(() => { if (!onl.hidden && !onl.contains(document.activeElement)) renderOnline(); });
-  setInterval(() => { if (!onl.hidden && !onl.contains(document.activeElement)) renderOnline(); }, 1500);
-  onl.addEventListener('change', e => { if (e.target.matches('input')) hooks.net.setName(e.target.value); });
+  let lastOnl = '';
+  const busy = () => onl.contains(document.activeElement) && document.activeElement.matches('input');
+  hooks.net?.onChange(() => { if (!onl.hidden && !busy()) renderOnline(); });
+  setInterval(() => { if (!onl.hidden && !busy()) renderOnline(); }, 1500);
+  onl.addEventListener('change', e => { if (e.target.matches('.oname')) hooks.net.setName(e.target.value); });
+  onl.addEventListener('input', e => { if (e.target.matches('.ocode')) e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+  onl.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.ocode')) onl.querySelector('.ojoin').click(); });
   onl.addEventListener('click', e => {
-    const j = e.target.closest('.join'); if (j) { const inp = onl.querySelector('input'); if (inp) hooks.net.setName(inp.value); go(+j.dataset.lv); }
+    const nm = onl.querySelector('.oname'); if (nm && e.target.closest('button')) hooks.net.setName(nm.value);
+    if (e.target.closest('.ohost')) { hooks.net.host(); renderOnline(); }
+    if (e.target.closest('.ojoin')) { const c = onl.querySelector('.ocode'); if (hooks.net.join(c.value)) renderOnline(); else { c.classList.add('bad'); c.focus(); } }
+    if (e.target.closest('.oleave')) { hooks.net.leave(); renderOnline(); }
+    const cg = e.target.closest('.oc-go'); if (cg) goCoop(+cg.dataset.n);
     if (e.target.closest('.oback')) { onl.hidden = true; home.hidden = false; }
-    if (e.target.closest('.oplay')) { const inp = onl.querySelector('input'); if (inp) hooks.net.setName(inp.value); onl.hidden = true; home.hidden = true; api.open(); }
+    if (e.target.closest('.oplay')) { onl.hidden = true; home.hidden = true; api.open(); }
   });
   home.addEventListener('click', e => {
     if (e.target.closest('.online')) { home.hidden = true; renderOnline(); onl.hidden = false; }
