@@ -69,7 +69,7 @@ const SFX = {
   walljump: () => tone({ type: 'square', f0: 330, f1: 760, dur: 0.13, vol: 0.18 }),
   land: () => noise({ dur: 0.07, vol: 0.25, freq: 500 }),
   dash: () => { noise({ dur: 0.18, vol: 0.35, freq: 2400, q: 0.6 }); tone({ type: 'sawtooth', f0: 500, f1: 180, dur: 0.15, vol: 0.08 }); },
-  coin: () => { tone({ type: 'square', f0: 988, dur: 0.07, vol: 0.16 }); tone({ type: 'square', f0: 1319, t: 0.07, dur: 0.22, vol: 0.16 }); },
+  coin: (p = 1) => { tone({ type: 'square', f0: 988 * p, dur: 0.07, vol: 0.16 }); tone({ type: 'square', f0: 1319 * p, t: 0.07, dur: 0.22, vol: 0.16 }); },
   stomp: () => { tone({ type: 'triangle', f0: 520, f1: 120, dur: 0.16, vol: 0.4 }); noise({ dur: 0.08, vol: 0.3, freq: 800 }); },
   spring: () => tone({ type: 'sine', f0: 180, f1: 900, dur: 0.3, vol: 0.4 }),
   hurt: () => { tone({ type: 'sawtooth', f0: 440, f1: 90, dur: 0.4, vol: 0.18 }); noise({ dur: 0.2, vol: 0.2, freq: 400 }); },
@@ -95,7 +95,7 @@ const SFX = {
   goal: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ type: 'square', f0: f, t: i * 0.11, dur: i === 5 ? 0.5 : 0.14, vol: 0.14 })),
 };
 
-export function sfx(name) {
+export function sfx(name, p) {
   if (!ctx || ctx.state !== 'running' || !settings.sfx) return;
   try {
     // recorded clips where we have them, synth as fallback
@@ -107,6 +107,6 @@ export function sfx(name) {
     if (name === 'start' && sample('start', { vol: 0.6, maxDur: 2.5 })) return;
     if (name === 'monster' && sample('monster', { vol: 0.45, maxDur: 0.9 })) return;
     if (name === 'checkpoint') sample('ui', { vol: 0.5, rate: 1.2 });
-    SFX[name]?.();
+    SFX[name]?.(p);
   } catch { /* ignore audio errors */ }
 }

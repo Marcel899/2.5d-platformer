@@ -488,16 +488,16 @@ function generate(n, style, plan) {
   const count = script.length;
   const seq = []; let sinceCp = 0;
   for (k = 0; k < count; k++) {
-    const prog = k / (count - 1), d = Math.min(style.hard || 1, diff * (style.hard || 1) * (0.6 + 0.5 * prog)); // ramps up within the level
+    const prog = k / (count - 1), d = Math.min(style.hard || 1, diff * (style.hard || 1) * (0.6 - diff * 0.05 + (0.5 + diff * 0.2) * prog)); // ramps up within the level, steeper in later worlds
     const kind = script[k];
     P[kind](d); seq.push(kind);
     // rest ground: a breather; checkpoints here, the odd box, rarely a single enemy
-    const w = Math.round(r() < 0.3 ? pick(3, 4) : pick(5, 10));
+    const w = Math.round(r() < 0.3 + diff * 0.2 ? pick(3, 4) : pick(5, 10 - diff * 3)); // later worlds give shorter breathers
     const ice = style.ice && k > 0 && r() < 0.6;
     ground(x, w, top, ice);
     sinceCp++;
-    if (sinceCp >= 3 && k < count - 1) { checkpoints.push([x + 1.2, top]); sinceCp = 0; }
-    else if (w >= 7 && enemyCount < 2 && k > 1 && r() < 0.4) { // ground foe from this world's roster
+    if (sinceCp >= (diff > 0.75 ? 4 : 3) && k < count - 1) { checkpoints.push([x + 1.2, top]); sinceCp = 0; }
+    else if (w >= 6 && enemyCount < 2 + Math.floor(diff * 3) && k > 1 && r() < 0.4 + diff * 0.25) { // ground foe from this world's roster
       const g = FOES[style.foes]?.ground || ['walker'];
       enemies.push([g[Math.floor(r() * g.length)], x + w / 2, top, x + 1.5, x + w - 0.5]); enemyCount++;
     }
@@ -509,7 +509,7 @@ function generate(n, style, plan) {
       let yy = y; while (yy > top + 1.4 && blocked(yy)) yy -= 0.5;
       if (!blocked(yy)) { enemies.push([kind, x + w / 2, yy, x - 1, x + w + 1]); airCount++; }
     }
-    else if (diff > 0.5 && shooters < 1 && k > 2 && r() < 0.3) { enemies.push(['shooter', x + w - 1.2, top]); shooters++; }
+    else if (diff > 0.45 && shooters < (diff > 0.8 ? 2 : 1) && k > 2 && r() < 0.3 + diff * 0.15) { enemies.push(['shooter', x + w - 1.2, top]); shooters++; }
     if (k % 4 === 2 && w >= 5) { // prize block over the rest area; shift it aside if a flyer hovers there
       const busy = enemies.some(e => Math.abs(e[1] - (x + w / 2)) < 1.6 && Math.abs(e[2] - (top + 3.4)) < 1.6);
       solids.push([busy ? x + 0.6 : x + w / 2 - 0.5, top + 3.2, 1, 1, 'prize', r() < 0.5 ? nextPower() : 'coins']);

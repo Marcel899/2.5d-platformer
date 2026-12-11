@@ -30,6 +30,7 @@ const THREE = window.THREE;
 const params = new URLSearchParams(location.search);
 const levelIdx = Math.min(LEVELS.length - 1, Math.max(0, (parseInt(params.get('level'), 10) || 1) - 1));
 const LV = LEVELS[levelIdx], TH = LV.theme;
+const FOE_TEMPO = 1 + 0.3 * Math.max(0, levelIdx - 3) / (LEVELS.length - 4); // foes move a little quicker in later worlds
 setMusicTrack(levelIdx % 3 + 1);
 document.body.dataset.world = TH.label;
 document.body.classList.toggle('bigbtn', !!settings.bigButtons);
@@ -256,7 +257,7 @@ const groundAt = (x, y) => {
   return top;
 };
 const coins = buildCoins(scene, LV.coins, groundAt);
-let coinCount = 0, finished = false;
+let coinCount = 0, finished = false, coinStreak = 0, coinStreakT = 0, stompChain = 0;
 // goal: tall pole with a big gold flag
 const goal = new THREE.Group();
 {
@@ -650,7 +651,12 @@ function fixedStep() {
     if (ev === 'dash') { sfx('dash'); puff(body.x + body.w / 2, body.y + 0.7, 10, 5); fx.ring(body.x + body.w / 2, body.y + 0.7, 0xffc070, 2.2); }
   }
   hurtCool -= DT;
-  const hit = enemies.update(DT, body, { invincible: power.type === 'star' });
+  const hit = enemies.update(DT * FOE_TEMPO, body, { invincible: power.type === 'star' });
+  if (body.grounded) stompChain = 0;
+  if (hit === 'stomp' && ++stompChain >= 2) { // bounce from foe to foe without landing: combo coins
+    coinCount += stompChain - 1; sfx('coin', Math.pow(2, Math.min(12, stompChain * 2) / 12)); fx.sparkle(body.x + body.w / 2, body.y + 1, 10 + stompChain * 3, 0xffd23a);
+    showBanner(`Combo x${stompChain}! +${stompChain - 1}`, 0xff8a1e);
+  }
   if (hit === 'stomp') { sfx('stomp'); body.vy = 13; squash = 1.4; pc.canDash = true; hitStop = 0.07; camShake = 0.08; }
   else if (hit === 'bonk') sfx('stomp');
   else if (hit === 'hit') damage();
@@ -1101,7 +1107,8 @@ function frame(now) {
   pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
   const got = coins.update(dt, body, power.type === 'magnet');
-  if (got) { sfx('coin'); coinCount += got; fx.sparkle(body.x + body.w / 2, body.y + 1); coinPop = 0.25; }
+  coinStreakT = Math.max(0, coinStreakT - dt); if (!coinStreakT) coinStreak = 0;
+  if (got) { coinStreak = Math.min(12, coinStreak + got); coinStreakT = 0.7; sfx('coin', Math.pow(2, (coinStreak - 1) / 12)); coinCount += got; /* coin runs climb the scale */ fx.sparkle(body.x + body.w / 2, body.y + 1); coinPop = 0.25; }
   fx.update(dt);
   const pw = [];
   const hex = c => '#' + c.toString(16).padStart(6, '0');
