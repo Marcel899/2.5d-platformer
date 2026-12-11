@@ -71,7 +71,7 @@ export const COOP_LEVELS = [
     // chimney: two walls, climb by bouncing between them (one jump per wall, alternate!)
     b.plate('p2', 50, 0); b.door(55.2, 0, 0.8, 3, { any: ['p2', 'l2'] }); b.sign(51, 3.6, 'Hold it, then pull the lever up top for your buddy');
     b.ground(56, 3, 0); b.slab(56, 13, 0.8, 9.5); b.ground(59.2, 1.2, 13);  // shaft walls 2.4 apart
-    b.coin([57.8, 4], [57.8, 7], [57.8, 10]);
+    b.coin([57.8, 4], [57.8, 7], [57.8, 10]); b.gem(58, 12.2);
     b.ground(60.4, 18, 13); b.lever('l2', 62, 13); b.gem(65, 15.6);
     b.goal(72, 13); b.end(78.4);
   }),
@@ -96,7 +96,7 @@ export const COOP_LEVELS = [
     b.slab(44, 4.4, 8, 1.4, 'nowall'); b.lever('a', 39, 0, 3); b.lever('b', 49, 4.4, 3);
     b.sign(44, 8, 'Both levers within 3 seconds!'); b.door(53, 0, 0.8, 9, { all: ['a', 'b'], latch: true }); b.gem(47, 6.8);
     b.ground(52, 8, 0); b.timer('t1', 55, 0, 6); b.door(80, 0, 0.8, 6, { any: ['t1'] });
-    b.ground(63, 4, 1); b.ground(70, 4, 2); b.ground(77, 12, 0); b.spikes(64, 1, 1.2); b.row(61, 3, 3); b.row(68, 4, 3);
+    b.ground(63, 4, 1); b.ground(70, 4, 2); b.ground(77, 12, 0); b.spikes(64, 1, 1.2); b.row(61, 3, 3); b.row(68, 4, 3); b.gem(72, 6);
     b.pound('k1', 83, 0); b.pad('k1', 86.5, 0, 1.8, 32); b.sign(84.5, 3.6, 'Launch up, then hold the plate');
     b.slab(89, 8, 10, 1.4, 'nowall'); b.plate('p1', 95, 8); b.door(91, 0, 0.8, 6.6, { all: ['p1'] }); b.gem(93, 10.4);
     b.ground(89, 14, 0); b.slab(99, 2, 2); b.slab(101.5, 4, 2); b.ground(103.5, 16, 6);
@@ -118,7 +118,7 @@ export const COOP_LEVELS = [
   level('Swing Shift', 'night', 'Pull your buddy out fast: the gate is timed', b => {
     b.ground(-10, 24, 2); b.row(2, 3.2, 5);
     b.slab(17, 3, 2.6); b.slab(22.5, 4.5, 2.2); b.slab(28, 3.2, 2.4); b.slab(33.5, 4.8, 2.2); b.coin([18.3, 4.4], [23.6, 5.9], [29.2, 4.6], [34.6, 6.2]);
-    b.sign(20, 7.6, 'Jump together: the chain only reaches so far');
+    b.sign(20, 7.6, 'Jump together: the chain only reaches so far'); b.gem(31, 7.4);
     b.smooth(38, 10, 4.8); b.ground(48, 2.4, 0.4); b.timer('t1', 48.4, 0.4, 9); b.gem(49.2, 3);
     b.smooth(50.4, 12, 4.8); b.door(57, 4.8, 0.8, 4.2, { any: ['t1'] }); b.sign(49.2, 8.8, 'Button opens the gate for 9 s: haul and run!');
     b.mover(66, 4.8, 3.2, 'x', 2.6, 1.1); b.sign(68, 8.4, 'Ride together'); b.row(63, 6.4, 6); b.gem(68, 9);
@@ -132,8 +132,67 @@ export const COOP_LEVELS = [
     b.ground(14, 14, 0); b.plate('w1', 22, 0, 2, 2.6); b.door(26.6, 0, 0.8, 5, { all: ['w1'], latch: true }); b.sign(23.3, 3.6, 'Both of you on the plate');
     b.ground(28, 4, 1.2); b.crumble(33.6, 2); b.crumble(37.4, 2.6); b.crumble(41.2, 2); b.crumble(45, 2.6); b.coin([34.6, 3.4], [38.4, 4], [42.2, 3.4], [46, 4]);
     b.ground(48.5, 6, 2.6); b.smooth(54.5, 9, 6.8); b.sign(52, 5.8, 'Climb your buddy and haul them up'); b.gem(58, 9.2);
-    b.ground(63.5, 4, 3.4); b.crumble(69, 3.4); b.crumble(72.6, 4); b.ground(76, 18, 4); b.row(77, 5.4, 6);
+    b.ground(63.5, 4, 3.4); b.crumble(69, 3.4); b.crumble(72.6, 4); b.gem(71.3, 6.4); b.ground(76, 18, 4); b.row(77, 5.4, 6);
     b.goal(90, 4); b.end(95);
+  }, true),
+  // ---------------- more levels (appended so saved best times keep their slots)
+  // 8: ice ferries: one holds a plate to lift the gate hanging over the ferry, then they swap; a pound launch; a weight plate
+  level('Frost Ferry', 'snow', 'Hold the plate so your buddy can ride through the gate', b => {
+    b.ground(-10, 24, 0); b.row(2, 1.2, 4);
+    b.plate('p1', 8.5, 0); b.sign(9.4, 3.6, 'Hold the plate: it lifts the ice gate over the ferry');
+    b.mover(18.5, 0, 3, 'x', 4.2, 1.0); b.ground(26.5, 2, 0); b.gem(27.5, 4.4);
+    b.mover(33.75, 0, 3, 'x', 4.75, 1.1); b.door(36, 1.1, 0.8, 7, { any: ['p1', 'p2'] });
+    b.coin([18, 1.6], [21, 2.2], [24, 1.6], [30, 1.6], [32, 2.2], [40, 1.6]);
+    b.ground(42, 42, 0); b.plate('p2', 44, 0); b.sign(45, 3.6, 'Now hold this one for your buddy');
+    b.pound('k1', 50, 0); b.pad('k1', 54.5, 0, 1.8, 32); b.sign(52.5, 7.6, 'One on the pad, the other pounds');
+    b.slab(57, 8, 12, 1.4, 'nowall'); b.lever('l1', 67, 8); b.foe('walker', 62, 8, 58, 66);
+    b.coin([58.5, 9.4], [60, 10], [61.5, 9.4]); b.gem(64, 11.4);
+    b.door(70, 0, 0.8, 6.6, { any: ['l1'], latch: true }); b.row(72, 1.2, 3);
+    b.plate('w1', 75, 0, 2, 2.6); b.sign(76.3, 3.6, 'Both of you on the plate'); b.door(80.5, 0, 0.8, 6, { all: ['w1'], latch: true });
+    b.ground(84, 16, 0); b.slab(87.5, 3.4, 2.2, 0.6, 'oneway'); b.gem(88.6, 5.2); b.row(91, 1.2, 3);
+    b.goal(95, 0); b.end(100);
+  }),
+  // 9: a candy tower: boost your buddy up, pound to launch the other one higher, open the lift, finish on a weight plate
+  level('Candy Tower', 'candy', 'Climb the tower together: boost, launch, then ride the lift', b => {
+    b.ground(-10, 22, 0); b.row(-6, 1.2, 4); b.sign(4, 3.4, 'Too high? Jump on your buddy\'s head!');
+    b.smooth(12, 7, 4.4); b.coin([13, 5.8], [17.5, 5.8]);
+    b.pad('k1', 9.6, 0, 1.8, 32); b.pound('k1', 14, 4.4); b.sign(14.8, 7.6, 'Pound here to launch whoever is on the pad');
+    b.slab(2, 8, 6.9, 1.4, 'nowall'); b.lever('l2', 3.5, 8); b.gem(6.5, 10.2); b.coin([5, 9.4]);
+    b.door(17, 4.4, 0.8, 6, { any: ['l2'], latch: true }); b.sign(10, 11.8, 'Lever up here opens the lift');
+    b.ground(19, 3.2, 0); b.slab(19.6, 2.4, 2, 0.6, 'oneway'); b.gem(20.6, 3.4);
+    b.mover(19.3, 6.2, 2.6, 'y', 1.9, 0.9);
+    b.smooth(22.2, 20, 8); b.row(23, 9.4, 3);
+    b.plate('w1', 25, 8, 2, 2.6); b.sign(26.3, 11.6, 'Both of you on the plate'); b.door(30, 8, 0.8, 5.8, { all: ['w1'], latch: true });
+    b.slab(33, 11, 2.2, 0.6, 'oneway'); b.gem(34.1, 12.8); b.row(31.5, 9.4, 3);
+    b.goal(38, 8); b.end(42.2);
+  }),
+  // chained 4: bog stepping stones, a haul, a ferry for two, lowering your buddy to a lever, a crumbling causeway
+  level('Swamp Tether', 'swamp', 'Chained! Jump together and never leave your buddy behind', b => {
+    b.ground(-10, 26, 0); b.row(3, 1.2, 5); b.sign(8, 3.8, 'Chained! Jump together: the chain only reaches so far');
+    b.slab(18, 1.6, 2.4); b.slab(23, 2.6, 2.2); b.slab(28, 1.8, 2.4); b.slab(33, 3, 2.2);
+    b.coin([19.2, 3], [24.1, 4], [29.2, 3.2], [34.1, 4.4]); b.gem(26.4, 6.2);
+    b.ground(36, 8, 2); b.smooth(44, 12, 6.2); b.sign(40, 6.4, 'Climb your buddy, then haul them up'); b.row(46, 7.6, 5);
+    b.mover(60.5, 6.2, 3.6, 'x', 3.4, 1.0); b.sign(62, 9.8, 'Ride together'); b.coin([59, 8], [62, 8.6], [65, 8]);
+    b.smooth(68, 8, 6.2); b.ground(76, 2.4, 2); b.lever('l1', 77.2, 2); b.gem(77.2, 4.4); b.sign(77.2, 10.4, 'Brace and lower your buddy to the lever');
+    b.smooth(78.4, 12, 6.2); b.door(84, 6.2, 0.8, 4.2, { any: ['l1'], latch: true }); b.row(85.5, 7.6, 3);
+    b.crumble(91.4, 6.2); b.crumble(95, 6.8); b.crumble(98.6, 6.2); b.crumble(102.2, 6.8); b.coin([92.4, 7.8], [96, 8.4], [99.6, 7.8], [103.2, 8.4]);
+    b.ground(105.5, 14, 6.2); b.foe('walker', 110, 6.2, 107, 113); b.gem(108, 9.4);
+    b.goal(115, 6.2); b.end(119.5);
+  }, true),
+  // chained 5: a crumbling staircase in the clouds, a haul to a weight plate, then lower your buddy to the clock and race the gate
+  level('Cloud Tether', 'clouds', 'Chained in the clouds: quick feet on the crumbling steps', b => {
+    b.ground(-10, 24, 0); b.row(2, 1.2, 5); b.sign(8, 3.8, 'The steps crumble: keep moving together');
+    b.crumble(15, 1.2); b.crumble(18.8, 2.4); b.crumble(22.6, 3.6); b.crumble(26.4, 2.4);
+    b.coin([16, 2.6], [19.8, 3.8], [23.6, 5], [27.4, 3.8]);
+    b.ground(29.5, 4.5, 3); b.smooth(34, 8, 7.2); b.sign(31, 7.4, 'Boost and haul'); b.gem(36, 9.6);
+    b.plate('w1', 36.8, 7.2, 2, 2.6); b.door(40.6, 7.2, 0.8, 4.6, { all: ['w1'], latch: true }); b.sign(38, 11, 'Both on the plate');
+    b.slab(45, 5.6, 2.4); b.slab(49.6, 4.6, 2.4); b.coin([46.2, 7], [50.8, 6]);
+    b.smooth(54, 6, 6); b.ground(60, 2.4, 1.8); b.timer('t1', 60.4, 1.8, 9); b.gem(61.2, 4.2);
+    b.smooth(62.4, 14, 6); b.door(70, 6, 0.8, 4.2, { any: ['t1'] }); b.sign(61.2, 10, 'Lower your buddy to the clock, haul them out, then run!');
+    b.row(64, 7.4, 4);
+    b.crumble(77.5, 6); b.crumble(81.1, 6.6); b.crumble(84.7, 6); b.coin([78.5, 7.6], [82.1, 8.2], [85.7, 7.6]);
+    b.ground(87.5, 16, 6); b.slab(91, 9.2, 2.2, 0.6, 'oneway'); b.gem(92.1, 11);
+    b.goal(98, 6); b.end(103.5);
   }, true),
 ].map((L, i, all) => ({ ...L, id: 'coop' + i, tag: L.chain ? 'Chained ' + (all.filter(x => x.chain).indexOf(L) + 1) : 'Team ' + (all.filter(x => !x.chain).indexOf(L) + 1) }));
 
