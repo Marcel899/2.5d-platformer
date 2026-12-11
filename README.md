@@ -8,13 +8,15 @@ Movement: acceleration/turn/decel curves, jump defined by height + time-to-apex,
 
 No server to run. Open the game (https://marcel899.github.io/2.5d-platformer/) on every device:
 
-1. One player taps **Online → Host a room** and reads out the 4-letter code.
-2. Everyone else taps **Online**, types the code and taps **Join**.
+1. Tap **Online → Quick match** to land in a public room with whoever else is looking, or:
+2. One player taps **Online → Host a room** and reads out the 4-letter code; everyone else types it in (or opens the game with `?join=CODE`). Up to 4 players.
 3. Pick a **Team level** (or a normal level): whoever picks brings the whole room along.
 
-Devices talk to each other directly (WebRTC via PeerJS); PeerJS's free public service only introduces them, so an internet connection is needed. The host's device has to stay in the game.
+Devices talk to each other directly (WebRTC via PeerJS); PeerJS's free public service only introduces them, so an internet connection is needed. If the host leaves, another player takes over the room automatically.
 
 **Team levels** (`src/coop.js`) are built for 2+ players: pressure plates that only work while someone stands on them, weight plates that need two players, levers (some spring back after a few seconds), timer buttons, doors that need several of these at once, pound plates that launch a teammate off a pad, and smooth walls you can only get up by standing on a buddy's head. There are no checkpoints. If you die you turn into a bubble you can steer; a living teammate touches it to bring you back. If everyone is a bubble, the team restarts the level. Coins are shared, and the level ends when the whole team reaches the flag. **Q** (or the pin button on touch screens) drops a ping your teammates can see.
+
+**Chained Mode** (also in `src/coop.js`, levels marked `chain`): everyone in the room is linked by a chain 4.2 units long. Hold ⬇ (or the pound button) on the ground to brace: a braced player can't be dragged, so a buddy can hang from them, be lowered into a pit, or be caught when they fall. Walk away from a hanging buddy to haul them up. Whoever is in the air swings from whoever is on the ground. The chain is drawn as a rope simulation whose links drape over ledges.
 
 Wall jumps (all modes): one jump per wall, so you must bounce to the other wall before that one works again, up to 20 in a row before you need to touch the ground.
 

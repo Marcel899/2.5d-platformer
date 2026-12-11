@@ -138,15 +138,15 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     const where = lv => lv >= 1000 ? 'Team: ' + esc(coop[lv - 1000]?.name || '') : lv >= 0 ? 'Level ' + (lv + 1) : 'in the menu';
     const name = `<label class="nm">Your name <input class="oname" maxlength="16" value="${esc(net.name)}" autocomplete="off"></label>`;
     const html = `<div class="card oc"><h1 class="tab">Play together</h1>${!room ? `${name}
-      <div class="orow"><button class="btn green ohost">${GL.cloud}<span>Host a room</span></button></div>
+      <div class="orow"><button class="btn purple oquick">${GL.play}<span>Quick match</span></button><button class="btn green ohost">${GL.cloud}<span>Host a room</span></button></div>
       <div class="orow"><input class="ocode" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" inputmode="text"><button class="btn blue ojoin">Join</button></div>
-      <p class="hint">One player hosts and reads out the 4-letter code. Everyone else types it in. Works on iPads, phones and computers, anywhere with internet.</p>`
-    : `<div class="ocode-big"><small>Room code</small><b>${room.code}</b><span class="ost ${st}">${st === 'online' ? (room.host ? '● You are the host' : '● Connected') : '● ' + (esc(net.note()) || 'Connecting…')}</span></div>
+      <p class="hint">Quick match puts you in a public room with whoever else is looking. To play with friends, one hosts and reads out the 4-letter code, the others type it in. Up to 4 players, on iPads, phones and computers.</p>${net.note() ? `<p class="ost offline">${esc(net.note())}</p>` : ''}`
+    : `<div class="ocode-big"><small>${room.quick ? 'Public room' : 'Room code'}</small><b>${room.code}</b><span class="ost ${st}">${st === 'online' ? (room.host ? '● You are the host' : '● Connected' + (net.rtt() ? ` · ${net.rtt()} ms` : '')) : '● ' + (esc(net.note()) || 'Connecting…')}</span></div>
       ${name}
       <div class="ppl"><div class="pp me"><i style="background:${net.color()}"></i><b>${esc(net.name)} (you)</b><span>in the menu</span></div>${ppl.map(p => `<div class="pp"><i style="background:${p.color}"></i><b>${esc(p.name)}</b><span>${where(p.lv)}</span></div>`).join('')}
       ${ppl.length ? '' : `<p class="none">Waiting for friends: they tap Online and type <b>${room.code}</b>.</p>`}</div>
-      <b class="osub">Team levels</b><div class="clist">${coop.map((L, i) => `<button class="btn ${['green', 'blue', 'purple', 'red'][i % 4]} oc-go" data-n="${i + 1}"><b>${i + 1}</b><span>${esc(L.name)}</span>${localStorage.getItem('best_coop' + i) ? '<i>★</i>' : ''}</button>`).join('')}</div>
-      <p class="hint">Whoever picks a level brings the whole team along. Team levels have no checkpoints: if you fall you become a bubble, and a teammate has to touch you to bring you back.</p>`}
+      ${[['Team levels', false, 'Plates, levers and doors that need everyone'], ['Chained Mode', true, 'You are chained together: brace (hold ⬇) to hold your buddy']].map(([h, ch, sub]) => `<b class="osub">${h} <small>${sub}</small></b><div class="clist">${coop.map((L, i) => L.chain === ch ? `<button class="btn ${ch ? 'chain' : ['green', 'blue', 'purple', 'red'][i % 4]} oc-go" data-n="${i + 1}"><b>${L.tag.split(' ')[1]}</b><span>${esc(L.name)}</span>${localStorage.getItem('best_coop' + i) ? '<i>★</i>' : ''}</button>` : '').join('')}</div>`).join('')}
+      <p class="hint">Whoever picks a level brings the whole team along. No checkpoints when playing together: if you fall you become a bubble, and a teammate has to touch you to bring you back.</p>`}
       <div class="btns"><button class="btn blue oback">Back</button>${room ? '<button class="btn red oleave">Leave room</button><button class="btn green oplay">Normal levels</button>' : ''}</div></div>`;
     if (html !== lastOnl) { lastOnl = html; onl.innerHTML = html; } // only repaint when something changed (taps never land on a stale button)
   }
@@ -160,6 +160,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   onl.addEventListener('click', e => {
     const nm = onl.querySelector('.oname'); if (nm && e.target.closest('button')) hooks.net.setName(nm.value);
     if (e.target.closest('.ohost')) { hooks.net.host(); renderOnline(); }
+    if (e.target.closest('.oquick')) { hooks.net.quick(); renderOnline(); }
     if (e.target.closest('.ojoin')) { const c = onl.querySelector('.ocode'); if (hooks.net.join(c.value)) renderOnline(); else { c.classList.add('bad'); c.focus(); } }
     if (e.target.closest('.oleave')) { hooks.net.leave(); renderOnline(); }
     const cg = e.target.closest('.oc-go'); if (cg) goCoop(+cg.dataset.n);

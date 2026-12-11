@@ -1,4 +1,4 @@
-import { Body, PlayerController, TUNING, derived } from './physics.js';
+import { Body, PlayerController, TUNING, derived, moveAndCollide } from './physics.js';
 import { createCheckpoints, createPowerBoxes, POWERS } from './props.js';
 import { createTraps } from './traps.js';
 import { buildNature, buildCoins } from './nature.js';
@@ -10,7 +10,7 @@ import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
 import { createNet } from './net.js';
-import { COOP_LEVELS, createCoop } from './coop.js';
+import { COOP_LEVELS, CHAIN_LEN, createCoop } from './coop.js';
 import { IC } from './icons.js';
 import { settings } from './settings.js';
 import { sfx, toggleMusic, isMusicOn, whenAudioReady, setMusicTrack } from './audio.js';
@@ -265,7 +265,7 @@ const groundAt = (x, y) => {
   return top;
 };
 const coins = buildCoins(scene, LV.coins, groundAt);
-let coinCount = 0, finished = false, coinStreak = 0, coinStreakT = 0, stompChain = 0;
+let coinCount = 0, finished = false, coinStreak = 0, coinStreakT = 0, stompChain = 0, stompPts = 0;
 // goal: tall pole with a big gold flag
 const goal = new THREE.Group();
 {
@@ -377,6 +377,7 @@ function updateBuddies(dt) {
     g.rotation.y += ((p.f > 0 ? 0.35 : Math.PI - 0.35) - g.rotation.y) * Math.min(1, dt * 12);
     // landing squash, running feet, lean into speed: the same body language as your own hero
     if (p.grounded && !u.wasG) u.sq = 0.7; u.wasG = p.grounded;
+    if (p.brace) u.sq = Math.min(u.sq, 0.86); // bracing: crouched low
     u.sq += (1 - u.sq) * Math.min(1, dt * 10);
     const st = p.grounded ? u.sq : THREE.MathUtils.clamp(1 + p.vy * 0.012, 0.85, 1.18);
     u.inner.scale.set(1 / Math.sqrt(st), st, 1 / Math.sqrt(st)); u.inner.rotation.z = -p.vx * 0.012;
@@ -550,6 +551,92 @@ function coopTick() {
   const ps = [{ x: body.x, y: body.y, w: body.w, h: body.h, grounded: body.grounded, bub: !!bub, local: true }];
   for (const p of net.peers()) ps.push({ x: p.x - 0.4, y: p.y, w: 0.8, h: 1.5, grounded: p.grounded, bub: p.bub });
   coop.update(DT, ps, bub ? null : body, pc);
+}
+// ---------- Chained Mode: everyone alive is linked in id order; each player keeps their own end of the chain
+const CHAINED = COOP && !!LV.chain;
+let braced = false, chainTension = 0;
+const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+function chainLinks() {
+  const all = [{ id: net.id(), me: true }, ...net.peers().filter(p => !p.bub)].sort(byId), i = all.findIndex(p => p.me);
+  return [all[i - 1], all[i + 1]].filter(Boolean);
+}
+// move by (dx, dy) without passing through walls
+function nudge(dx, dy, list) {
+  const vx = body.vx, vy = body.vy, g = body.grounded;
+  body.ground = null; body.grounded = false; body.vx = dx / DT; body.vy = dy / DT;
+  moveAndCollide(body, DT, list);
+  body.vx = vx; body.vy = body.grounded && !g ? Math.max(0, vy) : vy;
+}
+function chainStep() {
+  chainTension = 0;
+  if (!CHAINED || bub || !net.id() || window.__dbg?.noChain) return; /* noChain: test hook for teleporting players */
+  const list = solids.filter(s => !s.off);
+  for (const p of chainLinks()) {
+    const mx = body.x + body.w / 2, my = body.y + 0.75, dx = p.x - mx, dy = p.y + 0.75 - my, d = Math.hypot(dx, dy);
+    if (d > CHAIN_LEN * 3) { // joined late or got separated: come back to your buddy
+      Object.assign(body, { x: p.x - body.w / 2 - 0.9, y: p.y + 0.2, vx: 0, vy: 0 }); unstick(); continue;
+    }
+    if (d <= CHAIN_LEN) continue;
+    chainTension = Math.max(chainTension, d - CHAIN_LEN);
+    // who gives way: a braced player never moves, someone in the air swings from someone on the ground
+    const k = braced ? 0 : p.brace ? 1 : body.grounded && !p.grounded ? 0.25 : !body.grounded && p.grounded ? 0.75 : 0.5;
+    if (!k) continue;
+    const nx = dx / d, ny = dy / d, over = (d - CHAIN_LEN) * k * 0.6;
+    nudge(nx * over, ny * over, list);
+    // remove our share of the speed that pulls the pair apart (this is what makes you swing)
+    const vRel = (body.vx - (p.vx || 0)) * nx + (body.vy - (p.grounded ? 0 : p.vy || 0)) * ny;
+    if (vRel < 0) { body.vx -= vRel * nx * k; body.vy -= vRel * ny * k; }
+  }
+}
+// the chain you see: a little rope simulation per linked pair whose links rest on the ground and drape over ledges
+const chainSims = new Map(), LINKS = 18;
+const linkGeo = new THREE.TorusGeometry(0.12, 0.045, 6, 14), linkMat = new THREE.MeshStandardMaterial({ color: 0xa8b0c4, metalness: 0.75, roughness: 0.3, emissive: 0x000000 });
+const linkEuler = new THREE.Euler(0, 0, 0, 'ZYX');
+function chainRender(dt) {
+  if (!CHAINED) return;
+  const ppl = [{ id: net.id(), x: body.x + body.w / 2, y: body.y + 0.7, bub: !!bub }, ...net.peers().map(p => ({ id: p.id, x: p.x, y: p.y + 0.7, bub: p.bub }))].filter(p => !p.bub && p.id).sort(byId);
+  const live = new Set(), hard = solids.filter(s => !s.off && !s.oneWay);
+  let tight = 0;
+  for (let i = 0; i + 1 < ppl.length; i++) {
+    const a = ppl[i], b = ppl[i + 1], key = a.id + '|' + b.id; live.add(key);
+    let c = chainSims.get(key);
+    if (!c) {
+      c = { P: [], Q: [], M: [] };
+      for (let k = 0; k <= LINKS; k++) { const f = k / LINKS, x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f; c.P.push([x, y]); c.Q.push([x, y]); }
+      for (let k = 0; k < LINKS; k++) { const m = new THREE.Mesh(linkGeo, linkMat); m.castShadow = true; scene.add(m); c.M.push(m); }
+      chainSims.set(key, c);
+    }
+    const { P, Q, M } = c, span = Math.hypot(b.x - a.x, b.y - a.y), seg = Math.max(CHAIN_LEN, span) / LINKS, h = Math.min(dt, 1 / 30);
+    tight = Math.max(tight, span / CHAIN_LEN);
+    for (let k = 1; k < LINKS; k++) { const p = P[k], q = Q[k], vx = (p[0] - q[0]) * 0.97, vy = (p[1] - q[1]) * 0.97; q[0] = p[0]; q[1] = p[1]; p[0] += vx; p[1] += vy - 30 * h * h; }
+    P[0][0] = a.x; P[0][1] = a.y; P[LINKS][0] = b.x; P[LINKS][1] = b.y;
+    for (let it = 0; it < 10; it++) {
+      for (let k = 0; k < LINKS; k++) {
+        const p = P[k], q = P[k + 1], dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy) || 1e-6, f = (d - seg) / d;
+        const wp = k === 0 ? 0 : k + 1 === LINKS ? 1 : 0.5, wq = 1 - wp;
+        p[0] += dx * f * wp; p[1] += dy * f * wp; q[0] -= dx * f * wq; q[1] -= dy * f * wq;
+      }
+      // links collide with the level: pushed out of solid blocks through the nearest face
+      for (let k = 1; k < LINKS; k++) {
+        const p = P[k];
+        for (const s of hard) {
+          if (p[0] <= s.x - 0.08 || p[0] >= s.x + s.w + 0.08 || p[1] <= s.y - 0.08 || p[1] >= s.y + s.h + 0.08) continue;
+          const l = p[0] - s.x + 0.08, r = s.x + s.w + 0.08 - p[0], d = p[1] - s.y + 0.08, u = s.y + s.h + 0.08 - p[1], m = Math.min(l, r, d, u);
+          if (m === u) p[1] = s.y + s.h + 0.08; else if (m === d) p[1] = s.y - 0.08; else if (m === l) p[0] = s.x - 0.08; else p[0] = s.x + s.w + 0.08;
+          Q[k][0] += (p[0] - Q[k][0]) * 0.3; // friction on contact
+        }
+      }
+    }
+    for (let k = 0; k < LINKS; k++) {
+      const p = P[k], q = P[k + 1], m = M[k];
+      m.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -0.12);
+      linkEuler.set(k % 2 ? Math.PI / 2 : 0, 0, Math.atan2(q[1] - p[1], q[0] - p[0])); m.quaternion.setFromEuler(linkEuler);
+      m.scale.set(Math.max(1.2, Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.2 * 1.1), 1, 1);
+    }
+  }
+  for (const [key, c] of chainSims) if (!live.has(key)) { c.M.forEach(m => scene.remove(m)); chainSims.delete(key); }
+  // a taut chain glows warm, so you can tell when you're holding your buddy back
+  linkMat.emissive.setRGB(Math.max(0, tight - 0.97) * 6, Math.max(0, tight - 0.97) * 2, 0);
 }
 // ping: "over here!" marker your teammates can see (Q / ping button)
 const pingMarks = [];
@@ -778,10 +865,14 @@ function fixedStep() {
   if (warp) { fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 2.5); Object.assign(body, { x: warp[0], y: warp[1] + 0.05 }); camX = body.x; camY = body.y; fx.ring(body.x + body.w / 2, body.y + 0.8, 0xc070ff, 3); fx.sparkle(body.x + body.w / 2, body.y + 0.8, 14, 0xd8a0ff); sfx('bonus'); }
   prevVy = body.vy; const prevVx = body.vx;
   const inp = readInput();
+  // chained: hold down on the ground to brace (you can't be dragged, your buddy hangs from you)
+  braced = CHAINED && body.grounded && (inp.down || keys.has('T_pound')) && !inp.jumpHeld;
+  if (braced) { inp.x = 0; squash = Math.min(squash, 0.88); }
   if (inp.fire) { if (blocks.throwFire(body.x + body.w / 2 + pc.facing * 0.5, body.y + body.h * 0.6, pc.facing)) { squash = 0.85; throwT = 0.18; } }
   blocks.preStep(body);
   pc.step(DT, inp, withHeads(solids.filter(s => !s.off)));
   blocks.afterStep(body, pc, prevVy);
+  chainStep();
   coopTick();
   if (blocks.boosted) { blocks.boosted = false; sfx('boost'); fx.ring(body.x + body.w / 2, body.y + 0.5, 0x5ef0ff, 2.4); camShake = 0.05; }
   if (mini.pending && power.type !== 'mini') setMini(false);
@@ -811,6 +902,7 @@ function fixedStep() {
   hurtCool -= DT;
   const hit = enemies.update(DT * FOE_TEMPO, body, { invincible: power.type === 'star' });
   if (body.grounded) stompChain = 0;
+  if (hit === 'stomp') stompPts += 200 * (stompChain + 1); /* combos are worth more */
   if (hit === 'stomp' && ++stompChain >= 2) { // bounce from foe to foe without landing: combo coins
     coinCount += stompChain - 1; sfx('coin', Math.pow(2, Math.min(12, stompChain * 2) / 12)); fx.sparkle(body.x + body.w / 2, body.y + 1, 10 + stompChain * 3, 0xffd23a);
     showBanner(`Combo x${stompChain}! +${stompChain - 1}`, 0xff8a1e);
@@ -1272,7 +1364,7 @@ function frame(now) {
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
   pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
-  updateBuddies(dt); net.send({ x: body.x + body.w / 2, y: body.y, vx: +body.vx.toFixed(2), vy: +body.vy.toFixed(2), f: pc.facing, gr: body.grounded, b: bub ? 1 : 0, g: atGoal ? 1 : 0, lev: coop ? coop.mask() : 0, gone: finished && !COOP });
+  updateBuddies(dt); chainRender(dt); net.send({ x: body.x + body.w / 2, y: body.y, vx: +body.vx.toFixed(2), vy: +body.vy.toFixed(2), f: pc.facing, gr: body.grounded, br: braced ? 1 : 0, b: bub ? 1 : 0, g: atGoal ? 1 : 0, lev: coop ? coop.mask() : 0, gone: finished && !COOP });
   if (coop) { let m = 0; for (const p of net.peers()) m |= p.lev; if (m) coop.applyMask(m); }
   const got = bub ? 0 : coins.update(dt, body, power.type === 'magnet');
   if (got) for (const i of coins.picked) net.event({ k: 'coin', i }); // teammates see the coin vanish and share the count
@@ -1292,17 +1384,21 @@ function frame(now) {
   if (dashLbl && dashLbl.textContent !== want) dashLbl.textContent = want;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const X0 = CHECKPOINTS[0][0], XG = LV.goal[0], prog = x => Math.round(THREE.MathUtils.clamp((x - X0) / (XG - X0), 0, 1) * 100);
-  const others = net.peers().map(p => `<i class="op" style="left:${prog(p.x)}%;background:${p.color}" title="${p.name}"></i>`).join('');
-  const hudHtml = `<div class="hb"><div class="hs lvl"><b>${COOP ? 'C' + (coopIdx + 1) : levelIdx + 1}</b><div class="nm"><span>${LV.name}</span><div class="prog"><u style="width:${prog(body.x)}%"></u>` +
-    (net.room() ? [] : CHECKPOINTS.slice(1)).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') + others + `<i class="me" style="left:${prog(body.x)}%"></i></div></div></div>` +
-    `<div class="hs coin"><i>${IC.coin}</i><span>${coinCount}</span><small>/${coins.total}</small></div>` +
-    `<div class="hs time${runT > PAR ? ' over' : ''}"><i>${IC.clock}</i><span>${fmt(runT)}</span><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
-    `<div class="hs gem">${blocks.gems.map(g => `<i class="${g.taken ? 'on' : g.old ? 'old' : ''}">${g.taken || g.old ? IC.sun : IC.sunOff}</i>`).join('')}</div>` +
-    (blocks.switchT > 0 ? `<div class="hs sw"><i>${IC.clock}</i><span>${Math.ceil(blocks.switchT)}</span></div>` : '') +
-    (net.count() || COOP ? `<div class="hs team">` + [{ name: net.name, color: net.color(), bub: !!bub, goal: atGoal, me: true }, ...net.peers()]
-      .map(p => `<i class="tm${p.bub ? ' bub' : ''}${p.goal ? ' goal' : ''}${p.me ? ' me' : ''}" style="--c:${p.color}" title="${p.name}"></i>`).join('') + (COOP ? `<span>${[atGoal, ...net.peers().map(p => p.goal)].filter(Boolean).length}/${net.count() + 1}</span><small>at flag</small>` : '') + '</div>' : '') + '</div>';
+  // HUD: status column top-left (team heads, sun coins, coins), score and clock top-right; outlined text, no boxes
+  const team = [{ name: net.name, color: '#' + pMat.color.clone().convertLinearToSRGB().getHexString(), bub: !!bub, goal: atGoal, me: true }, ...net.peers()];
+  const head = p => `<i class="hd${p.bub ? ' bub' : ''}${p.goal ? ' goal' : ''}${p.me ? ' me' : ''}" style="--c:${p.color}" title="${p.name}"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><rect class="e" x="13" y="8" width="2.6" height="5.5" rx="1"/><rect class="e" x="8.6" y="8" width="2.6" height="5.5" rx="1"/></svg></i>`;
+  const flagN = [atGoal, ...net.peers().map(p => p.goal)].filter(Boolean).length;
+  const score = String(Math.min(999999999, coinCount * 100 + stompPts + blocks.gemCount * 1000)).padStart(9, '0');
+  const hudHtml = `<div class="hl"><div class="hr1">${team.map(head).join('')}<span class="lv"><small>${COOP ? LV.tag : 'Level ' + (levelIdx + 1)}</small>${LV.name}</span>` +
+    (team.length > 1 && COOP ? `<span class="fl">${IC.flag}<b>${flagN}/${team.length}</b></span>` : '') + `</div>` +
+    `<div class="hr2">${blocks.gems.map(g => `<i class="sc${g.taken ? ' on' : g.old ? ' old' : ''}">${g.taken || g.old ? IC.sun : ''}</i>`).join('')}</div>` +
+    `<div class="hr3 coin">${IC.coin}<b>${String(coinCount).padStart(2, '0')}</b><small>/${coins.total}</small></div></div>` +
+    `<div class="hrt"><div class="score">${score}</div><div class="clk${runT > PAR ? ' over' : ''}">${IC.clock}<b>${fmt(runT)}</b><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
+    (blocks.switchT > 0 ? `<div class="sw">${IC.clock}<b>${Math.ceil(blocks.switchT)}</b></div>` : '') +
+    `<div class="prog"><u style="width:${prog(body.x)}%"></u>` + (net.room() ? [] : CHECKPOINTS.slice(1)).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') +
+    net.peers().map(p => `<i class="op" style="left:${prog(p.x)}%;background:${p.color}"></i>`).join('') + `<i class="me" style="left:${prog(body.x)}%"></i></div></div>`;
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
-  coinPop = Math.max(0, coinPop - dt); const ce = hud.querySelector('.hs.coin');
+  coinPop = Math.max(0, coinPop - dt); const ce = hud.querySelector('.hr3.coin');
   if (ce) ce.style.transform = coinPop > 0 ? `scale(${1 + coinPop * 0.8})` : '';
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +

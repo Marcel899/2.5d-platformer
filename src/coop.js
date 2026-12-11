@@ -7,8 +7,8 @@
 //  smooth walls     can't be wall-jumped (marked nowall): to get up there, stand on a buddy's head
 import { THEMES } from './levels.js';
 
-function level(name, theme, hint, build) {
-  const L = { name, hint, theme: { ...THEMES[theme], key: theme }, solids: [[-12, -2, 2, 40, 'invisible']], movers: [], coins: [], enemies: [], boxes: [], spikes: [], fires: [], orbs: [],
+function level(name, theme, hint, build, chain = false) {
+  const L = { name, hint, chain, theme: { ...THEMES[theme], key: theme }, solids: [[-12, -2, 2, 40, 'invisible']], movers: [], coins: [], enemies: [], boxes: [], spikes: [], fires: [], orbs: [],
     portals: [], zones: [], rocks: [], gems: [], seq: [], checkpoints: [[0, 0]], goal: null,
     coop: { plates: [], levers: [], timers: [], doors: [], pads: [], pounds: [], signs: [] } };
   const C = L.coop;
@@ -29,12 +29,18 @@ function level(name, theme, hint, build) {
     spikes: (x, top, w) => L.spikes.push([x, top, w]),
     foe: (kind, x, top, a, b) => L.enemies.push([kind, x, top, a, b]),
     goal: (x, top) => { L.goal = [x, top]; },
+    crumble: (x, top, w = 2) => L.solids.push([x, top - 0.5, w, 0.5, 'crumble']),
+    mover: (x, top, w, axis, range, speed) => L.movers.push([x, top - 0.5, w, 0.5, axis, range, speed]),
     end: x => L.solids.push([x, -2, 2, 40, 'invisible']),
   };
   build(api);
+  // start on top of whatever floor is under x = 0
+  const floor = L.solids.filter(s => s[0] <= 0.4 && s[0] + s[2] >= 0.4 && s[4] !== 'invisible').reduce((m, s) => Math.max(m, s[1] + s[3]), 0);
+  L.checkpoints = [[0, floor]];
   return L;
 }
 
+export const CHAIN_LEN = 4.2; // chain reach between two linked players (centre to centre)
 export const COOP_LEVELS = [
   // 1: learn stacking, holding plates, and a timer button that strands one player until the other frees them
   level('Buddy Steps', 'meadow', 'Stand on each other, hold plates, free your buddy', b => {
@@ -96,7 +102,40 @@ export const COOP_LEVELS = [
     b.ground(89, 14, 0); b.slab(99, 2, 2); b.slab(101.5, 4, 2); b.ground(103.5, 16, 6);
     b.coin([92, 1.4], [94, 1.4], [96, 1.4]); b.goal(113, 6); b.end(119.5);
   }),
-].map((L, i) => ({ ...L, id: 'coop' + i }));
+  // ---------------- Chained Mode: everyone is linked by a chain (CHAIN_LEN units). Hold ⬇ on the ground to brace.
+  // 5: learn the chain: haul your buddy up a ledge, lower them into a pit, catch each other on a crumbling bridge
+  level('Linked Up', 'meadow', 'You are chained together! Hold ⬇ to brace', b => {
+    b.ground(-10, 30, 0); b.row(3, 1.2, 5); b.sign(6, 3.8, 'Chained! Stay close, hold ⬇ / pound button to brace');
+    b.smooth(20, 20, 4.4); b.sign(14, 6.6, 'Climb your buddy, then walk on to haul them up'); b.coin([22, 5.8], [24, 6.4], [26, 5.8]);
+    b.ground(40, 2.4, -0.2); b.lever('l1', 41.2, -0.2); b.gem(41.2, 2.4); b.sign(41.2, 8.6, 'Brace and lower your buddy to the lever');
+    b.smooth(42.4, 14, 4.4); b.door(52, 4.4, 0.8, 4.2, { any: ['l1'], latch: true }); b.row(44, 5.8, 5);
+    b.sign(62, 8.6, 'Crumbling bridge: if one falls, the other holds on!');
+    b.crumble(57, 4.4); b.crumble(60.6, 4.4); b.crumble(64.2, 4.4); b.crumble(67.8, 4.4);
+    b.coin([58, 5.8], [61.6, 5.8], [65.2, 5.8], [68.8, 5.8]); b.gem(64.8, 8.4);
+    b.ground(71.5, 22, 4.4); b.gem(80, 6.6); b.goal(88, 4.4); b.end(93.5);
+  }, true),
+  // 6: timed haul: drop down for the timer button, get hauled out, then both sprint through before the gate shuts
+  level('Swing Shift', 'night', 'Pull your buddy out fast: the gate is timed', b => {
+    b.ground(-10, 24, 2); b.row(2, 3.2, 5);
+    b.slab(17, 3, 2.6); b.slab(22.5, 4.5, 2.2); b.slab(28, 3.2, 2.4); b.slab(33.5, 4.8, 2.2); b.coin([18.3, 4.4], [23.6, 5.9], [29.2, 4.6], [34.6, 6.2]);
+    b.sign(20, 7.6, 'Jump together: the chain only reaches so far');
+    b.smooth(38, 10, 4.8); b.ground(48, 2.4, 0.4); b.timer('t1', 48.4, 0.4, 9); b.gem(49.2, 3);
+    b.smooth(50.4, 12, 4.8); b.door(57, 4.8, 0.8, 4.2, { any: ['t1'] }); b.sign(49.2, 8.8, 'Button opens the gate for 9 s: haul and run!');
+    b.mover(66, 4.8, 3.2, 'x', 2.6, 1.1); b.sign(68, 8.4, 'Ride together'); b.row(63, 6.4, 6); b.gem(68, 9);
+    b.ground(73, 22, 4.8); b.foe('walker', 82, 4.8, 75, 90); b.goal(90, 4.8); b.end(95.5);
+  }, true),
+  // 7: levers on both sides of a wall, a weight plate, and a crumbling bridge over lava
+  level('Lava Lift', 'lava', 'Pull both levers within 3 seconds, the chain goes over the wall', b => {
+    b.ground(-10, 24, 0); b.row(2, 1.2, 4);
+    b.lever('a', 11.8, 0, 3); b.smooth(13, 1, 3); b.lever('b', 15.2, 0, 3); b.sign(13.5, 5.6, 'One on each side: pull both levers within 3 s');
+    b.door(19, 0, 0.8, 5, { all: ['a', 'b'], latch: true }); b.gem(16.2, 2.6);
+    b.ground(14, 14, 0); b.plate('w1', 22, 0, 2, 2.6); b.door(26.6, 0, 0.8, 5, { all: ['w1'], latch: true }); b.sign(23.3, 3.6, 'Both of you on the plate');
+    b.ground(28, 4, 1.2); b.crumble(33.6, 2); b.crumble(37.4, 2.6); b.crumble(41.2, 2); b.crumble(45, 2.6); b.coin([34.6, 3.4], [38.4, 4], [42.2, 3.4], [46, 4]);
+    b.ground(48.5, 6, 2.6); b.smooth(54.5, 9, 6.8); b.sign(52, 5.8, 'Climb your buddy and haul them up'); b.gem(58, 9.2);
+    b.ground(63.5, 4, 3.4); b.crumble(69, 3.4); b.crumble(72.6, 4); b.ground(76, 18, 4); b.row(77, 5.4, 6);
+    b.goal(90, 4); b.end(95);
+  }, true),
+].map((L, i, all) => ({ ...L, id: 'coop' + i, tag: L.chain ? 'Chained ' + (all.filter(x => x.chain).indexOf(L) + 1) : 'Team ' + (all.filter(x => !x.chain).indexOf(L) + 1) }));
 
 // ---------------------------------------------------------------- runtime
 const LINK = [0xffc21a, 0x4fd0ff, 0xff5a9a, 0x7aef5a, 0xc07aff, 0xff8a3a];
