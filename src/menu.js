@@ -57,8 +57,10 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
 ;  const best = i => parseFloat(localStorage.getItem('best_' + i)) || 0;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   // in a room the whole team follows whoever picks a level
-  const go = i => { if (hooks.net?.room()) hooks.net.event({ k: 'go', level: i + 1 }); location.search = '?level=' + (i + 1); };
-  const goCoop = n => { if (hooks.net?.room()) hooks.net.event({ k: 'go', coop: n }); location.search = '?coop=' + n; };
+  // in a room the host decides: their pick takes everyone along, a guest's pick is just for them
+  const lead = () => hooks.net?.room() && hooks.net.isHost();
+  const go = i => { if (lead()) hooks.net.event({ k: 'go', level: i + 1 }); location.search = '?level=' + (i + 1); };
+  const goCoop = n => { if (lead()) hooks.net.event({ k: 'go', coop: n }); location.search = '?coop=' + n; };
   root.addEventListener('click', e => {
     const b = e.target.closest('.lc'); if (b) go(+b.dataset.i);
     if (e.target.closest('.play')) go(sel);
@@ -137,7 +139,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function renderOnline() {
     const net = hooks.net, st = net?.status() || 'offline', room = net?.room(), ppl = net?.everyone() || [], coop = hooks.coop || [];
-    const where = lv => lv >= 1000 ? 'playing ' + esc(coop[lv - 1000]?.name || '') : lv >= 0 ? 'playing level ' + (lv + 1) : 'in the menu';
+    const where = lv => lv >= 1000 ? 'playing ' + (coop[lv - 1000]?.name || '') : lv >= 0 ? 'playing level ' + (lv + 1) : 'in the menu';
     const name = `<label class="nm">Your name <input class="oname" maxlength="16" value="${esc(net.name)}" autocomplete="off"></label>
       <div class="ocol-pick"><b>Your colour</b>${net.colors.map(c => `<button class="sw${c === net.color() ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div>`;
     const err = net.note() && st !== 'online' ? `<p class="oerr">${esc(net.note())}</p>` : '';
@@ -152,27 +154,41 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
       <p class="hint">Up to 4 players · iPads, phones and computers · needs internet</p>
       <div class="btns"><button class="btn blue oback">Back</button></div></div>`;
     else {
-      const ok = st === 'online', slots = Math.max(0, 3 - ppl.length);
-      const stat = !ok ? `<span class="dot wait"></span>${esc(net.note() || 'Connecting…')}`
-        : room.host ? `<span class="dot"></span>${ppl.length ? 'Room open · you are the host' : 'Room open · waiting for friends'}`
-        : `<span class="dot"></span>Connected${net.viaRelay?.() ? ' · relay' : net.rtt() ? ' · ' + net.rtt() + ' ms' : ''}`;
+      const ok = st === 'online', slots = Math.max(0, 3 - ppl.length), host = room.host;
+      const hostP = ppl.find(p => net.isHostId(p.id)), hostName = host ? '' : esc(hostP?.name || 'the host');
       const list = (ch) => coop.map((L, i) => L.chain === ch ? `<button class="btn ${ch ? 'chain' : ['green', 'blue', 'purple', 'red'][i % 4]} oc-go" data-n="${i + 1}"${ok ? '' : ' disabled'}><b>${L.tag.split(' ')[1]}</b><span>${esc(L.name)}</span>${localStorage.getItem('best_coop' + i) ? '<i>★</i>' : ''}</button>` : '').join('');
-      html = `<div class="card oc in"><h1 class="tab">${room.quick ? 'Public room' : 'Your room'}</h1><div class="ogrid"><div class="ocol">
-        <div class="ocode-big"><small>${room.quick ? 'Public room' : 'Friends join with this code'}</small><b>${room.code}</b>${room.quick ? '' : `<button class="btn yellow oshare">${GL.link}<span>Send invite link</span></button>`}</div>
-        <p class="ostat ${ok ? 'ok' : ''}">${stat}</p>
-        <b class="osub">Players <small>${ppl.length + 1} / 4</small></b>
-        <div class="ppl"><div class="pp me"><i style="background:${net.color()}"></i><b>${esc(net.name)}</b><em>you${room.host ? ' · host' : ''}</em></div>${ppl.map(p => `<div class="pp"><i style="background:${p.color}"></i><b>${esc(p.name)}</b><em>${where(p.lv)}</em></div>`).join('')}${'<div class="pp empty"><i></i><b>Free spot</b></div>'.repeat(slots)}</div>
-        ${name}</div>
-        <div class="ocol"><b class="osub">Pick what to play</b><p class="hint l">Anyone can pick. Everybody in the room jumps in together.</p>
+      // right side: the host starts the game; guests wait (or hop into the game the host is already playing)
+      const hostLv = hostP && hostP.lv >= 0 ? hostP.lv : null;
+      const side = host ? `<div class="ostep"><span>1</span><b>Invite</b><small>Friends type the code on the left (or tap the invite link)</small></div>
+        <div class="ostep${ppl.length ? ' on' : ''}"><span>2</span><b>Start the game</b><small>${ppl.length ? 'Everyone\'s here? Pick a game: they all join you.' : 'You can start now, friends can still join later.'}</small></div>
         <b class="osub s">Team levels <small>switches and doors that need everyone</small></b><div class="clist">${list(false)}</div>
         <b class="osub s">Chained Mode <small>tied together · hold ⬇ to brace</small></b><div class="clist">${list(true)}</div>
-        <button class="btn green oplay"${ok ? '' : ' disabled'}>${GL.grid}<span>Normal levels together</span></button>
-        <p class="hint l">Fall and you become a bubble: a teammate touches it to bring you back.</p></div></div>
+        <button class="btn green oplay"${ok ? '' : ' disabled'}>${GL.grid}<span>Normal levels together</span></button>`
+      : !ok ? `<div class="owait"><div class="spin"></div><b>Connecting to the room…</b><small class="dyn-note"></small></div>`
+      : hostLv !== null ? `<div class="owait go"><b>${hostName} is playing</b><big>${hostLv >= 1000 ? esc(coop[hostLv - 1000]?.name || 'a team level') : 'Level ' + (hostLv + 1)}</big>
+          <button class="btn green ojoingame" data-lv="${hostLv}">${GL.play}<span>Join the game</span></button><small>Next time ${hostName} picks a level you'll come along automatically.</small></div>`
+      : `<div class="owait"><div class="dots"><i></i><i></i><i></i></div><b>Waiting for ${hostName} to start</b><small>The host picks the level. When they do, you jump in automatically.</small></div>`;
+      html = `<div class="card oc in"><h1 class="tab">${room.quick ? 'Public room' : host ? 'Your room' : hostName + '\'s room'}</h1><div class="ogrid"><div class="ocol">
+        <div class="ocode-big"><small>${room.quick ? 'Public room' : 'Room code'}</small><b>${room.code}</b>${room.quick ? '' : `<button class="btn yellow oshare">${GL.link}<span>Send invite link</span></button>`}</div>
+        <p class="ostat ${ok ? 'ok' : ''}"><span class="dot${ok ? '' : ' wait'}"></span><span class="dyn-stat"></span></p>
+        <b class="osub">Players <small>${ppl.length + 1} / 4</small></b>
+        <div class="ppl"><div class="pp me"><i style="background:${net.color()}"></i><b>${esc(net.name)}</b><em>you${host ? ' · host' : ''}</em></div>${ppl.map(p => `<div class="pp" data-id="${esc(p.id)}"><i style="background:${p.color}"></i><b>${esc(p.name)}${net.isHostId(p.id) ? ' <u>host</u>' : ''}</b><em></em></div>`).join('')}${'<div class="pp empty"><i></i><b>Free spot</b></div>'.repeat(slots)}</div>
+        ${name}</div>
+        <div class="ocol">${side}</div></div>
         <div class="btns"><button class="btn blue oback">Back</button><button class="btn red oleave">Leave room</button></div></div>`;
+      // live bits (ping, where everyone is) are written in place below, so the buttons never get rebuilt under a finger
+      dyn = () => {
+        const sEl = onl.querySelector('.dyn-stat'); if (!sEl) return;
+        const t = !ok ? (net.note() || 'Connecting…') : host ? (ppl.length ? 'Room open · you are the host' : 'Room open · waiting for friends') : 'Connected' + (net.viaRelay?.() ? ' · relay' : net.rtt() ? ' · ' + net.rtt() + ' ms' : '');
+        if (sEl.textContent !== t) sEl.textContent = t;
+        const nEl = onl.querySelector('.dyn-note'); if (nEl && nEl.textContent !== (net.note() || '')) nEl.textContent = net.note() || '';
+        for (const p of net.everyone()) { const e = onl.querySelector(`.pp[data-id="${CSS.escape(p.id)}"] em`); const w = where(p.lv); if (e && e.textContent !== w) e.textContent = w; }
+      };
     }
-    if (html !== lastOnl) { lastOnl = html; onl.innerHTML = html; } // only repaint when something changed (taps never land on a stale button)
+    if (html !== lastOnl) { lastOnl = html; onl.innerHTML = html; } // only repaint when the layout changed (taps never land on a stale button)
+    if (room) dyn(); else dyn = () => {};
   }
-  let lastOnl = '';
+  let lastOnl = '', dyn = () => {};
   const busy = () => onl.contains(document.activeElement) && document.activeElement.matches('input');
   hooks.net?.onChange(() => { if (!onl.hidden && !busy()) renderOnline(); });
   setInterval(() => { if (!onl.hidden && !busy()) renderOnline(); }, 1500);
@@ -184,6 +200,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     if (e.target.closest('.ohost') && !e.target.closest('.ojoin')) { hooks.net.host(); renderOnline(); }
     if (e.target.closest('.oquick')) { hooks.net.quick(); renderOnline(); }
     if (e.target.closest('.ojoin')) { const c = onl.querySelector('.ocode'); if (hooks.net.join(c.value)) renderOnline(); else { c.classList.add('bad'); c.focus(); } }
+    const jg = e.target.closest('.ojoingame'); if (jg) { const lv = +jg.dataset.lv; location.search = lv >= 1000 ? '?coop=' + (lv - 999) : '?level=' + (lv + 1); }
     if (e.target.closest('.oleave')) { hooks.net.leave(); renderOnline(); }
     const sw = e.target.closest('.ocol-pick .sw'); if (sw) { hooks.net.setColor(sw.dataset.c); lastOnl = ''; renderOnline(); }
     if (e.target.closest('.oshare')) {
@@ -225,6 +242,6 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   const base = api.isOpen; api.isOpen = () => base() || !home.hidden || !setp.hidden || !pause.hidden || !onl.hidden;
   // one soft click for every UI button
   document.addEventListener('pointerdown', e => { if (e.target.closest('.btn,.btns button,.tile,.lc,.tg,#menuBtn,#musicBtn,#menu .home,#menu .gear,#menu .close,#menu .play')) sfx('ui'); });
-  if (openAtStart) api.home();
+  if (openAtStart) { if (hooks.net?.room()) { renderOnline(); onl.hidden = false; } else api.home(); }
   return api;
 }

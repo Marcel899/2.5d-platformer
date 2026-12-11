@@ -103,8 +103,8 @@ export function createNet(level) {
   const inv = new URLSearchParams(location.search).get('join');
   if (inv && /^[A-Za-z]{4}$/.test(inv)) { room = { code: inv.toUpperCase(), host: false }; sessionStorage.setItem(ROOM_KEY, JSON.stringify(room)); }
   // your colour: picked in the Online panel (or random the first time) and sent with every update
-  let myColor = localStorage.getItem(COLOR_KEY), autoColor = !COLORS.includes(myColor);
-  if (autoColor) myColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+  let myColor = localStorage.getItem(COLOR_KEY), autoColor = !COLORS.includes(myColor) || localStorage.getItem(COLOR_KEY + '.auto') === '1';
+  if (!COLORS.includes(myColor)) { myColor = COLORS[Math.floor(Math.random() * COLORS.length)]; localStorage.setItem(COLOR_KEY, myColor); localStorage.setItem(COLOR_KEY + '.auto', '1'); } // keep it across levels
   const changed = () => listeners.forEach(f => { try { f(); } catch {} });
 
   function receive(m, from) {
@@ -120,7 +120,7 @@ export function createNet(level) {
     if (!p) { p = { id: m.id, x: m.x, y: m.y, buf: [] }; peers.set(m.id, p); }
     const col = COLORS.includes(m.c) ? m.c : p.color || hashColor(m.id); if (p.color !== col) { p.color = col; if (!isNew) changed(); }
     // two players with the same colour: whoever never picked one moves to a free colour
-    if (autoColor && col === myColor && m.id < myId) { const used = new Set([...peers.values()].map(q => q.color)); myColor = COLORS.find(c => !used.has(c)) || myColor; changed(); }
+    if (autoColor && col === myColor && m.id < myId) { const used = new Set([...peers.values()].map(q => q.color)); myColor = COLORS.find(c => !used.has(c)) || myColor; localStorage.setItem(COLOR_KEY, myColor); changed(); }
     const now = performance.now();
     if (p.lv !== m.lv) { p.x = m.x; p.y = m.y; p.buf = []; }
     // snapshots carry the sender's clock: arrival jitter is smoothed out by playing them back a few ms late
@@ -321,10 +321,11 @@ export function createNet(level) {
     note: () => note,
     room: () => room,
     isHost: () => !!room?.host,
+    isHostId: id => String(id).startsWith(PREFIX),
     id: () => myId,
     color: () => myColor,
     colors: COLORS,
-    setColor(c) { if (!COLORS.includes(c)) return; myColor = c; autoColor = false; localStorage.setItem(COLOR_KEY, c); changed(); },
+    setColor(c) { if (!COLORS.includes(c)) return; myColor = c; autoColor = false; localStorage.setItem(COLOR_KEY, c); localStorage.removeItem(COLOR_KEY + '.auto'); changed(); },
     host() {
       const A = 'ABCDEFGHJKMNPQRSTUVWXYZ';
       const code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');

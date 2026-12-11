@@ -47,7 +47,7 @@ const menu = initMenu(LEVELS, levelIdx, !PLAYING, { paintMusic: () => paintMusic
 // the whole room follows when someone picks a level for the team
 // the whole room follows when someone picks a level for the team; mid-level you're asked first
 net.onEvent(m => {
-  if (m.k !== 'go') return;
+  if (m.k !== 'go' || !net.isHostId(m.from)) return; // only the host leads the room
   const to = m.coop ? '?coop=' + m.coop : '?level=' + m.level;
   if (!PLAYING || finished || menu.isOpen()) { location.search = to; return; }
   const who = net.everyone().find(p => p.id === m.from)?.name || 'A teammate';
@@ -683,7 +683,8 @@ function teamClear(nb) {
   const next = coopIdx + 1 < COOP_LEVELS.length;
   el.innerHTML = `<div class="card"><h1 class="tab">Team clear!</h1><p class="tl">${LV.name}</p>
     <div class="tstats"><div>${IC.coin}<b>${coinCount}<small>/${coins.total}</small></b>team coins</div><div>${IC.clock}<b>${Math.floor(runT / 60)}:${String(Math.floor(runT % 60)).padStart(2, '0')}</b>${nb ? '<em>new best!</em>' : 'time'}</div><div>${IC.flag}<b>${deaths}</b>pops</div></div>
-    <div class="btns"><button class="btn blue tmenu">Menu</button><button class="btn green tagain">Again</button>${next ? '<button class="btn green tnext">Next level</button>' : ''}</div></div>`;
+    ${net.isHost() || !net.room() ? `<div class="btns"><button class="btn blue tmenu">Menu</button><button class="btn green tagain">Again</button>${next ? '<button class="btn green tnext">Next level</button>' : ''}</div>`
+      : `<p class="tl">Waiting for the host to pick what's next…</p><div class="btns"><button class="btn blue tmenu">Menu</button></div>`}</div>`;
   document.body.append(el);
   el.addEventListener('click', e => {
     const go = n => { net.event({ k: 'go', coop: n }); location.search = '?coop=' + n; }; // take the whole team along

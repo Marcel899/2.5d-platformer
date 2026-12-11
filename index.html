@@ -293,6 +293,16 @@ body.touchui #follow{bottom:auto;top:calc(70px + var(--safe-t))}
 #online .ocol-pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#online .ocol-pick b{margin-right:4px}
 #online .ocol-pick .sw{width:25px;height:25px;flex:none;border-radius:50%;border:3px solid var(--ink);padding:0;cursor:pointer;box-shadow:inset 0 -4px 0 #0003,inset 0 3px 0 #fff6;transition:transform .1s}
 #online .ocol-pick .sw.on{transform:scale(1.18);box-shadow:inset 0 -4px 0 #0003,0 0 0 3px #fff,0 0 0 6px var(--ink)}
+#online .ostep{text-align:left;display:grid;grid-template-columns:30px 1fr;column-gap:10px;align-items:center;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:6px 12px 6px 8px}
+#online .ostep span{grid-row:1/3;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#a8acc0;color:#fff;font-weight:700;border:2.5px solid var(--ink)}
+#online .ostep.on span,#online .ostep:first-child span{background:#3cc43a}#online .ostep b{font-size:17px}#online .ostep small{color:var(--muted);font-size:13px}
+#online .owait{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:#fff;border:3px solid var(--ink);border-radius:18px;padding:24px 18px;min-height:260px;box-shadow:inset 0 -4px 0 #e8dcc0}
+#online .owait b{font-size:22px}#online .owait small{color:var(--muted);font-size:14px;max-width:320px}#online .owait big{font-size:30px;font-weight:700;color:#2f7bf5}
+#online .owait .btn{font-size:22px;padding:10px 26px}
+#online .dots{display:flex;gap:8px}#online .dots i{width:16px;height:16px;border-radius:50%;background:#2f7bf5;border:2.5px solid var(--ink);animation:bob 1s ease-in-out infinite}#online .dots i:nth-child(2){animation-delay:.15s}#online .dots i:nth-child(3){animation-delay:.3s}
+@keyframes bob{0%,100%{transform:translateY(0)}40%{transform:translateY(-12px)}}
+#online .spin{width:40px;height:40px;border-radius:50%;border:5px solid #dfe6ff;border-top-color:#2f7bf5;animation:spin 1s linear infinite}
+#online .pp b u{text-decoration:none;font-size:12px;background:#ffc21a;border:2px solid var(--ink);border-radius:8px;padding:0 6px;margin-left:4px;vertical-align:2px}
 /* tall panels scroll instead of being cut off at the top on short screens */
 #online:not([hidden]),#settings:not([hidden]),#pause:not([hidden]){display:flex;padding:34px 10px 16px}#online>.card,#settings>.card,#pause>.card{margin:auto}
 #online .pp b{text-align:left}
