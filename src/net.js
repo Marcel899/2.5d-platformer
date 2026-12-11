@@ -11,7 +11,17 @@ const PREFIX = 'lanternrun-v1-';
 // the old page is gone), so each room has a few id slots: a host that reloads (every level change)
 // takes the next slot, and players knock on all of them.
 const SLOTS = 3, hostId = (code, k) => PREFIX + code + '-' + k;
-const SEND_MS = 33; // ~30 updates a second
+// cubic Hermite between two samples; tangents that disagree with the actual move (pushing into a wall,
+// a bounce) are trimmed so the curve never overshoots
+function herm(p0, p1, m0, m1, f) {
+  const d = p1 - p0, lim = Math.abs(d) * 3 + 0.2;
+  if (Math.abs(d) > 4) return f < 0.5 ? p0 : p1;
+  m0 = Math.max(-lim, Math.min(lim, m0)); m1 = Math.max(-lim, Math.min(lim, m1));
+  const f2 = f * f, f3 = f2 * f;
+  return (2 * f3 - 3 * f2 + 1) * p0 + (f3 - 2 * f2 + f) * m0 + (-2 * f3 + 3 * f2) * p1 + (f3 - f2) * m1;
+}
+const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SEND_MS = 25; // ~40 updates a second
 const MAX_PLAYERS = 4;
 const QUICK = ['QMAA', 'QMAB', 'QMAC', 'QMAD', 'QMAE', 'QMAF']; // public rooms for Quick Match (no server: first one with space wins)
 
@@ -122,13 +132,13 @@ export function createNet(level) {
     // two players with the same colour: whoever never picked one moves to a free colour
     if (autoColor && col === myColor && m.id < myId) { const used = new Set([...peers.values()].map(q => q.color)); myColor = COLORS.find(c => !used.has(c)) || myColor; localStorage.setItem(COLOR_KEY, myColor); changed(); }
     const now = performance.now();
-    if (p.lv !== m.lv) { p.x = m.x; p.y = m.y; p.buf = []; }
+    if (p.lv !== m.lv) { p.x = m.x; p.y = m.y; p.buf = []; p.pt = undefined; }
     // snapshots carry the sender's clock: arrival jitter is smoothed out by playing them back a few ms late
     const ts = typeof m.ts === 'number' ? m.ts : now;
     if (p.lastTs !== undefined && ts <= p.lastTs) return; // unordered channel: an older update arrived late, skip it
     p.lastTs = ts;
     const off = now - ts; // clock offset + travel time; the smallest seen is the best guess of the offset
-    p.off = p.off === undefined ? off : Math.min(off, p.off + 0.02 * 33); // let it creep up slowly if clocks drift
+    p.off = p.off === undefined ? off : Math.min(off, p.off + (now - (p.la ?? now)) * 0.02); p.la = now; // let it creep up slowly (per second, not per packet) if clocks drift
     const late = off - p.off; p.jit = p.jit === undefined ? late : p.jit * 0.95 + late * 0.05;
     (p.buf ||= []).push({ ts, x: m.x, y: m.y, vx: m.vx || 0, vy: m.vy || 0, gr: !!m.gr });
     if (p.buf.length > 30) p.buf.shift();
@@ -352,17 +362,25 @@ export function createNet(level) {
       const now = performance.now();
       for (const p of peers.values()) {
         const B = p.buf; if (!B || !B.length) continue;
-        const delay = Math.min(220, 45 + (p.jit || 0) * 2.5 + (sendMs() - 33));
-        const t = now - p.off - delay; // render time on the sender's clock
+        const delay = Math.min(220, sendMs() + 8 + (p.jit || 0) * 2);
+        // playback clock: runs at real speed and only drifts gently toward where it should be, so a
+        // change in the measured offset or jitter never makes the teammate jump or stall
+        const target = now - p.off - delay;
+        if (p.pt === undefined || Math.abs(target - p.pt) > 300) p.pt = target;
+        else { p.pt += dt * 1000; p.pt += THREE_clamp((target - p.pt) * Math.min(1, dt * 3), -dt * 150, dt * 150); }
+        const t = p.pt;
         while (B.length > 2 && B[1].ts <= t) B.shift();
         let ex, ey;
         const a = B[0], b = B[1];
-        if (b && t >= a.ts && t <= b.ts) { const f = (t - a.ts) / ((b.ts - a.ts) || 1); ex = a.x + (b.x - a.x) * f; ey = a.y + (b.y - a.y) * f; }
+        if (b && t >= a.ts && t <= b.ts) { // smooth curve through both snapshots using their velocities (no corners on jumps)
+          const T = (b.ts - a.ts) / 1000 || 0.001, f = (t - a.ts) / ((b.ts - a.ts) || 1);
+          ex = herm(a.x, b.x, a.vx * T, b.vx * T, f); ey = herm(a.y, b.y, a.gr ? 0 : a.vy * T, b.gr ? 0 : b.vy * T, f);
+        }
         else if (t < a.ts) { ex = a.x; ey = a.y; }
-        else { const l = B[B.length - 1], e = Math.min(0.1, (t - l.ts) / 1000); ex = l.x + l.vx * e; ey = l.y + (l.gr ? 0 : l.vy * e); } // ran out: guess ahead briefly
+        else { const l = B[B.length - 1], e = Math.min(0.12, (t - l.ts) / 1000); ex = l.x + l.vx * e; ey = l.y + (l.gr ? 0 : l.vy * e - 15 * e * e); } // ran out: guess ahead briefly
         const px = p.x, py = p.y;
         if (Math.abs(ex - p.x) > 4 || Math.abs(ey - p.y) > 4) { p.x = ex; p.y = ey; } // teleports (respawn, portal)
-        else { const k = Math.min(1, dt * 45); p.x += (ex - p.x) * k; p.y += (ey - p.y) * k; }
+        else { const k = Math.min(1, dt * 40); p.x += (ex - p.x) * k; p.y += (ey - p.y) * k; }
         p.dx = p.x - px; p.dy = p.y - py;
       }
     },
