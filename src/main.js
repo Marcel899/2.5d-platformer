@@ -78,8 +78,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 const LOWQ = settings.quality === 'low';
 renderer.setPixelRatio(LOWQ ? 1 : Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = !LOWQ;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = IOS ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // soft PCF costs a lot of fill on iPad GPUs
 renderer.outputEncoding = THREE.sRGBEncoding;
+let flagTick = 0, shadowHalf = false, shadowN = 0; // frame-skipping counters (see autoRes)
 document.body.prepend(renderer.domElement);
 // if the GPU drops our textures (memory pressure on iPads), reload once instead of showing a blank world
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!sessionStorage.getItem('lanternrun.glreload')) { sessionStorage.setItem('lanternrun.glreload', '1'); setTimeout(() => location.reload(), 300); } });
@@ -1335,10 +1336,12 @@ function mateArrows() {
 // keep it smooth: if frames drop (busy iPad), draw at a slightly lower resolution; raise it again when there's headroom
 let resK = renderer.getPixelRatio(), resMax = resK, frameAvg = 1 / 60, resT = 0;
 function autoRes(dt) {
+  if (shadowHalf) renderer.shadowMap.needsUpdate = (++shadowN & 1) === 0;
   if (document.hidden || menu.isOpen()) return;
   frameAvg += (dt - frameAvg) * 0.05; resT += dt;
   if (resT < 2) return;
   if (frameAvg > 1 / 48 && resK > 0.7) { resK = Math.max(0.7, resK - 0.15); renderer.setPixelRatio(resK); resT = 0; }
+  else if (frameAvg > 1 / 48 && !shadowHalf && renderer.shadowMap.enabled) { shadowHalf = true; renderer.shadowMap.autoUpdate = false; resT = 0; } // still slow at the lowest resolution: redraw shadows every other frame
   else if (frameAvg < 1 / 57 && resK < resMax && resT > 6) { resK = Math.min(resMax, resK + 0.1); renderer.setPixelRatio(resK); resT = 0; }
   else if (resT > 6) resT = 2;
 }
@@ -1351,7 +1354,7 @@ function frame(now) {
   { // goal flag ripples, star spins, ring pulses
     const fl = goal.userData.flag, fp = fl.geometry.attributes.position, fb = fl.geometry.userData.base, tt = now / 1000;
     for (let i = 0; i < fp.count; i++) { const fx0 = fb[i * 3]; fp.array[i * 3 + 2] = Math.sin(fx0 * 3.2 - tt * 6) * 0.12 * fx0; fp.array[i * 3 + 1] = fb[i * 3 + 1] - Math.sin(fx0 * 2 - tt * 4) * 0.04 * fx0; }
-    fp.needsUpdate = true; fl.geometry.computeVertexNormals();
+    fp.needsUpdate = true; if (++flagTick % 3 === 0) fl.geometry.computeVertexNormals();
     goal.userData.star.rotation.y = tt * 2; goal.userData.ring.scale.setScalar(1 + Math.sin(tt * 3) * 0.08);
     if (Math.random() < dt * 3) fx.sparkle(LV.goal[0] + (Math.random() - 0.5) * 1.5, LV.goal[1] + 0.5 + Math.random() * 4, 1, 0xffe066);
   }

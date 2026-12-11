@@ -150,7 +150,9 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
     const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 30px Fredoka, sans-serif';
     c.width = Math.ceil(x.measureText(text).width) + 40; c.height = 52;
     const y = c.getContext('2d'); y.font = '700 30px Fredoka, sans-serif'; y.textAlign = 'center'; y.textBaseline = 'middle';
-    y.fillStyle = '#0e1d52cc'; y.beginPath(); y.roundRect(2, 2, c.width - 4, c.height - 4, 22); y.fill();
+    y.fillStyle = '#0e1d52cc'; y.beginPath();
+    { const w = c.width - 4, h = c.height - 4, r = 22; y.moveTo(2 + r, 2); y.arcTo(2 + w, 2, 2 + w, 2 + h, r); y.arcTo(2 + w, 2 + h, 2, 2 + h, r); y.arcTo(2, 2 + h, 2, 2, r); y.arcTo(2, 2, 2 + w, 2, r); } // no roundRect on older iPads
+    y.fill();
     y.fillStyle = col; y.fillText(text, c.width / 2, c.height / 2 + 1);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(c.width / 52 * 0.7, 0.7, 1); return s;
@@ -187,9 +189,15 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
     body.position.set(d.w / 2, d.h / 2, 0); g.add(body);
     for (let y = 0.5; y < d.h; y += 1.1) { const s = new THREE.Mesh(new THREE.BoxGeometry(d.w + 0.04, 0.22, 1.64), new THREE.MeshBasicMaterial({ color: d.col })); s.position.set(d.w / 2, y, 0); g.add(s); }
     g.position.set(d.x, d.y, 0); scene.add(g);
+    // one lamp per switch the door needs, set into its face: each lights up as that switch is pressed
+    const ids = [...d.all, ...d.any];
+    const lamps = ids.map((id, i) => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: 0x5a6080 }));
+      m.position.set(d.w / 2, d.h - 0.35 - i * 0.4, 0.82); g.add(m); return { id, m };
+    });
     const solid = { x: d.x, y: d.y, w: d.w, h: d.h, custom: true, nowall: !!d.smooth, door: true };
     solids.push(solid);
-    return { ...d, g, solid, k: 0, open: false };
+    return { ...d, g, solid, lamps, k: 0, open: false };
   });
   const pounds = C.pounds.map(p => {
     const g = new THREE.Group();
@@ -256,6 +264,7 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
         d.k += (k - d.k) * Math.min(1, dt * 8);
         d.g.position.y = d.y + d.k * (d.h + 0.2);
         d.g.scale.y = 1 - d.k * 0.85;
+        for (const l of d.lamps) l.m.material.color.setHex(want || active(l.id) ? d.col : 0x5a6080);
       }
       for (const p of pads) { p.squish = Math.max(0, p.squish - dt); p.g.scale.y = 1 - p.squish * 1.5; p.arrow.position.y = 0.9 + Math.sin(performance.now() / 200) * 0.12; }
       // launches: anyone standing on a pad linked to the pounded plate flies

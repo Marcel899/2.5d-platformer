@@ -132,6 +132,8 @@ function generate(n, style, plan) {
     if (ice) sec.push('ice');
     solids.push(sec);
   };
+  const usedV = {};
+  const vari = (kind, nv) => { const u = usedV[kind] || (usedV[kind] = []); let v = Math.floor(r() * nv); for (let t = 0; t < nv && u.includes(v); t++) v = (v + 1) % nv; u.push(v); return v; };
   const arc = (x0, x1, y, h = 1.6) => { // coins tracing a jump between two points
     coins.push([x0 + (x1 - x0) * 0.25, y + h], [x0 + (x1 - x0) * 0.5, y + h + 0.7], [x0 + (x1 - x0) * 0.75, y + h]);
   };
@@ -158,8 +160,15 @@ function generate(n, style, plan) {
     },
     // one long moving platform carries you across a wide pit; later a second, vertical one joins in
     mover(d) {
-      const span = 11 + d * 8, spd = 0.9 + d * 0.7;
-      if (d > 0.55 && r() < 0.6) {
+      const span = 11 + d * 8 + r() * 3, spd = (0.9 + d * 0.7) * pick(0.85, 1.15), v = vari('mover', 3);
+      if (v === 2) { // two short ferries with a stone post between them, the second one faster
+        const s1 = 7.5 + d * 2 + r() * 2, s2 = 7.5 + d * 3 + r() * 2;
+        movers.push([x + s1 / 2 - 1.4, top - 0.4, 2.8, 0.6, 'x', s1 / 2 - 2, spd]);
+        x += s1; solids.push([x, -2, 1.8, top + 3, 'stone']); coins.push([x + 0.9, top + 2.4]); x += 1.8; top += 1;
+        movers.push([x + s2 / 2 - 1.3, top - 0.4, 2.6, 0.6, 'x', s2 / 2 - 2, spd * 1.25]);
+        coins.push([x + s2 / 2, top + 1.8]);
+        x += s2;
+      } else if (v === 1 && d > 0.4) {
         const half = span / 2;
         movers.push([x + half / 2 - 1.4, top - 0.4, 2.8, 0.6, 'x', half / 2 - 1.6, spd]);
         movers.push([x + half + 1.2, top + 1.2, 2.6, 0.6, 'y', 1.6 + d, spd * 1.1]);
@@ -176,27 +185,30 @@ function generate(n, style, plan) {
     crumble(d) {
       const count = 3 + Math.round(r() * (1 + d)), pw = Math.max(1.3, 2.2 - d * 0.7), step = pw + 3.3 + d * 0.8; // gaps wide enough that no plank can be skipped
       const shake = Math.max(0.38, 0.6 - d * 0.2); // always long enough to react
+      const v = vari('crumble', 4), lo = isl ? -0.8 : 0.4;
       for (let i = 0; i < count; i++) {
-        const py = top + 0.2 + Math.sin(i * 1.3 + n) * (0.4 + d * 0.8);
-        solids.push([x + 1.4 + i * step, py, pw, 0.6, 'crumble', shake]);
+        const py = Math.max(lo, v === 0 ? top + 0.2 + Math.sin(i * 1.3 + n) * (0.4 + d * 0.8)
+          : v === 1 ? top + 0.2 + i * 0.7 : v === 2 ? top + 0.2 - i * 0.6 : top + 0.2 + (i % 2 ? 1.1 : -0.3));
+        solids.push([x + 1.4 + i * step, py, pw * pick(0.85, 1.2), 0.6, 'crumble', shake]);
         if (i % 2) coins.push([x + 1.4 + i * step + pw / 2, py + 1.8]);
       }
       x += 1.4 + count * step + 0.6;
+      if (v === 1) top = Math.min(Math.max(5, top), Math.round(top + (count - 1) * 0.7 - 0.5));
     },
     // blink tiles on a beat over a pit, climbing or dropping
     blink(d) {
-      const count = 3 + Math.round(r() * (1 + d)), dir = r() < 0.5 ? 1 : -1, bs = 5.3; // 2-wide tiles, 3.3 gaps
+      const count = 3 + Math.round(r() * (1 + d)), dir = r() < 0.5 ? 1 : -1, bs = 5.3, zig = vari('blink', 2) === 1; // 2-wide tiles, 3.3 gaps
       let py = top + 0.3;
       for (let i = 0; i < count; i++) {
         solids.push([x + 1.3 + i * bs, py, 2, 0.7, 'blink', i % 2]);
         if (i % 2) coins.push([x + 2.3 + i * bs, py + 1.8]);
-        py = Math.max(isl ? -0.5 : 0.3, py + dir * 0.7);
+        py = Math.max(isl ? -0.5 : 0.3, zig ? top + 0.3 + (i % 2 ? 0 : 1.2) : py + dir * 0.7);
       }
       x += 1.3 + count * bs - 3.3 + 3.3; top = Math.max(isl ? -1 : 0, Math.min(Math.max(5, top), Math.round(py)));
     },
     // wall-jump shaft: a hanging wall and a tall pillar face each other; the only way on is up
     chimney(d) {
-      const H = pick(5.5, 7 + d * 3), gapW = pick(2.4, 2.9);
+      const H = pick(5.5, Math.min(7.6, 6.6 + d * 2)), gapW = pick(2.4, 2.9); // taller shafts are beyond a reliable climb
       ground(x, 4, top); // run-up floor
       const lx = x + 4, rx = lx + 1.2 + gapW;
       ground(lx, rx - lx, top);                                   // shaft floor
@@ -224,8 +236,19 @@ function generate(n, style, plan) {
     },
     // a floor of spikes with small pads to hop across: land on the pads, never on the floor
     spikes(d) {
-      const L = 8 + d * 6;
+      const L = 8 + d * 6 + r() * 3, v = vari('spikes', 3);
       ground(x, L + 4, top);
+      if (v === 1) { // a raft slides back and forth over the spike bed
+        spikes.push([x + 2, top, L]);
+        movers.push([x + 2 + L / 2 - 1.3, top + 0.9, 2.6, 0.5, 'x', L / 2 - 1.6, 1 + d * 0.6]);
+        for (let i = 1; i < 4; i++) coins.push([x + 2 + L * i / 4, top + 2.6]);
+        x += L + 4 + 2.5 + r(); return;
+      }
+      if (v === 2) { // short spike strips in a row: hop, land, hop
+        let sx = x + 2;
+        while (sx < x + L) { const sw = 1.3 + r() * (0.6 + d * 0.8); spikes.push([sx, top, sw]); coins.push([sx + sw / 2, top + 2]); sx += sw + 1.8 + r() * 1.4; }
+        x += L + 4 + 2.5 + r(); return;
+      }
       spikes.push([x + 2, top, L]);
       // few pads, set high: big hops between them, no easy stepping stones in the middle
       const pads = Math.max(2, Math.round(L / 5.5));
@@ -239,9 +262,9 @@ function generate(n, style, plan) {
     },
     // flame jets in a row, staggered: read the rhythm and run through the openings
     fire(d) {
-      const count = 3 + Math.round(d * 2), L = count * 3.4 + 4;
+      const count = 3 + Math.round(d * 2 + r()), sp = pick(3, 3.9), L = count * sp + 4, v = vari('fire', 3);
       ground(x, L, top);
-      for (let i = 0; i < count; i++) fires.push([x + 3 + i * 3.4, top, i * (0.55 - d * 0.15)]);
+      for (let i = 0; i < count; i++) fires.push([x + 3 + i * sp, top, v === 0 ? i * (0.55 - d * 0.15) : v === 1 ? (i % 2) * 0.8 : (count - i) * 0.4]);
       coins.push([x + L / 2, top + 4]);
       x += L + 2.8 + r() * d * 2;
     },
@@ -408,10 +431,11 @@ function generate(n, style, plan) {
     },
     // sky gap: a wide chasm crossed on floating islands; some bob, some drop away under your feet
     islands(d) {
-      const n = 3 + Math.round(r() + d * 1.5); let iy = top;
+      const n = 3 + Math.round(r() + d * 1.5), v = vari('islands', 4); let iy = top;
       for (let i = 0; i < n; i++) {
         const gap = 2.6 + r() * (1 + d * 1.3), w = Math.max(2.2, 4.2 - d * 1.4 + r() * 1.5);
-        const ny = Math.max(isl ? -1 : 0.5, Math.min(Math.max(5, top + 2), iy + [-1, 0, 1, 1.5][Math.floor(r() * 4)]));
+        const step = v === 0 ? [-1, 0, 1, 1.5][Math.floor(r() * 4)] : v === 1 ? 1 : v === 2 ? (i < n / 2 ? -1.2 : 1.2) : (i % 2 ? -1.4 : 1.4);
+        const ny = Math.max(isl ? -1 : 0.5, Math.min(Math.max(5, top + 2), iy + step));
         arc(x, x + gap, Math.max(iy, ny)); x += gap;
         const roll = i === n - 1 ? 0 : r();
         if (roll > 0.72 && d > 0.3) movers.push([x, ny - 0.6, w, 0.6, 'y', 0.8 + d * 0.6, 0.7 + d * 0.5]);            // bobbing island
@@ -424,11 +448,60 @@ function generate(n, style, plan) {
     },
     // rockfall: a passage under an overhang where rocks shake loose and drop as you pass; keep moving
     rockfall(d) {
-      const L = 14 + Math.round(d * 6), cy = top + 6.4;
+      const L = 14 + Math.round(d * 6 + r() * 5), cy = top + pick(5.2, 7), v = vari('rockfall', 4);
+      if (v === 2) { // broken bridge: a gap in the middle of the passage, rocks dropping on both banks
+        const a = Math.round(L * pick(0.35, 0.55)), gap = 2.6 + r() * (0.6 + d);
+        ground(x, a, top); ground(x + a + gap, L - a, top);
+        solids.push([x + 1, cy, a - 1.5, 1.4, 'stone'], [x + a + gap + 0.5, cy, L - a - 1.5, 1.4, 'stone']);
+        for (const [s0, s1] of [[x + 2.5, x + a - 1.2], [x + a + gap + 2, x + L + gap - 2]]) for (let rx = s0; rx < s1; rx += 2.4 + r() * 1.8) rocks.push([rx, cy, top]);
+        arc(x + a, x + a + gap, top);
+        x += L + gap; return;
+      }
       ground(x, L, top);
+      if (v === 3) { // low hall then a tall one: the low rocks land fast, the high ones take a while
+        const m = x + L * pick(0.4, 0.6), lowY = top + 4.4;
+        solids.push([x + 1, lowY, m - x - 1, 1.4, 'stone'], [m, cy + 0.8, x + L - 1 - m, 1.4, 'stone']);
+        for (let rx = x + 3; rx < m - 1; rx += 2.2 + r() * 1.5) rocks.push([rx, lowY, top]);
+        for (let rx = m + 1.5; rx < x + L - 2.5; rx += 2.8 + r() * 1.5) { rocks.push([rx, cy + 0.8, top]); coins.push([rx + 1.3, top + 1.3]); }
+        x += L; return;
+      }
       solids.push([x + 1, cy, L - 2, 1.4, 'stone']);
-      for (let rx = x + 3.5; rx < x + L - 2.5; rx += 3.3 - d * 0.6 + r() * 0.8) { rocks.push([rx, cy, top]); coins.push([rx, top + 1.3]); }
+      if (v === 1) { // rocks hang in clusters; the coins mark the safe pockets between them
+        let rx = x + 3.2 + r();
+        while (rx < x + L - 3) {
+          const c = 2 + (r() < 0.4 ? 1 : 0);
+          for (let i = 0; i < c && rx + i * 0.9 < x + L - 2; i++) rocks.push([rx + i * 0.9, cy, top]);
+          coins.push([rx + c * 0.9 + 1.2, top + 1.3]);
+          rx += c * 0.9 + 3.2 + r() * 2;
+        }
+      } else {
+        for (let rx = x + 3 + r() * 1.5; rx < x + L - 2.5; rx += 2.2 + r() * (2.4 - d)) { rocks.push([rx, cy, top]); if (r() < 0.6) coins.push([rx, top + 1.3]); }
+        const g = FOES[style.foes]?.ground; if (g && r() < 0.5) enemies.push([g[Math.floor(r() * g.length)], x + L * 0.6, top, x + 2, x + L - 2]);
+      }
       x += L;
+    },
+    // descent: hop down a stair of floating ledges to lower ground (crows on the way in later worlds)
+    descent(d) {
+      const steps = 3 + Math.round(r() * 2), drop = Math.min(top - (isl ? -1 : 0.5), steps * 1.3);
+      const per = drop / steps;
+      for (let i = 1; i <= steps; i++) {
+        const gap = 2.4 + r() * (1 + d), w = 2.6 + r() * 1.6, ny = top - per * i;
+        arc(x, x + gap, top - per * (i - 1)); x += gap;
+        solids.push([x, ny - 0.6, w, 0.6, i % 2 && r() < 0.4 + d * 0.3 ? 'crumble' : 'oneway', 0.6]);
+        x += w;
+      }
+      const a = FOES[style.foes]?.air; if (a && d > 0.4) enemies.push([a[0], x - 4, top + 1.5, x - 10, x]);
+      top = Math.round((top - drop) * 2) / 2; x += 2 + r() * 1.5;
+    },
+    // spring chain: bounce pads on little posts over a run of pits
+    springs(d) {
+      const c = 2 + Math.round(r() + d);
+      for (let i = 0; i < c; i++) {
+        ground(x, 2.6, top); solids.push([x + 0.6, top, 1.3, 0.45, 'spring']);
+        const gap = 4 + r() * (1 + d * 1.5);
+        coins.push([x + 2.6 + gap * 0.3, top + 5.5], [x + 2.6 + gap * 0.6, top + 6.2]);
+        x += 2.6 + gap; top = Math.max(isl ? -1 : 0.5, Math.min(Math.max(5, top), top + [-1, 0, 1, 2][Math.floor(r() * 4)]));
+      }
     },
     // ---- Haunted pieces
     // ghost gallery: a long low-ceilinged hall; chandeliers drop from the ceiling while ghosts drift after you
@@ -482,9 +555,13 @@ function generate(n, style, plan) {
   ground(x, 20, 0); x += 20; coins.push([5, 1.2]);
   // each level follows its own hand-written script of set-pieces (see PLANS): no two levels share a structure
   const script = plan.script.map(k => isl && ['chimney', 'climb', 'cave', 'tunnelMini', 'iceVault'].includes(k) ? 'pillars' : k);
-  // every level keeps the classic beats: a gap crossed on floating islands, and (most levels) falling rocks
-  if (!script.includes('islands')) script.splice(1 + Math.floor(r() * Math.max(1, script.length / 2)), 0, 'islands');
-  if (!script.includes('rockfall') && !script.includes('hauntHall') && (n % 3 !== 1 || style.foes === 'cave')) script.splice(Math.floor(script.length * (0.55 + r() * 0.35)), 0, 'rockfall');
+  // plus one wildcard beat drawn at random, so no two levels share the same extras
+  const pool = ['islands', 'rockfall', 'descent', 'springs', 'islands', 'descent'].filter(k => !script.includes(k) && !(isl && k === 'rockfall'));
+  if (pool.length && r() < 0.85) {
+    const at = 1 + Math.floor(r() * (script.length - 1));
+    const w = pool[Math.floor(r() * pool.length)];
+    if (script[at - 1] !== w && script[at] !== w) script.splice(at, 0, w);
+  }
   const count = script.length;
   const seq = []; let sinceCp = 0;
   for (k = 0; k < count; k++) {
@@ -510,7 +587,7 @@ function generate(n, style, plan) {
       if (!blocked(yy)) { enemies.push([kind, x + w / 2, yy, x - 1, x + w + 1]); airCount++; }
     }
     else if (diff > 0.45 && shooters < (diff > 0.8 ? 2 : 1) && k > 2 && r() < 0.3 + diff * 0.15) { enemies.push(['shooter', x + w - 1.2, top]); shooters++; }
-    if (k % 4 === 2 && w >= 5) { // prize block over the rest area; shift it aside if a flyer hovers there
+    if (w >= 5 && k > 0 && r() < 0.28) { // prize block over the rest area; shift it aside if a flyer hovers there
       const busy = enemies.some(e => Math.abs(e[1] - (x + w / 2)) < 1.6 && Math.abs(e[2] - (top + 3.4)) < 1.6);
       solids.push([busy ? x + 0.6 : x + w / 2 - 0.5, top + 3.2, 1, 1, 'prize', r() < 0.5 ? nextPower() : 'coins']);
     }
@@ -523,11 +600,34 @@ function generate(n, style, plan) {
   // the end reads as a summit: a short climb up to a raised goal plateau
   x += 2.5;
   let goal;
-  if (isl) {
+  const fin = Math.floor(r() * 4);
+  if (isl && fin % 2) { // a bounce pad on the last island launches you up to the goal cloud
+    solids.push([x, top - 1, 4, 1], [x + 1.4, top, 1.3, 0.45, 'spring'], [x + 8, top + 5, 9, 1]);
+    solids.push([x + 17, -2, 2, 40, 'invisible']);
+    coins.push([x + 4.5, top + 7], [x + 6.5, top + 7.5]);
+    goal = [x + 13, top + 6];
+  } else if (isl) {
     solids.push([x, top + 1.5, 2.4, 1], [x + 3.5, top + 3, 2.4, 1], [x + 7, top + 4.5, 8, 1]);
     solids.push([x + 15, -2, 2, 40, 'invisible']);
     coins.push([x + 2.3, top + 4.4], [x + 5.8, top + 5.9]);
     goal = [x + 11.5, top + 5.5];
+  } else if (fin === 1) { // cliff: zig-zag ledges up the face to a high plateau
+    solids.push([x + 6, -2, 10, top + 8.5, 'stone'], [x + 3.6, top + 2.4, 2.4, 0.6, 'oneway'], [x + 0.6, top + 4.6, 2.4, 0.6, 'oneway'], [x + 3.6, top + 6.6, 2.4, 0.6, 'oneway']);
+    ground(x - 2.5, 8.5, top);
+    solids.push([x + 16, -2, 2, 40, 'invisible']);
+    coins.push([x + 4.8, top + 4], [x + 1.8, top + 6.2], [x + 4.8, top + 8.2]);
+    goal = [x + 11.5, top + 6.5];
+  } else if (fin === 2) { // a lift rises out of the last pit to the goal ledge
+    ground(x - 2.5, 5, top);
+    movers.push([x + 3.2, top + 1.6, 2.6, 0.6, 'y', 2, 1.1]);
+    solids.push([x + 7.4, -2, 9, top + 7, 'stone'], [x + 16.4, -2, 2, 40, 'invisible']);
+    coins.push([x + 4.5, top + 4.5], [x + 4.5, top + 6]);
+    goal = [x + 12, top + 5];
+  } else if (fin === 3) { // bounce pad over a wide moat to a raised fort
+    ground(x - 2.5, 6, top); solids.push([x + 1, top, 1.3, 0.45, 'spring']);
+    solids.push([x + 8.5, -2, 10, top + 7.5], [x + 18.5, -2, 2, 40, 'invisible']);
+    coins.push([x + 4, top + 6], [x + 6, top + 7.5], [x + 8, top + 7.5]);
+    goal = [x + 14, top + 5.5];
   } else {
     solids.push([x, -2, 2.4, 3.5 + top], [x + 2.4, -2, 2.4, 5 + top], [x + 4.8, -2, 9, 6.5 + top]);
     solids.push([x + 13.8, -2, 2, 40, 'invisible']);
