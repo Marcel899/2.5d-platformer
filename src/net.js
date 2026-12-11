@@ -134,7 +134,7 @@ export function createNet(level) {
     if (p.buf.length > 30) p.buf.shift();
     if (m.n) p.name = String(m.n).slice(0, 16);
     Object.assign(p, { vx: m.vx || 0, vy: m.vy || 0, f: m.f || 1, lv: m.lv,
-      bub: !!m.b, goal: !!m.g, gone: !!m.gone, lev: m.lev || 0, seen: now, grounded: !!m.gr, pound: !!m.pd, brace: !!m.br });
+      bub: !!m.b, goal: !!m.g, gone: !!m.gone, lev: m.lev || 0, pw: typeof m.pw === 'string' ? m.pw : 0, seen: now, grounded: !!m.gr, pound: !!m.pd, brace: !!m.br });
     if (isNew) changed();
   }
   // host: forward a client's message to every other client
@@ -362,7 +362,7 @@ export function createNet(level) {
         else { const l = B[B.length - 1], e = Math.min(0.1, (t - l.ts) / 1000); ex = l.x + l.vx * e; ey = l.y + (l.gr ? 0 : l.vy * e); } // ran out: guess ahead briefly
         const px = p.x, py = p.y;
         if (Math.abs(ex - p.x) > 4 || Math.abs(ey - p.y) > 4) { p.x = ex; p.y = ey; } // teleports (respawn, portal)
-        else { const k = Math.min(1, dt * 30); p.x += (ex - p.x) * k; p.y += (ey - p.y) * k; }
+        else { const k = Math.min(1, dt * 45); p.x += (ex - p.x) * k; p.y += (ey - p.y) * k; }
         p.dx = p.x - px; p.dy = p.y - py;
       }
     },

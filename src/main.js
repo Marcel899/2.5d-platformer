@@ -363,30 +363,38 @@ const buddies = new Map();
 const bubbleGeo = new THREE.SphereGeometry(1.05, 24, 16);
 const bubbleMat = () => new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.2, emissive: 0x3a7aa8, emissiveIntensity: 0.25, depthWrite: false });
 function nameTag(text, color) {
-  const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 34px Fredoka, sans-serif';
-  const w = Math.ceil(x.measureText(text).width) + 64; c.width = w; c.height = 58;
-  const y = c.getContext('2d'); y.font = '700 34px Fredoka, sans-serif'; y.textBaseline = 'middle';
-  y.fillStyle = '#0e1d52d8'; y.beginPath(); y.roundRect(3, 3, w - 6, 52, 26); y.fill();
-  y.fillStyle = color; y.beginPath(); y.arc(29, 29, 11, 0, 7); y.fill(); y.lineWidth = 3; y.strokeStyle = '#fff'; y.stroke();
-  y.fillStyle = '#fff'; y.fillText(text, 48, 31);
-  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); s.scale.set(w / 58 * 0.5, 0.5, 1); s.renderOrder = 20; return s;
+  const F = '700 34px Fredoka, sans-serif', m = document.createElement('canvas').getContext('2d'); m.font = F;
+  const w = Math.ceil(m.measureText(text).width) + 70, H = 74, c = document.createElement('canvas'); c.width = w; c.height = H;
+  const y = c.getContext('2d'), r = 25, pill = (x0, y0, x1, y1) => { y.beginPath(); y.moveTo(x0 + r, y0); y.arcTo(x1, y0, x1, y1, r); y.arcTo(x1, y1, x0, y1, r); y.arcTo(x0, y1, x0, y0, r); y.arcTo(x0, y0, x1, y0, r); y.closePath(); };
+  y.fillStyle = '#0e1d52'; pill(2, 6, w - 2, 60); y.fill(); // drop edge
+  y.beginPath(); y.moveTo(w / 2 - 11, 54); y.lineTo(w / 2 + 11, 54); y.lineTo(w / 2, 70); y.closePath(); y.fill(); // pointer
+  y.fillStyle = '#fff6e0'; pill(6, 4, w - 6, 52); y.fill();
+  y.beginPath(); y.moveTo(w / 2 - 7, 50); y.lineTo(w / 2 + 7, 50); y.lineTo(w / 2, 62); y.closePath(); y.fill();
+  y.fillStyle = color; y.beginPath(); y.arc(31, 28, 12, 0, 7); y.fill(); y.lineWidth = 4; y.strokeStyle = '#0e1d52'; y.stroke();
+  y.font = F; y.textBaseline = 'middle'; y.fillStyle = '#0e1d52'; y.fillText(text, 52, 30);
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); sp.scale.set(w / H * 0.56, 0.56, 1); sp.renderOrder = 20; return sp;
 }
+// teammates are drawn exactly like your hero (eye shine, blush, blinking, power-up colours), just in their colour
+const buddyShine = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function makeBuddy(p) {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: p.color, emissive: 0x101010, roughness: 0.45 });
   const inner = new THREE.Group(); g.add(inner);
   const bodyM = new THREE.Mesh(roundBox(body.w, body.h, body.w, 0.14), m); bodyM.position.set(-body.w / 2, 0, -body.w / 2 + body.w / 2); bodyM.castShadow = true; inner.add(bodyM);
-  for (const ex of [0.2, -0.05]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.08), darkMat); e.position.set(ex, body.h / 2 + 0.35, body.w / 2 + 0.005); inner.add(e); }
+  const eyesB = [0.2, -0.05].map(ex => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.08), darkMat); e.position.set(ex, body.h / 2 + 0.35, body.w / 2 + 0.005);
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.02), buddyShine); sh.position.set(0.03, 0.07, 0.04); e.add(sh); inner.add(e); return e; });
+  for (const bx of [0.3, -0.17]) { const bl = new THREE.Mesh(new THREE.CircleGeometry(0.07, 12), blushMat); bl.scale.x = 1.4; bl.position.set(bx, body.h / 2 + 0.15, body.w / 2 + 0.006); inner.add(bl); }
   const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.color).multiplyScalar(0.7), roughness: 0.6 });
-  const ft = [-0.2, 0.2].map(fz => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), fm); f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); g.add(f); return f; });
+  const ft = [-0.2, 0.2].map(fz => { const f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), fm); f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); f.castShadow = true; g.add(f); return f; });
   inner.position.y = 0.08;
   const bub = new THREE.Mesh(bubbleGeo, bubbleMat()); bub.position.y = 0.75; bub.visible = false; g.add(bub);
-  const tag = nameTag(p.name, p.color); tag.position.y = body.h + 0.8; g.add(tag);
-  g.userData = { name: p.name, color: p.color, inner, ft, bub, tag, sq: 1, wasG: true, ph: 0 }; scene.add(g); return g;
+  const tag = nameTag(p.name, p.color); tag.position.y = body.h + 0.85; g.add(tag);
+  g.userData = { name: p.name, color: p.color, inner, ft, bub, tag, sq: 1, wasG: true, ph: 0, size: 1, eyes: eyesB, mat: m, base: m.color.clone(), blink: 1 + Math.random() * 3 }; scene.add(g); return g;
 }
 const loadT = performance.now(), seenIds = new Set(), esc = s => String(s).replace(/[<&]/g, '');
 // someone new in the level gets the coins the team already collected
 function shareCoins() { const l = coins.gotList(); if (l.length) net.event({ k: 'coins', l }); }
+const tmpCol = new THREE.Color(), TINT = { fire: 1, mini: 1 };
 function updateBuddies(dt) {
   net.update(dt);
   const list = net.peers(), ids = new Set(list.map(p => p.id));
@@ -406,7 +414,15 @@ function updateBuddies(dt) {
     g.position.set(p.x, p.y, -0.3); // a hair behind you, so you never hide each other
     g.rotation.y += ((p.f > 0 ? 0.35 : Math.PI - 0.35) - g.rotation.y) * Math.min(1, dt * 12);
     // landing squash, running feet, lean into speed: the same body language as your own hero
-    if (p.grounded && !u.wasG) u.sq = 0.7; u.wasG = p.grounded;
+    if (p.grounded && !u.wasG) { u.sq = 0.7; if (u.fallV < -6) fx.dust(p.x, p.y + 0.1, 6, 2.5); }
+    if (!p.grounded && u.wasG && p.vy > 4) fx.dust(p.x, p.y + 0.1, 4, 1.6);
+    u.wasG = p.grounded; u.fallV = p.vy;
+    u.blink -= dt; if (u.blink < -0.12) u.blink = 2 + Math.random() * 3;
+    u.eyes.forEach(e => { e.scale.y = u.blink < 0 ? 0.15 : 1; });
+    const want = TINT[p.pw] ? tmpCol.setHex(BODY_COL[p.pw]).convertSRGBToLinear() : u.base; // fire and mini change colour; other powers keep yours
+    u.size += ((p.pw === 'mini' ? 0.55 : 1) - u.size) * Math.min(1, dt * 10); g.scale.setScalar(u.size);
+    u.mat.color.lerp(want, Math.min(1, dt * 8));
+    if (p.pw === 'star') u.mat.emissive.setHSL((performance.now() / 300) % 1, 1, 0.45); else u.mat.emissive.setHex(0x101010);
     if (p.brace) u.sq = Math.min(u.sq, 0.86); // bracing: crouched low
     u.sq += (1 - u.sq) * Math.min(1, dt * 10);
     const st = p.grounded ? u.sq : THREE.MathUtils.clamp(1 + p.vy * 0.012, 0.85, 1.18);
@@ -418,6 +434,7 @@ function updateBuddies(dt) {
     else u.inner.position.y = 0.08;
   }
 }
+let lastHud = '', progEls = null;
 let blinkT = 2, runPhase = 0, idleK = 0, idleT = 0;
 // power-up outfits, parented to the body so they squash and stretch with it. Each is a small
 // hand-built costume with layered parts and its own idle animation (see the frame loop).
@@ -1296,6 +1313,35 @@ addEventListener('orientationchange', () => setTimeout(resize, 200));
 visualViewport?.addEventListener('resize', resize);
 addEventListener('resize', resize); resize();
 
+// teammates out of view: an arrow in their colour at the edge of the screen points the way
+const mates = document.createElement('div'); mates.id = 'mates'; document.body.append(mates);
+const mateEls = new Map(), mv = new THREE.Vector3();
+function mateArrows() {
+  const ps = finished ? [] : net.peers(), seen = new Set();
+  for (const p of ps) {
+    mv.set(p.x, p.y + 0.75, -0.3).project(camera);
+    let el = mateEls.get(p.id);
+    const off = Math.abs(mv.x) > 1.02 || Math.abs(mv.y) > 1.02 || mv.z > 1;
+    if (!off) { if (el) el.hidden = true; continue; }
+    if (!el) { el = document.createElement('div'); el.className = 'mate'; el.innerHTML = '<i></i><b></b>'; mates.append(el); mateEls.set(p.id, el); }
+    seen.add(p.id); el.hidden = false;
+    if (el.dataset.c !== p.color) { el.dataset.c = p.color; el.style.setProperty('--c', p.color); el.querySelector('b').textContent = (p.name || '?')[0].toUpperCase(); }
+    const k = 0.9 / Math.max(Math.abs(mv.x), Math.abs(mv.y), 0.01), ex = mv.x * Math.min(1, k), ey = mv.y * Math.min(1, k);
+    const x = (ex * 0.5 + 0.5) * innerWidth, y = (0.5 - ey * 0.5) * innerHeight, ang = Math.atan2(-mv.y, mv.x);
+    el.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; el.querySelector('i').style.transform = `rotate(${ang.toFixed(2)}rad)`;
+  }
+  for (const [id, el] of mateEls) if (!seen.has(id)) { if (!ps.some(p => p.id === id)) { el.remove(); mateEls.delete(id); } }
+}
+// keep it smooth: if frames drop (busy iPad), draw at a slightly lower resolution; raise it again when there's headroom
+let resK = renderer.getPixelRatio(), resMax = resK, frameAvg = 1 / 60, resT = 0;
+function autoRes(dt) {
+  if (document.hidden || menu.isOpen()) return;
+  frameAvg += (dt - frameAvg) * 0.05; resT += dt;
+  if (resT < 2) return;
+  if (frameAvg > 1 / 48 && resK > 0.7) { resK = Math.max(0.7, resK - 0.15); renderer.setPixelRatio(resK); resT = 0; }
+  else if (frameAvg < 1 / 57 && resK < resMax && resT > 6) { resK = Math.min(resMax, resK + 0.1); renderer.setPixelRatio(resK); resT = 0; }
+  else if (resT > 6) resT = 2;
+}
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   acc += dt; let steps = 0;
@@ -1337,7 +1383,7 @@ function frame(now) {
   for (let i = pingMarks.length - 1; i >= 0; i--) { const pm = pingMarks[i]; pm.t -= dt; pm.m.rotation.y += dt * 4; pm.m.material.opacity = Math.min(1, pm.t); if (pm.t <= 0) { scene.remove(pm.m); pingMarks.splice(i, 1); } }
   // outfits, size and power animations
   for (const [k, g] of Object.entries(outfit)) g.visible = power.type === k;
-  const wantCol = new THREE.Color(BODY_COL[power.type] || (net.room() ? net.color() : 0xff8a2a)).convertSRGBToLinear();
+  const wantCol = new THREE.Color(net.room() && !TINT[power.type] ? net.color() : BODY_COL[power.type] || 0xff8a2a).convertSRGBToLinear();
   pMat.color.lerp(wantCol, Math.min(1, dt * 8));
   transformT = Math.max(0, transformT - dt);
   const tiny = body.h < 1 ? 0.55 : 1, flick = transformT > 0 && Math.floor(transformT * 16) % 2 ? 0.8 : 1;
@@ -1399,7 +1445,7 @@ function frame(now) {
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
   pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
-  updateBuddies(dt); chainRender(dt); net.send({ x: body.x + body.w / 2, y: body.y, vx: +body.vx.toFixed(2), vy: +body.vy.toFixed(2), f: pc.facing, gr: body.grounded, br: braced ? 1 : 0, b: bub ? 1 : 0, g: atGoal ? 1 : 0, lev: coop ? coop.mask() : 0, gone: finished && !COOP });
+  updateBuddies(dt); chainRender(dt); net.send({ x: body.x + body.w / 2, y: body.y, vx: +body.vx.toFixed(2), vy: +body.vy.toFixed(2), f: pc.facing, gr: body.grounded, br: braced ? 1 : 0, b: bub ? 1 : 0, g: atGoal ? 1 : 0, lev: coop ? coop.mask() : 0, gone: finished && !COOP, pw: power.type || 0 });
   if (coop) { let m = 0; for (const p of net.peers()) m |= p.lev; if (m) coop.applyMask(m); }
   const got = bub ? 0 : coins.update(dt, body, power.type === 'magnet');
   if (got) for (const i of coins.picked) net.event({ k: 'coin', i }); // teammates see the coin vanish and share the count
@@ -1431,15 +1477,24 @@ function frame(now) {
     `<div class="hr3 coin">${IC.coin}<b>${String(coinCount).padStart(2, '0')}</b><small>/${coins.total}</small></div></div>` +
     `<div class="hrt"><div class="score">${score}</div><div class="clk${runT > PAR ? ' over' : ''}">${IC.clock}<b>${fmt(runT)}</b><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
     (blocks.switchT > 0 ? `<div class="sw">${IC.clock}<b>${Math.ceil(blocks.switchT)}</b></div>` : '') +
-    `<div class="prog"><u style="width:${prog(body.x)}%"></u>` + (net.room() ? [] : CHECKPOINTS.slice(1)).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') +
-    net.peers().map(p => `<i class="op" style="left:${prog(p.x)}%;background:${p.color}"></i>`).join('') + `<i class="me" style="left:${prog(body.x)}%"></i></div></div>`;
-  if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
+    `<div class="prog"><u></u>` + (net.room() ? [] : CHECKPOINTS.slice(1)).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') +
+    net.peers().map(p => `<i class="op" style="background:${p.color}"></i>`).join('') + `<i class="me"></i></div></div>`;
+  if (hudHtml !== lastHud) { lastHud = hudHtml; hud.innerHTML = hudHtml; progEls = null; }
+  // markers move by style only: rebuilding the HUD re-parses every icon, which costs frames on iPads
+  if (!progEls) { const pr = hud.querySelector('.prog'); progEls = pr && { u: pr.querySelector('u'), me: pr.querySelector('.me'), op: [...pr.querySelectorAll('.op')] }; }
+  if (progEls) {
+    const set = (el, k, v) => { if (el && el.style[k] !== v) el.style[k] = v; };
+    const pf = x => (THREE.MathUtils.clamp((x - X0) / (XG - X0), 0, 1) * 100).toFixed(1) + '%';
+    set(progEls.u, 'width', pf(body.x)); set(progEls.me, 'left', pf(body.x)); net.peers().forEach((p, i) => set(progEls.op[i], 'left', pf(p.x)));
+  }
   coinPop = Math.max(0, coinPop - dt); const ce = hud.querySelector('.hr3.coin');
   if (ce) ce.style.transform = coinPop > 0 ? `scale(${1 + coinPop * 0.8})` : '';
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +
     `grounded ${body.grounded}  wall ${body.wall}\ncoyote ${pc.coyote.toFixed(3)}  buffer ${pc.buffer.toFixed(3)}\n` +
     `dash ${pc.canDash ? 'ready' : 'used'}  g ${pc.d.gravity.toFixed(1)}  jv ${pc.d.jumpVel.toFixed(1)}`;
+  mateArrows();
+  autoRes(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

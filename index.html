@@ -303,6 +303,11 @@ body.touchui #follow{bottom:auto;top:calc(70px + var(--safe-t))}
 @keyframes bob{0%,100%{transform:translateY(0)}40%{transform:translateY(-12px)}}
 #online .spin{width:40px;height:40px;border-radius:50%;border:5px solid #dfe6ff;border-top-color:#2f7bf5;animation:spin 1s linear infinite}
 #online .pp b u{text-decoration:none;font-size:12px;background:#ffc21a;border:2px solid var(--ink);border-radius:8px;padding:0 6px;margin-left:4px;vertical-align:2px}
+#mates{position:fixed;inset:0;pointer-events:none;z-index:2}
+.mate{position:absolute;left:0;top:0;width:0;height:0}.mate[hidden]{display:none}
+.mate b{position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;background:var(--c);border:3px solid var(--ink);display:grid;place-items:center;font:700 16px Fredoka;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;box-shadow:0 3px 0 var(--ink)}
+.mate i{position:absolute;left:-34px;top:-34px;width:68px;height:68px}.mate i::after{content:'';position:absolute;right:-6px;top:50%;margin-top:-13px;border:13px solid transparent;border-left:18px solid var(--ink)}
+.mate i::before{content:'';position:absolute;right:1px;top:50%;margin-top:-8px;border:8px solid transparent;border-left:11px solid var(--c);z-index:1}
 /* tall panels scroll instead of being cut off at the top on short screens */
 #online:not([hidden]),#settings:not([hidden]),#pause:not([hidden]){display:flex;padding:34px 10px 16px}#online>.card,#settings>.card,#pause>.card{margin:auto}
 #online .pp b{text-align:left}
