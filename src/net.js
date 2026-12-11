@@ -181,9 +181,26 @@ export function createNet(level) {
   // Try a direct link first; if it hasn't opened after a moment also knock through the relay.
   // Whichever answers first is used.
   function adopt(c, seq) {
-    if (seq !== joinSeq || conns.get('host') || !room || room.host) { if (c.relay) c.closed = true; else try { c.close(); } catch {} return; }
+    const cur = conns.get('host');
+    if (cur && cur.relay && !c.relay && seq === joinSeq && room && !room.host) { // a direct link came through after all: switch off the slow relay
+      conns.set('host', c); relayIn.delete('host'); cur.closed = true; cur.open = false; try { cur.send({ bye: 1 }); } catch {} changed(); return;
+    }
+    if (seq !== joinSeq || cur || !room || room.host) { if (c.relay) c.closed = true; else try { c.close(); } catch {} return; }
     clearTimeout(failT); clearTimeout(relayT);
     conns.set('host', c); status = 'online'; note = ''; if (room.quick) { delete room.claim; save(); } changed();
+    if (c.relay) upgrade(seq);
+  }
+  // stuck on the relay (slow, 15 updates a second): keep trying for a direct link in the background
+  function upgrade(seq, n = 0) {
+    setTimeout(() => {
+      const cur = conns.get('host');
+      if (seq !== joinSeq || !cur?.relay || !room || room.host || n > 12) return;
+      if (peer && !peer.destroyed && !peer.disconnected && !NO_RTC) for (let k = 0; k < SLOTS; k++) {
+        const c = peer.connect(hostId(room.code, k), { reliable: false, serialization: 'json' });
+        c.on('open', () => adopt(c, seq)); wire(c, false);
+      }
+      upgrade(seq, n + 1);
+    }, 3000 + n * 1000);
   }
   function connectToHost(fast) {
     if (!room || room.host || conns.get('host')) return;
