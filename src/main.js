@@ -91,7 +91,7 @@ if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at
     skyTex.image = smoothUp(c); skyTex.needsUpdate = true; SKY_AR = c.width / H; fitSky();
   });
 }
-const SKY_DIST = 120, SKY_K = TH.skyK || 0.66, SKY_D = 0.07; // SKY_D: painting sits this far below the top, plain sky above // SKY_K: share of the view height the painting covers
+const SKY_DIST = 120, SKY_K = (TH.skyK || 0.66) * 0.9, SKY_D = 0.07; // SKY_D: painting sits this far below the top, plain sky above // SKY_K: share of the view height the painting covers
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: skyTex, color: TH.sky, fog: false, depthWrite: false, depthTest: false }));
 sky.renderOrder = -10; sky.position.z = -SKY_DIST; camera.add(sky); scene.add(camera);
 { // aerial-perspective veil over every painting: hazy (fog-coloured) toward the horizon, deeper at the top,
