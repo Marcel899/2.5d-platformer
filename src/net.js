@@ -159,12 +159,12 @@ export function createNet(level) {
       else receive(m, c);
     });
     c.on('close', () => {
-      if (isHostSide) { if (conns.get(c.peer) !== c) return; /* an older, replaced link to the same player */ conns.delete(c.peer); peers.delete(c.peer); relay({ t: 'bye', id: c.peer }); changed(); }
+      if (isHostSide) { if (conns.get(c.peer) !== c) return; /* an older, replaced link to the same player */ conns.delete(c.peer); changed(); } // keep them listed: a page reload (level change) or a network blip reconnects in a few seconds; they only drop if they stay silent
       else {
         if (conns.get('host') !== c) return; // we closed it ourselves (leaving, full room)
         // the host went away: try to get back in (a level change reloads the host's page for a moment);
         // if the host is really gone, the player with the lowest id takes over the room under the same code
-        const rest = [myId, ...[...peers.keys()].filter(id => !id.startsWith(PREFIX) && performance.now() - peers.get(id).seen < 4000)].sort();
+        const rest = [myId, ...[...peers.keys()].filter(id => !id.startsWith(PREFIX) && performance.now() - peers.get(id).seen < 9000)].sort();
         conns.delete('host'); peers.clear(); status = 'connecting'; note = 'Reconnecting…'; changed(); scheduleJoin();
         clearTimeout(handT);
         handT = setTimeout(() => {
@@ -325,7 +325,7 @@ export function createNet(level) {
   function sendAll(m) {
     for (const c of conns.values()) if (c.open) try { c.send(m); } catch {}
   }
-  const live = () => [...peers.values()].filter(p => p.name && performance.now() - p.seen < 4000);
+  const live = () => [...peers.values()].filter(p => p.name && performance.now() - p.seen < 9000); // generous: level changes reload the page
 
   const api = {
     get name() { return name; },
@@ -359,6 +359,8 @@ export function createNet(level) {
     onEvent: f => evListeners.add(f),
     // co-op events (levers, coins, launches...): delivered to everyone else in the room
     event(e) { const m = { t: 'ev', lv: level, ...e, from: myId }; if (room?.host) relay(m, null); else sendAll(m); },
+    // the host moves the room: send the order (twice, it's unreliable), give it time to leave before the page reloads
+    lead(e, url) { this.event(e); setTimeout(() => this.event(e), 120); setTimeout(() => { location.search = url; }, room ? 450 : 0); },
     // remote players are drawn a little in the past, between two real snapshots: smooth even when packets
     // arrive in bursts. The delay adapts to how jumpy the connection is (about 50 ms on a good one).
     update(dt) {

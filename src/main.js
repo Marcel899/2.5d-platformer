@@ -705,7 +705,7 @@ function teamClear(nb) {
       : `<p class="tl">Waiting for the host to pick what's next…</p><div class="btns"><button class="btn blue tmenu">Menu</button></div>`}</div>`;
   document.body.append(el);
   el.addEventListener('click', e => {
-    const go = n => { net.event({ k: 'go', coop: n }); location.search = '?coop=' + n; }; // take the whole team along
+    const go = n => net.lead({ k: 'go', coop: n }, '?coop=' + n); // take the whole team along
     if (e.target.closest('.tnext')) go(coopIdx + 2);
     if (e.target.closest('.tagain')) go(coopIdx + 1);
     if (e.target.closest('.tmenu')) location.href = location.pathname;

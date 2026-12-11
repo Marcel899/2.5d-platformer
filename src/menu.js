@@ -61,8 +61,8 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   // in a room the whole team follows whoever picks a level
   // in a room the host decides: their pick takes everyone along, a guest's pick is just for them
   const lead = () => hooks.net?.room() && hooks.net.isHost();
-  const go = i => { if (lead()) hooks.net.event({ k: 'go', level: i + 1 }); location.search = '?level=' + (i + 1); };
-  const goCoop = n => { if (lead()) hooks.net.event({ k: 'go', coop: n }); location.search = '?coop=' + n; };
+  const go = i => { if (lead()) hooks.net.lead({ k: 'go', level: i + 1 }, '?level=' + (i + 1)); else location.search = '?level=' + (i + 1); };
+  const goCoop = n => { if (lead()) hooks.net.lead({ k: 'go', coop: n }, '?coop=' + n); else location.search = '?coop=' + n; };
   root.addEventListener('click', e => {
     const b = e.target.closest('.lc'); if (b) go(+b.dataset.i);
     if (e.target.closest('.play')) go(sel);
