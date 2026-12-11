@@ -14,7 +14,9 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   let sel = current;
   // UI level select: a scrolling grid of world cards on the left, a big preview panel on the right.
   // Hover / arrow keys pick a level, click or Enter / the Play button starts it.
-  const art = lv => lv.theme.skyImg ? `assets/${lv.theme.skyImg}` : 'assets/sky.webp';
+  // small pre-made thumbnails: the full paintings are up to 4096 px wide, and 36 of them at once can
+  // run an iPad out of image memory (the level list then never shows)
+  const art = (lv, size = 's') => `assets/thumbs/${(lv.theme.skyImg || 'sky.webp').replace('.webp', '')}-${size}.webp`;
   const gemsOf = i => { try { return JSON.parse(localStorage.getItem('gems_' + i) || '[]').length; } catch { return 0; } };
   const wl = i => `${levels[i].world}-${i % 2 + 1}`;
   const starsOf = i => { const p = load()[i]; return p ? 1 + (p.coins / p.total >= 0.5) + (p.coins >= p.total) : 0; };
@@ -36,7 +38,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   function showSign(i) {
     sel = i; const lv = levels[i], p = load()[i], st = starsOf(i);
     root.querySelectorAll('.lc').forEach(c => c.classList.toggle('sel', +c.dataset.i === i));
-    root.querySelector('.big').style.backgroundImage = `url(${art(lv)})`;
+    root.querySelector('.big').style.backgroundImage = `url(${art(lv, 'm')})`;
     root.querySelector('.wl').textContent = `World ${wl(i)} · ${lv.theme.label}`;
     root.querySelector('.pv h2').textContent = lv.name;
     root.querySelector('.bst').innerHTML = [0, 1, 2].map(k => k < st ? IC.star : IC.starOff).join('');
