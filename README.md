@@ -10,7 +10,9 @@ No server to run. Open the game (https://marcel899.github.io/2.5d-platformer/) o
 
 1. Tap **Online → Quick match** to land in a public room with whoever else is looking, or:
 2. One player taps **Online → Host a room** and reads out the 4-letter code; everyone else types it in (or opens the game with `?join=CODE`). Up to 4 players.
-3. Pick a **Team level** (or a normal level): whoever picks brings the whole room along.
+3. The host picks a **Team level**, a **Chained** level or **Normal levels** (picture cards in the room screen); everyone sees what's up next and taps **I'm ready**. The host presses **Start** and the whole room comes along.
+
+Emotes: tap one in the room screen, press **1–6** in game, or use the smiley button on touch screens; it pops up over your head for everyone.
 
 Devices talk to each other directly (WebRTC via PeerJS); PeerJS's free public service only introduces them, so an internet connection is needed. When a direct link can't be made (some routers, mobile data, school Wi-Fi), the game falls back to relaying messages through a free public MQTT broker over a secure WebSocket (`src/net.js`). It's a little slower but gets through almost any network. If the host leaves, another player takes over the room automatically.
 

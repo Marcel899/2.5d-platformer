@@ -808,6 +808,7 @@ addEventListener('keydown', e => {
   if (['ArrowDown', 'KeyS'].includes(e.code)) downPressed = true;
   if (e.code === 'KeyR') die(true);
   if (e.code === 'KeyQ') ping();
+  if (net.room() && /^Digit[1-6]$/.test(e.code) && !e.repeat) net.emote(+e.code.slice(5) - 1);
   if (e.code === 'F1' || e.code === 'Backquote') { e.preventDefault(); dbg.style.display = dbg.style.display === 'block' ? 'none' : 'block'; }
   keys.add(e.code);
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
@@ -1317,6 +1318,28 @@ addEventListener('resize', resize); resize();
 // teammates out of view: an arrow in their colour at the edge of the screen points the way
 const mates = document.createElement('div'); mates.id = 'mates'; document.body.append(mates);
 const mateEls = new Map(), mv = new THREE.Vector3();
+// emotes: a bubble over whoever sent one (keys 1-6, or the smiley button on touch screens)
+const emoLayer = document.createElement('div'); emoLayer.id = 'emos'; document.body.append(emoLayer);
+const emoEls = new Map();
+function emoteBubbles() {
+  const who = net.room() ? [{ id: net.id(), x: body.x + body.w / 2, y: body.y }, ...net.peers()] : [], seen = new Set();
+  for (const p of who) {
+    const e = net.emoteOf(p.id); if (!e) continue;
+    mv.set(p.x, p.y + 2.35, 0).project(camera); if (mv.z > 1) continue;
+    let el = emoEls.get(p.id);
+    if (!el) { el = document.createElement('span'); el.className = 'emob'; emoLayer.append(el); emoEls.set(p.id, el); }
+    if (el.textContent !== e) { el.textContent = e; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+    seen.add(p.id);
+    el.style.transform = `translate(${((mv.x * 0.5 + 0.5) * innerWidth).toFixed(0)}px,${((0.5 - mv.y * 0.5) * innerHeight).toFixed(0)}px)`;
+  }
+  for (const [id, el] of emoEls) if (!seen.has(id)) { el.remove(); emoEls.delete(id); }
+}
+const emoBtn = document.createElement('button'); emoBtn.id = 'emoBtn'; emoBtn.setAttribute('aria-label', 'Emotes'); emoBtn.textContent = '😀';
+const emoPick = document.createElement('div'); emoPick.id = 'emoPick'; emoPick.hidden = true;
+emoPick.innerHTML = net.emotes.map((e, i) => `<button data-e="${i}">${e}<small>${i + 1}</small></button>`).join('');
+document.body.append(emoBtn, emoPick);
+emoBtn.addEventListener('click', () => { emoPick.hidden = !emoPick.hidden; });
+emoPick.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { net.emote(+b.dataset.e); emoPick.hidden = true; } });
 function mateArrows() {
   const ps = finished ? [] : net.peers(), seen = new Set();
   for (const p of ps) {
@@ -1496,7 +1519,7 @@ function frame(now) {
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +
     `grounded ${body.grounded}  wall ${body.wall}\ncoyote ${pc.coyote.toFixed(3)}  buffer ${pc.buffer.toFixed(3)}\n` +
     `dash ${pc.canDash ? 'ready' : 'used'}  g ${pc.d.gravity.toFixed(1)}  jv ${pc.d.jumpVel.toFixed(1)}`;
-  mateArrows();
+  mateArrows(); emoteBubbles();
   autoRes(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

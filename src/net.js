@@ -123,7 +123,7 @@ export function createNet(level) {
     if (m.t === 'ping') { from?.open && from.send({ t: 'pong', ts: m.ts }); return; }
     if (m.t === 'pong') { rtt = Math.round(performance.now() - m.ts); return; }
     if (m.t === 'full') { note = 'Room ' + room.code + ' is full'; changed(); if (room.quick) nextQuick(); else api.leave(); return; }
-    if (m.t === 'ev') { evListeners.forEach(f => f(m)); return; }
+    if (m.t === 'ev') { if (m.k === 'emo' && m.from) { emos.set(m.from, { e: m.e | 0, t: performance.now() }); changed(); } evListeners.forEach(f => f(m)); return; }
     if (m.t !== 'st' || typeof m.x !== 'number') return;
     let p = peers.get(m.id);
     const isNew = !p;
@@ -144,7 +144,7 @@ export function createNet(level) {
     if (p.buf.length > 30) p.buf.shift();
     if (m.n) p.name = String(m.n).slice(0, 16);
     Object.assign(p, { vx: m.vx || 0, vy: m.vy || 0, f: m.f || 1, lv: m.lv,
-      bub: !!m.b, goal: !!m.g, gone: !!m.gone, lev: m.lev || 0, pw: typeof m.pw === 'string' ? m.pw : 0, seen: now, grounded: !!m.gr, pound: !!m.pd, brace: !!m.br });
+      rd: !!m.rd, pk: m.pk | 0, bub: !!m.b, goal: !!m.g, gone: !!m.gone, lev: m.lev || 0, pw: typeof m.pw === 'string' ? m.pw : 0, seen: now, grounded: !!m.gr, pound: !!m.pd, brace: !!m.br });
     if (isNew) changed();
   }
   // host: forward a client's message to every other client
@@ -317,6 +317,9 @@ export function createNet(level) {
   start();
 
   let sendN = 0;
+  // party state: guests mark themselves ready, the host's next pick is shown to everyone (both ride along on position updates)
+  let ready = false, pick = +(sessionStorage.getItem('lanternrun.pick') || 1);
+  const emos = new Map();
   // the relay goes through a public server that dislikes floods: 15 updates a second there, 30 direct
   function sendMs() { for (const c of conns.values()) if (c.relay) return 66; return SEND_MS; }
   function sendAll(m) {
@@ -388,7 +391,7 @@ export function createNet(level) {
       const now = performance.now();
       if (!conns.size || now - lastSend < sendMs() - 2) return;
       lastSend = now;
-      const m = { t: 'st', id: myId, lv: level, ts: Math.round(now), ...st, x: Math.round(st.x * 100) / 100, y: Math.round(st.y * 100) / 100 };
+      const m = { t: 'st', id: myId, lv: level, ts: Math.round(now), rd: ready ? 1 : 0, pk: room?.host ? pick : 0, ...st, x: Math.round(st.x * 100) / 100, y: Math.round(st.y * 100) / 100 };
       if (++sendN % 10 === 1) { m.n = name; m.c = myColor; } // name and colour don't change often
       sendAll(m);
     },
@@ -398,6 +401,13 @@ export function createNet(level) {
     count() { return this.peers().length; },
     rtt: () => rtt,
     viaRelay: () => !!conns.get('host')?.relay || [...conns.values()].some(c => c.relay),
+    ready: () => ready,
+    setReady(v) { ready = !!v; changed(); },
+    pick: () => pick,
+    setPick(n) { pick = n | 0; sessionStorage.setItem('lanternrun.pick', pick); changed(); },
+    emotes: ['👋', '👍', '😂', '😮', '❤️', '⏳'],
+    emote(i) { emos.set(myId, { e: i, t: performance.now() }); this.event({ k: 'emo', e: i }); changed(); },
+    emoteOf(id) { const e = emos.get(id ?? myId); return e && performance.now() - e.t < 2600 ? this.emotes[e.e] : null; },
     quick() { this.leave(); room = { code: QUICK[0], host: false, quick: true }; save(); start(); },
   };
   return api;

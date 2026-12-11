@@ -158,24 +158,32 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     else {
       const ok = st === 'online', slots = Math.max(0, 3 - ppl.length), host = room.host;
       const hostP = ppl.find(p => net.isHostId(p.id)), hostName = host ? '' : esc(hostP?.name || 'the host');
-      const list = (ch) => coop.map((L, i) => L.chain === ch ? `<button class="btn ${ch ? 'chain' : ['green', 'blue', 'purple', 'red'][i % 4]} oc-go" data-n="${i + 1}"${ok ? '' : ' disabled'}><b>${L.tag.split(' ')[1]}</b><span>${esc(L.name)}</span>${localStorage.getItem('best_coop' + i) ? '<i>★</i>' : ''}</button>` : '').join('');
-      // right side: the host starts the game; guests wait (or hop into the game the host is already playing)
+      const pk = host ? net.pick() : (hostP?.pk || 0), tab = sessionStorage.getItem('lanternrun.otab') || (coop[pk - 1]?.chain ? 'chain' : pk < 0 ? 'solo' : 'team');
+      const card = (L, i, big) => `<button class="lcard${big ? ' big' : ''}${pk === i + 1 ? ' on' : ''}${host && !big ? ' oc-pick' : ''}" data-n="${i + 1}"${host && !big ? '' : ' tabindex="-1"'}>
+        <img src="${art(L, 's')}" alt="" loading="lazy"><b class="no">${L.tag.split(' ')[1]}</b>${localStorage.getItem('best_coop' + i) ? `<i class="st">${IC.star}</i>` : ''}
+        <span><b>${esc(L.name)}</b>${big ? `<small>${esc(L.hint)}</small>` : ''}</span></button>`;
+      const pickL = pk > 0 ? coop[pk - 1] : null;
+      const nextUp = pickL ? card(pickL, pk - 1, true) : pk < 0 ? `<div class="lcard big solo"><span><b>Normal levels</b><small>${host ? 'You' : hostName} will pick one on the map</small></span></div>` : '';
+      // right side. Host: pick a game (tabs + picture cards), then press Start. Guest: see what's next and say you're ready.
       const hostLv = hostP && hostP.lv >= 0 ? hostP.lv : null;
-      const side = host ? `<div class="ostep"><span>1</span><b>Invite</b><small>Friends type the code on the left (or tap the invite link)</small></div>
-        <div class="ostep${ppl.length ? ' on' : ''}"><span>2</span><b>Start the game</b><small>${ppl.length ? 'Everyone\'s here? Pick a game: they all join you.' : 'You can start now, friends can still join later.'}</small></div>
-        <b class="osub s">Team levels <small>switches and doors that need everyone</small></b><div class="clist">${list(false)}</div>
-        <b class="osub s">Chained Mode <small>tied together · hold ⬇ to brace</small></b><div class="clist">${list(true)}</div>
-        <button class="btn green oplay"${ok ? '' : ' disabled'}>${GL.grid}<span>Normal levels together</span></button>`
+      const side = host ? `<div class="otabs">${[['team', 'Team levels'], ['chain', 'Chained'], ['solo', 'Normal levels']].map(([k, t]) => `<button class="otab${tab === k ? ' on' : ''}" data-t="${k}">${t}</button>`).join('')}</div>
+        ${tab === 'solo' ? `<button class="lcard big solo oc-pick${pk < 0 ? ' on' : ''}" data-n="-1"><span><b>Normal levels together</b><small>You pick a level on the map, everyone comes along. Coins and gems are your own.</small></span></button>`
+          : `<p class="otip">${tab === 'chain' ? 'Everyone is tied together by a chain · hold ⬇ to brace' : 'Switches, plates and doors that need the whole team'}</p><div class="lgrid">${coop.map((L, i) => !!L.chain === (tab === 'chain') ? card(L, i) : '').join('')}</div>`}
+        <div class="ostart">${nextUp ? nextUp.replace('lcard big', 'lcard big mini') : ''}<button class="btn green ogo"${ok && pk ? '' : ' disabled'}>${GL.play}<span>Start${ppl.length ? '' : ' alone'}</span><small class="dyn-ready"></small></button></div>`
       : !ok ? `<div class="owait"><div class="spin"></div><b>Connecting to the room…</b><small class="dyn-note"></small></div>`
       : hostLv !== null ? `<div class="owait go"><b>${hostName} is playing</b><big>${hostLv >= 1000 ? esc(coop[hostLv - 1000]?.name || 'a team level') : 'Level ' + (hostLv + 1)}</big>
           <button class="btn green ojoingame" data-lv="${hostLv}">${GL.play}<span>Join the game</span></button><small>Next time ${hostName} picks a level you'll come along automatically.</small></div>`
-      : `<div class="owait"><div class="dots"><i></i><i></i><i></i></div><b>Waiting for ${hostName} to start</b><small>The host picks the level. When they do, you jump in automatically.</small></div>`;
+      : `<div class="owait g"><small class="up">Up next</small>${nextUp || `<div class="dots"><i></i><i></i><i></i></div><b>${hostName} is choosing a level…</b>`}
+          <button class="btn ${net.ready() ? 'blue on' : 'green'} oready">${net.ready() ? GL.check + '<span>Ready!</span>' : GL.hand + '<span>I\'m ready</span>'}</button>
+          <small>${net.ready() ? `Waiting for ${hostName} to press Start…` : `Tap when you're set. ${hostName} starts the game and you jump in automatically.`}</small></div>`;
+      const av = (c) => `<i class="av" style="--c:${c}"><s></s><s></s></i>`;
       html = `<div class="card oc in"><h1 class="tab">${room.quick ? 'Public room' : host ? 'Your room' : hostName + '\'s room'}</h1><div class="ogrid"><div class="ocol">
         <div class="ocode-big"><small>${room.quick ? 'Public room' : 'Room code'}</small><b>${room.code}</b>${room.quick ? '' : `<button class="btn yellow oshare">${GL.link}<span>Send invite link</span></button>`}</div>
         <p class="ostat ${ok ? 'ok' : ''}"><span class="dot${ok ? '' : ' wait'}"></span><span class="dyn-stat"></span></p>
         <b class="osub">Players <small>${ppl.length + 1} / 4</small></b>
-        <div class="ppl"><div class="pp me"><i style="background:${net.color()}"></i><b>${esc(net.name)}</b><em>you${host ? ' · host' : ''}</em></div>${ppl.map(p => `<div class="pp" data-id="${esc(p.id)}"><i style="background:${p.color}"></i><b>${esc(p.name)}${net.isHostId(p.id) ? ' <u>host</u>' : ''}</b><em></em></div>`).join('')}${'<div class="pp empty"><i></i><b>Free spot</b></div>'.repeat(slots)}</div>
-        ${name}</div>
+        <div class="ppl"><div class="pp me" data-id="${esc(net.id())}">${av(net.color())}<b>${esc(net.name)}${host ? ' <u>host</u>' : ''}</b><span class="emo"></span><em>${host ? 'you' : net.ready() ? '<q>Ready</q>' : 'you'}</em></div>${ppl.map(p => `<div class="pp" data-id="${esc(p.id)}">${av(p.color)}<b>${esc(p.name)}${net.isHostId(p.id) ? ' <u>host</u>' : ''}</b><span class="emo"></span><em></em></div>`).join('')}${'<div class="pp empty"><i class="av"></i><b>Free spot</b></div>'.repeat(slots)}</div>
+        <div class="oemo">${net.emotes.map((e, i) => `<button data-e="${i}" aria-label="Emote ${e}">${e}</button>`).join('')}</div>
+        <details class="ome"${net.name.startsWith('Player ') ? ' open' : ''}><summary>${av(net.color())} Your name and colour</summary>${name}</details></div>
         <div class="ocol">${side}</div></div>
         <div class="btns"><button class="btn blue oback">Back</button><button class="btn red oleave">Leave room</button></div></div>`;
       // live bits (ping, where everyone is) are written in place below, so the buttons never get rebuilt under a finger
@@ -184,7 +192,12 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
         const t = !ok ? (net.note() || 'Connecting…') : host ? (ppl.length ? 'Room open · you are the host' : 'Room open · waiting for friends') : 'Connected' + (net.viaRelay?.() ? ' · relay' : net.rtt() ? ' · ' + net.rtt() + ' ms' : '');
         if (sEl.textContent !== t) sEl.textContent = t;
         const nEl = onl.querySelector('.dyn-note'); if (nEl && nEl.textContent !== (net.note() || '')) nEl.textContent = net.note() || '';
-        for (const p of net.everyone()) { const e = onl.querySelector(`.pp[data-id="${CSS.escape(p.id)}"] em`); const w = where(p.lv); if (e && e.textContent !== w) e.textContent = w; }
+        for (const p of net.everyone()) {
+          const row = onl.querySelector(`.pp[data-id="${CSS.escape(p.id)}"]`); if (!row) continue;
+          const w = p.lv < 0 && p.rd && !net.isHostId(p.id) ? '<q>Ready</q>' : esc(where(p.lv)), e = row.querySelector('em'); if (e.innerHTML !== w) e.innerHTML = w;
+        }
+        for (const row of onl.querySelectorAll('.pp[data-id]')) { const m = net.emoteOf(row.dataset.id) || '', e = row.querySelector('.emo'); if (e.textContent !== m) { e.textContent = m; e.classList.toggle('on', !!m); } }
+        const rEl = onl.querySelector('.dyn-ready'); if (rEl) { const g = net.everyone().filter(p => !net.isHostId(p.id) && p.lv < 0), r = g.filter(p => p.rd).length, t = g.length ? `${r} / ${g.length} ready` : ''; if (rEl.textContent !== t) rEl.textContent = t; onl.querySelector('.ogo')?.classList.toggle('pulse', g.length > 0 && r === g.length); }
       };
     }
     if (html !== lastOnl) { lastOnl = html; onl.innerHTML = html; } // only repaint when the layout changed (taps never land on a stale button)
@@ -211,9 +224,12 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
       if (navigator.share) navigator.share({ title: 'Lantern Run', text: 'Play Lantern Run with me! Room ' + hooks.net.room().code, url }).catch(() => {});
       else navigator.clipboard?.writeText(url).then(() => done('Link copied!'), () => done(url));
     }
-    const cg = e.target.closest('.oc-go'); if (cg) goCoop(+cg.dataset.n);
+    const ot = e.target.closest('.otab'); if (ot) { sessionStorage.setItem('lanternrun.otab', ot.dataset.t); renderOnline(); }
+    const cp = e.target.closest('.oc-pick'); if (cp) { hooks.net.setPick(+cp.dataset.n); renderOnline(); }
+    if (e.target.closest('.ogo')) { const n = hooks.net.pick(); if (n > 0) goCoop(n); else if (n < 0) { onl.hidden = true; home.hidden = true; api.open(); } }
+    if (e.target.closest('.oready')) { hooks.net.setReady(!hooks.net.ready()); renderOnline(); }
+    const em = e.target.closest('.oemo button'); if (em) { hooks.net.emote(+em.dataset.e); dyn(); }
     if (e.target.closest('.oback')) { onl.hidden = true; if (!hooks.playing) home.hidden = false; }
-    if (e.target.closest('.oplay')) { onl.hidden = true; home.hidden = true; api.open(); }
   });
   home.addEventListener('click', e => {
     if (e.target.closest('.online')) { home.hidden = true; renderOnline(); onl.hidden = false; }
