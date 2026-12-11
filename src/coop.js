@@ -205,72 +205,129 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
   // every door gets a colour; the inputs that open it share that colour
   const colorOf = {};
   C.doors.forEach((d, i) => { d.col = LINK[i % LINK.length]; [...d.all, ...d.any].forEach(id => { colorOf[id] ??= d.col; }); });
-  const label = (text, col = '#fff') => {
+  // ---- art. Shared materials and geometry keep this cheap; every switch carries the colour of the door it opens
+  const STEEL = M(0x434a66, { metalness: 0.45, roughness: 0.4 }), STEEL_D = M(0x2a2f45, { metalness: 0.4, roughness: 0.5 });
+  const BOLT = M(0xc8d0e6, { metalness: 0.7, roughness: 0.3 }), WOOD = M(0x9a6236, { roughness: 0.7 });
+  const boltG = new THREE.SphereGeometry(0.06, 8, 6);
+  const bolts = (g, pts, z) => pts.forEach(([x, y]) => { const m = new THREE.Mesh(boltG, BOLT); m.position.set(x, y, z); g.add(m); });
+  const glowMat = col => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
+  const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+  const hex = n => '#' + n.toString(16).padStart(6, '0');
+  const rr = (y, x0, y0, w, h, r) => { y.beginPath(); y.moveTo(x0 + r, y0); y.arcTo(x0 + w, y0, x0 + w, y0 + h, r); y.arcTo(x0 + w, y0 + h, x0, y0 + h, r); y.arcTo(x0, y0 + h, x0, y0, r); y.arcTo(x0, y0, x0 + w, y0, r); y.closePath(); };
+  // signs: a cream board with an ink outline (matches the name tags); small badges use the dark style
+  const label = (text, col = '#fff', board = false) => {
     const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 30px Fredoka, sans-serif';
-    c.width = Math.ceil(x.measureText(text).width) + 40; c.height = 52;
+    c.width = Math.ceil(x.measureText(text).width) + (board ? 52 : 40); c.height = board ? 62 : 52;
     const y = c.getContext('2d'); y.font = '700 30px Fredoka, sans-serif'; y.textAlign = 'center'; y.textBaseline = 'middle';
-    y.fillStyle = '#0e1d52cc'; y.beginPath();
-    { const w = c.width - 4, h = c.height - 4, r = 22; y.moveTo(2 + r, 2); y.arcTo(2 + w, 2, 2 + w, 2 + h, r); y.arcTo(2 + w, 2 + h, 2, 2 + h, r); y.arcTo(2, 2 + h, 2, 2, r); y.arcTo(2, 2, 2 + w, 2, r); } // no roundRect on older iPads
-    y.fill();
-    y.fillStyle = col; y.fillText(text, c.width / 2, c.height / 2 + 1);
+    if (board) {
+      rr(y, 3, 3, c.width - 6, c.height - 6, 16); y.fillStyle = '#fff4dc'; y.fill(); y.lineWidth = 5; y.strokeStyle = '#1b2a5e'; y.stroke();
+      y.fillStyle = '#f3dcae'; y.fillRect(14, c.height - 15, c.width - 28, 4);
+      y.fillStyle = '#1b2a5e'; y.fillText(text, c.width / 2, c.height / 2 - 1);
+    } else {
+      rr(y, 2, 2, c.width - 4, c.height - 4, 22); y.fillStyle = '#0e1d52dd'; y.fill(); y.lineWidth = 3; y.strokeStyle = '#ffffff55'; y.stroke();
+      y.fillStyle = col; y.fillText(text, c.width / 2, c.height / 2 + 1);
+    }
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(c.width / 52 * 0.7, 0.7, 1); return s;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(c.width / c.height * 0.7, 0.7, 1); return s;
   };
+  // hovering "step here" arrow above plates and buttons, hidden while pressed
+  const hintG = new THREE.ConeGeometry(0.2, 0.36, 4);
+  const hint = (g, col, y) => { const h = new THREE.Mesh(hintG, new THREE.MeshBasicMaterial({ color: col })); h.rotation.x = Math.PI; h.position.y = y; g.add(h); return h; };
 
   const plates = C.plates.map(p => {
     const g = new THREE.Group(), col = colorOf[p.id] ?? 0xffffff;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.3, 0.12, 1.4), M(0x3a3f5a)); base.position.y = 0.06; g.add(base);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.14, 1.2), M(col, { emissive: col, emissiveIntensity: 0.15 })); top.position.y = 0.17; g.add(top);
-    if (p.need > 1) { const s = label('×' + p.need, '#ffd23a'); s.position.set(0, 1.0, 0.6); s.scale.multiplyScalar(0.8); g.add(s); }
+    const base = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.44, 0.14, 1.5), STEEL); base.position.y = 0.07; g.add(base);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.2, 0.06, 1.32), STEEL_D); rim.position.y = 0.16; g.add(rim);
+    bolts(g, [[-(p.w + 0.3) / 2, 0.15], [(p.w + 0.3) / 2, 0.15]], 0.62); bolts(g, [[-(p.w + 0.3) / 2, 0.15], [(p.w + 0.3) / 2, 0.15]], -0.62);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.14, 1.2), M(col, { emissive: col, emissiveIntensity: 0.15, roughness: 0.35 })); top.position.y = 0.17; g.add(top);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(p.w + 0.8, 1.6), glowMat(col)); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.02; g.add(glow);
+    // weight plates: one pip per player needed, lit as each one steps on
+    const pips = [];
+    if (p.need > 1) {
+      for (let i = 0; i < p.need; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), new THREE.MeshBasicMaterial({ color: 0x5a6080 })); m.position.set((i - (p.need - 1) / 2) * 0.3, 0.08, 0.76); g.add(m); pips.push(m); }
+      const s = label('×' + p.need, '#ffd23a'); s.position.set(0, 1.25, 0.6); s.scale.multiplyScalar(0.75); g.add(s);
+    }
+    const h = hint(g, col, 1.0);
     g.position.set(p.x + p.w / 2, p.y, 0); scene.add(g);
-    return { ...p, top, on: false };
+    return { ...p, top, glow, pips, hint: h, on: false };
   });
   const levers = C.levers.map(l => {
     const g = new THREE.Group(), col = colorOf[l.id] ?? 0xffffff;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.7), M(0x3a3f5a)); base.position.y = 0.15; g.add(base);
-    const arm = new THREE.Group(); arm.position.y = 0.3; g.add(arm);
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8), M(0xd8dce8, { metalness: 0.5 })); stick.position.y = 0.55; arm.add(stick);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), M(col, { emissive: col, emissiveIntensity: 0.3 })); knob.position.y = 1.1; arm.add(knob);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.36, 0.8), STEEL); base.position.y = 0.18; g.add(base);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.04, 0.18), STEEL_D); slot.position.y = 0.37; g.add(slot);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 0.82), new THREE.MeshBasicMaterial({ color: col })); band.position.y = 0.3; g.add(band);
+    bolts(g, [[-0.38, 0.12], [0.38, 0.12]], 0.41);
+    const arm = new THREE.Group(); arm.position.y = 0.36; g.add(arm);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 1.1, 10), WOOD); stick.position.y = 0.55; arm.add(stick);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), M(col, { emissive: col, emissiveIntensity: 0.35, roughness: 0.3 })); knob.position.y = 1.12; arm.add(knob);
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); shine.position.set(-0.08, 1.2, 0.15); arm.add(shine);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), glowMat(col)); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.02; g.add(glow);
     arm.rotation.z = 0.6; g.position.set(l.x, l.y, 0); scene.add(g);
-    return { ...l, arm, on: false, t: 0 };
+    return { ...l, arm, glow, on: false, t: 0 };
   });
   const timers = C.timers.map(b => {
     const g = new THREE.Group(), col = colorOf[b.id] ?? 0xffffff;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.16, 24), M(0x3a3f5a)); base.position.y = 0.08; g.add(base);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.2, 24), M(col, { emissive: col, emissiveIntensity: 0.25 })); cap.position.y = 0.22; g.add(cap);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 8, 40), new THREE.MeshBasicMaterial({ color: col })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.32; g.add(ring);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.98, 0.18, 28), STEEL); base.position.y = 0.09; g.add(base);
+    const cap = new THREE.Group(); cap.position.y = 0.22; g.add(cap);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 0.12, 28), M(0xfff4dc, { roughness: 0.5 })); cap.add(disc);
+    const rimC = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.06, 8, 32), M(col, { emissive: col, emissiveIntensity: 0.3 })); rimC.rotation.x = Math.PI / 2; rimC.position.y = 0.04; cap.add(rimC);
+    for (let i = 0; i < 12; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, i % 3 ? 0.08 : 0.15), STEEL_D); const a = i / 12 * Math.PI * 2; t.position.set(Math.sin(a) * 0.5, 0.07, Math.cos(a) * 0.5); t.rotation.y = a; cap.add(t); }
+    const hand = new THREE.Group(); hand.position.y = 0.08; cap.add(hand);
+    const hm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.03, 0.42), M(0x1b2a5e)); hm.position.z = -0.2; hand.add(hm);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.06, 8, 40), new THREE.MeshBasicMaterial({ color: col })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.34; g.add(ring);
+    const h = hint(g, col, 1.1);
     g.position.set(b.x + 0.8, b.y, 0); scene.add(g);
-    return { ...b, cap, ring, t: 0 };
+    return { ...b, cap, ring, hand, hint: h, t: 0 };
   });
+  // door texture: dark steel with hazard chevrons in the door's colour (one texture per colour)
+  const doorTex = {};
+  const doorMap = col => doorTex[col] || (doorTex[col] = canvasTex(64, 256, (y, w, h) => {
+    y.fillStyle = '#2a2f4a'; y.fillRect(0, 0, w, h);
+    y.fillStyle = hex(col); for (let k = -1; k < 9; k++) { y.beginPath(); y.moveTo(0, k * 32); y.lineTo(w, k * 32 + 22); y.lineTo(w, k * 32 + 36); y.lineTo(0, k * 32 + 14); y.fill(); }
+    y.fillStyle = '#00000040'; y.fillRect(0, 0, 6, h); y.fillRect(w - 6, 0, 6, h);
+  }));
   const doors = C.doors.map(d => {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, 1.6), M(0x2a2f4a, { metalness: 0.3 }));
+    const g = new THREE.Group(), tex = doorMap(d.col).clone(); tex.needsUpdate = true; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, d.h / 2.4);
+    const face = M(0xffffff, { map: tex, metalness: 0.25, roughness: 0.55 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, 1.6), [STEEL_D, STEEL_D, STEEL, STEEL, face, STEEL_D]);
     body.position.set(d.w / 2, d.h / 2, 0); g.add(body);
-    for (let y = 0.5; y < d.h; y += 1.1) { const s = new THREE.Mesh(new THREE.BoxGeometry(d.w + 0.04, 0.22, 1.64), new THREE.MeshBasicMaterial({ color: d.col })); s.position.set(d.w / 2, y, 0); g.add(s); }
+    for (const yy of [0.12, d.h - 0.12]) { const cap = new THREE.Mesh(new THREE.BoxGeometry(d.w + 0.12, 0.24, 1.7), STEEL); cap.position.set(d.w / 2, yy, 0); g.add(cap); }
+    const rv = []; for (let yy = 0.5; yy < d.h - 0.3; yy += 0.9) rv.push([0.1, yy], [d.w - 0.1, yy]); bolts(g, rv, 0.81);
     g.position.set(d.x, d.y, 0); scene.add(g);
     // one lamp per switch the door needs, set into its face: each lights up as that switch is pressed
     const ids = [...d.all, ...d.any];
     const lamps = ids.map((id, i) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: 0x5a6080 }));
-      m.position.set(d.w / 2, d.h - 0.35 - i * 0.4, 0.82); g.add(m); return { id, m };
+      const hous = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 14), STEEL); hous.rotation.x = Math.PI / 2; hous.position.set(d.w / 2, d.h - 0.45 - i * 0.48, 0.81); g.add(hous);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), new THREE.MeshBasicMaterial({ color: 0x5a6080 }));
+      m.position.set(d.w / 2, d.h - 0.45 - i * 0.48, 0.86); g.add(m); return { id, m };
     });
     const solid = { x: d.x, y: d.y, w: d.w, h: d.h, custom: true, nowall: !!d.smooth, door: true };
     solids.push(solid);
     return { ...d, g, solid, lamps, k: 0, open: false };
   });
+  const chevTex = canvasTex(256, 40, (y, w, h) => { y.fillStyle = '#3a2614'; y.fillRect(0, 0, w, h); y.strokeStyle = '#ffd23a'; y.lineWidth = 6; y.lineCap = 'round'; y.lineJoin = 'round'; for (let cx = 22; cx < w; cx += 36) { y.beginPath(); y.moveTo(cx - 9, 10); y.lineTo(cx, 24); y.lineTo(cx + 9, 10); y.stroke(); } });
   const pounds = C.pounds.map(p => {
     const g = new THREE.Group();
-    const b = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.22, 1.3), M(0x8a5a2a)); b.position.set(p.w / 2, 0.11, 0); g.add(b);
-    const s = label('⬇ POUND', '#ffd23a'); s.position.set(p.w / 2, 1.2, 0.5); s.scale.multiplyScalar(0.75); g.add(s);
-    g.position.set(p.x, p.y, 0); scene.add(g); return { ...p, g };
+    const base = new THREE.Mesh(new THREE.BoxGeometry(p.w + 0.3, 0.12, 1.45), STEEL); base.position.set(p.w / 2, 0.06, 0); g.add(base);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(p.w, 0.22, 1.3), [WOOD, WOOD, WOOD, WOOD, M(0xffffff, { map: chevTex, roughness: 0.6 }), WOOD]); top.position.set(p.w / 2, 0.17, 0); g.add(top);
+    bolts(g, [[0.1, 0.25], [p.w - 0.1, 0.25]], 0.66);
+    const s = label('⬇ POUND', '#ffd23a'); s.position.set(p.w / 2, 1.3, 0.5); s.scale.multiplyScalar(0.7); g.add(s);
+    g.position.set(p.x, p.y, 0); scene.add(g); return { ...p, g, top };
   });
+  const coilG = new THREE.TorusGeometry(0.5, 0.06, 6, 20);
   const pads = C.pads.map(p => {
-    const g = new THREE.Group();
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(p.w / 2, p.w / 2 + 0.1, 0.25, 24), M(0x9b52f0, { emissive: 0x6a2bc0, emissiveIntensity: 0.4 })); b.position.y = 0.12; g.add(b);
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.6, 4), new THREE.MeshBasicMaterial({ color: 0xe8c8ff })); arrow.position.y = 0.9; g.add(arrow);
-    g.position.set(p.x + p.w / 2, p.y, 0); scene.add(g); return { ...p, g, arrow, squish: 0 };
+    const g = new THREE.Group(), r = p.w / 2;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.12, r + 0.2, 0.14, 28), STEEL); base.position.y = 0.07; g.add(base);
+    const coil = new THREE.Group(); g.add(coil);
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(coilG, BOLT); c.rotation.x = Math.PI / 2; c.position.y = 0.16 + i * 0.08; c.scale.setScalar(r / 0.6); coil.add(c); }
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.05, 0.16, 28), M(0x9b52f0, { emissive: 0x6a2bc0, emissiveIntensity: 0.45, roughness: 0.35 })); b.position.y = 0.4; g.add(b);
+    const ringT = new THREE.Mesh(new THREE.TorusGeometry(r * 0.7, 0.05, 6, 28), new THREE.MeshBasicMaterial({ color: 0xe8c8ff })); ringT.rotation.x = Math.PI / 2; ringT.position.y = 0.49; g.add(ringT);
+    const arrow = new THREE.Group(); g.add(arrow);
+    for (let i = 0; i < 2; i++) { const a = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.34, 4), new THREE.MeshBasicMaterial({ color: 0xe8c8ff, transparent: true, opacity: 1 - i * 0.35 })); a.position.y = i * 0.32; a.rotation.y = Math.PI / 4; arrow.add(a); }
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(p.w + 1, 1.8), glowMat(0xc07aff)); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.02; g.add(glow);
+    g.position.set(p.x + p.w / 2, p.y, 0); scene.add(g); return { ...p, g, top: b, coil, arrow, squish: 0 };
   });
-  for (const s of C.signs) { const sp = label(s.text, '#fff'); sp.position.set(s.x, s.y, 0.8); sp.scale.multiplyScalar(0.8); scene.add(sp); }
+  for (const s of C.signs) { const sp = label(s.text, '#1b2a5e', true); sp.position.set(s.x, s.y, 0.8); sp.scale.multiplyScalar(0.8); scene.add(sp); }
 
   const active = id => plates.find(p => p.id === id)?.on || levers.find(l => l.id === id)?.on || timers.find(b => b.id === id)?.t > 0;
   const onPlate = (b, p) => b.x + b.w > p.x + 0.1 && b.x < p.x + p.w - 0.1 && Math.abs(b.y - p.y) < 0.35;
@@ -284,7 +341,7 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
     if (local) net.event({ k: 'timer', id: b.id });
   }
   const launchers = [];
-  function launch(id) { launchers.push(id); pads.filter(p => p.by === id).forEach(p => { p.squish = 0.3; fx.ring(p.x + p.w / 2, p.y + 0.3, 0xc07aff, 3); }); sfx('spring'); }
+  function launch(id) { launchers.push(id); pounds.filter(q => q.id === id).forEach(q => { fx.ring(q.x + q.w / 2, q.y + 0.25, 0xffd23a, 2.4); fx.dust(q.x + q.w / 2, q.y + 0.2, 8, 2.2); }); pads.filter(p => p.by === id).forEach(p => { p.squish = 0.3; fx.ring(p.x + p.w / 2, p.y + 0.3, 0xc07aff, 3); }); sfx('spring'); }
 
   net.onEvent(m => {
     if (m.lv !== net.level) return;
@@ -297,8 +354,12 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
     // players: [{ x, y, w, h, grounded, bub, local }]
     update(dt, players, local, pc) {
       const me = players.find(p => p.local);
+      const tt = performance.now() / 1000, bob = Math.sin(tt * 4) * 0.1;
       for (const p of plates) {
         const n = players.filter(q => !q.bub && onPlate(q, p)).length, on = n >= p.need;
+        p.pips.forEach((m, i) => m.material.color.setHex(i < n ? colorOf[p.id] ?? 0xffffff : 0x5a6080));
+        p.glow.material.opacity = on ? 0.6 : 0.2 + Math.sin(tt * 3) * 0.08;
+        p.hint.visible = !on; p.hint.position.y = 1.0 + bob;
         if (on && !p.on) sfx('ui');
         p.on = on; p.top.position.y += ((on ? 0.07 : 0.17) - p.top.position.y) * Math.min(1, dt * 14);
         p.top.material.emissiveIntensity = on ? 0.9 : 0.15;
@@ -307,11 +368,14 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
         if (!l.on && me && !me.bub && Math.abs(me.x + me.w / 2 - l.x) < 0.8 && me.y > l.y - 0.5 && me.y < l.y + 1.6) pullLever(l, true);
         if (l.on && l.resetAfter && (l.t -= dt) <= 0) { l.on = false; sfx('switchoff'); }
         l.arm.rotation.z += ((l.on ? -0.6 : 0.6) - l.arm.rotation.z) * Math.min(1, dt * 12);
+        l.glow.material.opacity = l.on ? 0.55 : 0.18 + Math.sin(tt * 3 + l.x) * 0.06;
       }
       for (const b of timers) {
         if (me && !me.bub && me.grounded && me.x + me.w > b.x && me.x < b.x + b.w && Math.abs(me.y - b.y) < 0.4) pressTimer(b, true);
         if (b.t > 0) { b.t -= dt; if (b.t <= 0) sfx('switchoff'); }
-        b.cap.position.y = b.t > 0 ? 0.14 : 0.22;
+        b.cap.position.y += ((b.t > 0 ? 0.12 : 0.22) - b.cap.position.y) * Math.min(1, dt * 14);
+        b.hand.rotation.y = b.t > 0 ? -(1 - b.t / b.secs) * Math.PI * 2 : 0; // the hand sweeps round as the time runs out
+        b.hint.visible = !(b.t > 0); b.hint.position.y = 1.1 + bob;
         b.ring.scale.setScalar(b.t > 0 ? Math.max(0.05, b.t / b.secs) : 1);
       }
       for (const d of doors) {
@@ -325,7 +389,12 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
         d.g.scale.y = 1 - d.k * 0.85;
         for (const l of d.lamps) l.m.material.color.setHex(want || active(l.id) ? d.col : 0x5a6080);
       }
-      for (const p of pads) { p.squish = Math.max(0, p.squish - dt); p.g.scale.y = 1 - p.squish * 1.5; p.arrow.position.y = 0.9 + Math.sin(performance.now() / 200) * 0.12; }
+      for (const p of pads) {
+        p.squish = Math.max(0, p.squish - dt);
+        const k = p.squish > 0.15 ? 0.45 : p.squish > 0 ? 1 + p.squish * 2 : 1; // squash down, then spring up
+        p.coil.scale.y = k; p.top.position.y = 0.16 + 0.24 * k;
+        p.arrow.position.y = 0.95 + ((tt * 1.2) % 1) * 0.5; p.arrow.children.forEach(a => { a.material.opacity = Math.max(0, 1 - ((tt * 1.2) % 1)) * 0.9; });
+      }
       // launches: anyone standing on a pad linked to the pounded plate flies
       if (launchers.length && local && pc) {
         for (const id of launchers) for (const p of pads) if (p.by === id && local.grounded && local.x + local.w > p.x && local.x < p.x + p.w && Math.abs(local.y - p.y) < 0.5) {
