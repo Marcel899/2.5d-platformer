@@ -18,7 +18,7 @@ Devices talk to each other directly (WebRTC via PeerJS); PeerJS's free public se
 
 **Chained Mode** (also in `src/coop.js`, levels marked `chain`): everyone in the room is linked by a chain 4.2 units long. Hold ⬇ (or the pound button) on the ground to brace: a braced player can't be dragged, so a buddy can hang from them, be lowered into a pit, or be caught when they fall. Walk away from a hanging buddy to haul them up. Whoever is in the air swings from whoever is on the ground. The chain is drawn as a rope simulation whose links drape over ledges.
 
-Wall jumps (all modes): one jump per wall, so you must bounce to the other wall before that one works again, up to 20 in a row before you need to touch the ground.
+Wall jumps (all modes): two jumps off the same wall, then you must bounce to the other wall before that one works again, up to 20 in a row before you need to touch the ground.
 
 ## Checking every level is beatable
 

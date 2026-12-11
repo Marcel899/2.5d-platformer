@@ -117,13 +117,24 @@ export function createNet(level) {
     if (m.t !== 'st' || typeof m.x !== 'number') return;
     let p = peers.get(m.id);
     const isNew = !p;
-    if (!p) { p = { id: m.id, x: m.x, y: m.y, rx: m.x, ry: m.y }; peers.set(m.id, p); }
-    const col = COLORS.includes(m.c) ? m.c : hashColor(m.id); if (p.color !== col) { p.color = col; if (!isNew) changed(); }
+    if (!p) { p = { id: m.id, x: m.x, y: m.y, buf: [] }; peers.set(m.id, p); }
+    const col = COLORS.includes(m.c) ? m.c : p.color || hashColor(m.id); if (p.color !== col) { p.color = col; if (!isNew) changed(); }
     // two players with the same colour: whoever never picked one moves to a free colour
     if (autoColor && col === myColor && m.id < myId) { const used = new Set([...peers.values()].map(q => q.color)); myColor = COLORS.find(c => !used.has(c)) || myColor; changed(); }
-    if (p.lv !== m.lv) { p.x = p.rx = m.x; p.y = p.ry = m.y; }
-    Object.assign(p, { tx: m.x, ty: m.y, vx: m.vx || 0, vy: m.vy || 0, f: m.f || 1, lv: m.lv, name: String(m.n || 'Player').slice(0, 16),
-      bub: !!m.b, goal: !!m.g, gone: !!m.gone, lev: m.lev || 0, seen: performance.now(), grounded: !!m.gr, pound: !!m.pd, brace: !!m.br });
+    const now = performance.now();
+    if (p.lv !== m.lv) { p.x = m.x; p.y = m.y; p.buf = []; }
+    // snapshots carry the sender's clock: arrival jitter is smoothed out by playing them back a few ms late
+    const ts = typeof m.ts === 'number' ? m.ts : now;
+    if (p.lastTs !== undefined && ts <= p.lastTs) return; // unordered channel: an older update arrived late, skip it
+    p.lastTs = ts;
+    const off = now - ts; // clock offset + travel time; the smallest seen is the best guess of the offset
+    p.off = p.off === undefined ? off : Math.min(off, p.off + 0.02 * 33); // let it creep up slowly if clocks drift
+    const late = off - p.off; p.jit = p.jit === undefined ? late : p.jit * 0.95 + late * 0.05;
+    (p.buf ||= []).push({ ts, x: m.x, y: m.y, vx: m.vx || 0, vy: m.vy || 0, gr: !!m.gr });
+    if (p.buf.length > 30) p.buf.shift();
+    if (m.n) p.name = String(m.n).slice(0, 16);
+    Object.assign(p, { vx: m.vx || 0, vy: m.vy || 0, f: m.f || 1, lv: m.lv,
+      bub: !!m.b, goal: !!m.g, gone: !!m.gone, lev: m.lev || 0, seen: now, grounded: !!m.gr, pound: !!m.pd, brace: !!m.br });
     if (isNew) changed();
   }
   // host: forward a client's message to every other client
@@ -170,7 +181,7 @@ export function createNet(level) {
     if (peer && !peer.destroyed && !peer.disconnected && !NO_RTC) {
       unav = 0;
       for (let k = 0; k < SLOTS; k++) {
-        const c = peer.connect(hostId(room.code, k), { reliable: true, serialization: 'json' });
+        const c = peer.connect(hostId(room.code, k), { reliable: false, serialization: 'json' }); // unordered: one lost packet doesn't hold back the ones after it
         c.on('open', () => adopt(c, seq));
         wire(c, false);
       }
@@ -295,10 +306,13 @@ export function createNet(level) {
   pingT = setInterval(() => { for (const c of conns.values()) if (c.open) try { c.send({ t: 'ping', ts: performance.now() }); } catch {} }, 2000);
   start();
 
+  let sendN = 0;
+  // the relay goes through a public server that dislikes floods: 15 updates a second there, 30 direct
+  function sendMs() { for (const c of conns.values()) if (c.relay) return 66; return SEND_MS; }
   function sendAll(m) {
     for (const c of conns.values()) if (c.open) try { c.send(m); } catch {}
   }
-  const live = () => [...peers.values()].filter(p => performance.now() - p.seen < 4000);
+  const live = () => [...peers.values()].filter(p => p.name && performance.now() - p.seen < 4000);
 
   const api = {
     get name() { return name; },
@@ -331,27 +345,35 @@ export function createNet(level) {
     onEvent: f => evListeners.add(f),
     // co-op events (levers, coins, launches...): delivered to everyone else in the room
     event(e) { const m = { t: 'ev', lv: level, ...e, from: myId }; if (room?.host) relay(m, null); else sendAll(m); },
-    // remote players glide toward where they are *now*: last report pushed forward by its velocity
+    // remote players are drawn a little in the past, between two real snapshots: smooth even when packets
+    // arrive in bursts. The delay adapts to how jumpy the connection is (about 50 ms on a good one).
     update(dt) {
       const now = performance.now();
       for (const p of peers.values()) {
-        const age = Math.min(0.12, (now - p.seen) / 1000);
-        const ex = p.tx + p.vx * age, ey = p.ty + (p.grounded ? 0 : p.vy * age);
-        const k = Math.min(1, dt * 22);
+        const B = p.buf; if (!B || !B.length) continue;
+        const delay = Math.min(220, 45 + (p.jit || 0) * 2.5 + (sendMs() - 33));
+        const t = now - p.off - delay; // render time on the sender's clock
+        while (B.length > 2 && B[1].ts <= t) B.shift();
+        let ex, ey;
+        const a = B[0], b = B[1];
+        if (b && t >= a.ts && t <= b.ts) { const f = (t - a.ts) / ((b.ts - a.ts) || 1); ex = a.x + (b.x - a.x) * f; ey = a.y + (b.y - a.y) * f; }
+        else if (t < a.ts) { ex = a.x; ey = a.y; }
+        else { const l = B[B.length - 1], e = Math.min(0.1, (t - l.ts) / 1000); ex = l.x + l.vx * e; ey = l.y + (l.gr ? 0 : l.vy * e); } // ran out: guess ahead briefly
         const px = p.x, py = p.y;
-        p.x += (ex - p.x) * k; p.y += (ey - p.y) * k;
         if (Math.abs(ex - p.x) > 4 || Math.abs(ey - p.y) > 4) { p.x = ex; p.y = ey; } // teleports (respawn, portal)
+        else { const k = Math.min(1, dt * 30); p.x += (ex - p.x) * k; p.y += (ey - p.y) * k; }
         p.dx = p.x - px; p.dy = p.y - py;
       }
     },
     send(st) {
       const now = performance.now();
-      if (!conns.size || now - lastSend < SEND_MS) return;
+      if (!conns.size || now - lastSend < sendMs() - 2) return;
       lastSend = now;
-      const m = { t: 'st', id: myId, lv: level, n: name, c: myColor, ...st };
+      const m = { t: 'st', id: myId, lv: level, ts: Math.round(now), ...st, x: Math.round(st.x * 100) / 100, y: Math.round(st.y * 100) / 100 };
+      if (++sendN % 10 === 1) { m.n = name; m.c = myColor; } // name and colour don't change often
       sendAll(m);
     },
-    peers: () => level === null || level < 0 ? [] : live().filter(p => p.lv === level && !p.gone),
+    peers: () => level === null || level < 0 ? [] : live().filter(p => p.lv === level && !p.gone && p.name),
     level,
     everyone: () => live(),
     count() { return this.peers().length; },

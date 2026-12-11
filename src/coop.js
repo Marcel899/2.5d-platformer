@@ -261,7 +261,7 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
       // launches: anyone standing on a pad linked to the pounded plate flies
       if (launchers.length && local && pc) {
         for (const id of launchers) for (const p of pads) if (p.by === id && local.grounded && local.x + local.w > p.x && local.x < p.x + p.w && Math.abs(local.y - p.y) < 0.5) {
-          local.vy = p.vy; local.grounded = false; pc.jumping = false; pc.canDash = true; pc.wjSide = 0; pc.wjCount = 0;
+          local.vy = p.vy; local.grounded = false; pc.jumping = false; pc.canDash = true; pc.wjSide = 0; pc.wjCount = 0; pc.wjSame = 0;
           fx.sparkle(local.x + local.w / 2, local.y + 0.5, 16, 0xc07aff);
         }
         launchers.length = 0;

@@ -1,3 +1,4 @@
+import { IOS } from './ios.js'; // first: it has to see every canvas the other modules make
 import { Body, PlayerController, TUNING, derived, moveAndCollide } from './physics.js';
 import { createCheckpoints, createPowerBoxes, POWERS } from './props.js';
 import { createTraps } from './traps.js';
@@ -72,6 +73,7 @@ const movers = LV.movers.map(([x, y, w, h, axis, range, speed]) => {
 });
 
 // ---------- three.js scene
+const SKY_PX = IOS ? 5e6 : 12e6;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 const LOWQ = settings.quality === 'low';
 renderer.setPixelRatio(LOWQ ? 1 : Math.min(devicePixelRatio, 1.5));
@@ -79,6 +81,9 @@ renderer.shadowMap.enabled = !LOWQ;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 document.body.prepend(renderer.domElement);
+// if the GPU drops our textures (memory pressure on iPads), reload once instead of showing a blank world
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!sessionStorage.getItem('lanternrun.glreload')) { sessionStorage.setItem('lanternrun.glreload', '1'); setTimeout(() => location.reload(), 300); } });
+setTimeout(() => sessionStorage.removeItem('lanternrun.glreload'), 20000);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(TH.bg);
 scene.fog = new THREE.Fog(TH.fog, 30, 75);
@@ -89,7 +94,7 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
 // paintings are only ~2000px wide but get stretched across the whole screen: upscale them once with the
 // browser's high-quality resampler (much smoother than the GPU's bilinear), within the GPU's size limit
 const smoothUp = src => {
-  const max = renderer.capabilities.maxTextureSize, k = Math.min(2, max / src.width, max / src.height, Math.sqrt(12e6 / (src.width * src.height))); // iPad canvas limit
+  const max = renderer.capabilities.maxTextureSize, k = Math.min(2, max / src.width, max / src.height, Math.sqrt(SKY_PX / (src.width * src.height))); // iPad canvas limit
   if (k > 0.97 && k <= 1.05) return src; // already about right (too-big panoramas get scaled down to fit)
   const c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
   const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
@@ -102,7 +107,7 @@ let SKY_AR = 3; // painting width / height
 if (TH.skyImg2) { // two paintings joined into one long panorama, cross-faded at the seam so it reads as one sky
   const load = s => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.src = `assets/${s}`; });
   Promise.all([load(TH.skyImg), load(TH.skyImg2)]).then(([a, b]) => {
-    const W0 = a.width + b.width * a.height / b.height - a.width * 0.22, s = Math.min(1, renderer.capabilities.maxTextureSize / W0, Math.sqrt(12e6 / (W0 * a.height)));
+    const W0 = a.width + b.width * a.height / b.height - a.width * 0.22, s = Math.min(1, renderer.capabilities.maxTextureSize / W0, Math.sqrt(SKY_PX / (W0 * a.height)));
     const H = Math.round(a.height * s), wa = Math.round(a.width * s), wb = b.width * H / b.height, ov = Math.round(wa * 0.22);
     const c = document.createElement('canvas'); c.width = Math.round(wa + wb - ov); c.height = H; const x = c.getContext('2d');
     x.drawImage(a, 0, 0, wa, H);
