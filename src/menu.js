@@ -101,7 +101,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   const home = document.createElement('div'); home.id = 'home'; home.className = 'panel'; home.hidden = true;
   home.innerHTML = `<div class="hs">
     <div class="logo"><div class="plq"><span class="crwn">${IC.crown}</span><i class="pst l">${IC.star}</i><h1>Lantern Run</h1><i class="pst r">${IC.star}</i></div><svg class="lantern" viewBox="0 0 64 80"><path d="M32 4v8" stroke="#0e1d52" stroke-width="4" stroke-linecap="round"/><rect x="18" y="12" width="28" height="8" rx="4" fill="#ff8a2a" stroke="#0e1d52" stroke-width="4"/><rect x="14" y="20" width="36" height="42" rx="12" fill="#ffd84a" stroke="#0e1d52" stroke-width="4"/><path d="M32 30c6 7 6 14 0 20-6-6-6-13 0-20z" fill="#ff7a1a"/><rect x="18" y="62" width="28" height="8" rx="4" fill="#ff8a2a" stroke="#0e1d52" stroke-width="4"/></svg></div>
-    <div class="hbtns"><button class="btn green solo">${GL.play}<span>Solo</span></button><button class="btn purple online" disabled>${GL.cloud}<span>Online</span><em>Coming soon</em></button><button class="btn blue hset">${GL.gear}<span>Settings</span></button></div>
+    <div class="hbtns"><button class="btn green solo">${GL.play}<span>Solo</span></button><button class="btn purple online">${GL.cloud}<span>Online</span><em>Same Wi-Fi</em></button><button class="btn blue hset">${GL.gear}<span>Settings</span></button></div>
     <small class="ver">${IC.star} ${levels.reduce((a, _, i) => a + starsOf(i), 0)} / ${levels.length * 3}</small></div>`;
   const setp = document.createElement('div'); setp.id = 'settings'; setp.className = 'panel'; setp.hidden = true;
   document.body.append(home, setp);
@@ -128,7 +128,28 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     }
     if (e.target.closest('.back')) { setp.hidden = true; if (!root.hidden) render(); }
   });
+  // ---------- Online (same Wi-Fi) ----------
+  const onl = document.createElement('div'); onl.id = 'online'; onl.className = 'panel'; onl.hidden = true; document.body.append(onl);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function renderOnline() {
+    const net = hooks.net, st = net?.status() || 'offline', ppl = net?.everyone() || [];
+    onl.innerHTML = `<div class="card oc"><h1 class="tab">Play together</h1>
+      <p class="ost ${st}">${st === 'online' ? '● Connected to the Wi-Fi game' : st === 'connecting' ? '● Connecting…' : '● Not connected'}</p>
+      ${st === 'online' ? `<label class="nm">Your name <input maxlength="16" value="${esc(net.name)}"></label>
+      <div class="ppl">${ppl.length ? ppl.map(p => `<div class="pp"><i style="background:${p.color}"></i><b>${esc(p.name)}</b><span>${p.lv >= 0 ? 'Level ' + (p.lv + 1) + ' · ' + esc(levels[p.lv]?.name || '') : 'in the menu'}</span>${p.lv >= 0 ? `<button class="btn green join" data-lv="${p.lv}">Join</button>` : ''}</div>`).join('') : '<p class="none">Nobody else yet. Ask a friend to open the same address on this Wi-Fi.</p>'}</div>`
+      : `<div class="how"><b>How to play together</b><ol><li>On one computer, open the game folder and run <code>python server.py</code></li><li>It shows an address like <code>http://192.168.1.20:8123</code></li><li>Everyone on the same Wi-Fi opens that address</li><li>Pick the same level and you'll see each other</li></ol></div>`}
+      <div class="btns"><button class="btn blue oback">Back</button><button class="btn green oplay">Pick a level</button></div></div>`;
+  }
+  hooks.net?.onChange(() => { if (!onl.hidden && !onl.contains(document.activeElement)) renderOnline(); });
+  setInterval(() => { if (!onl.hidden && !onl.contains(document.activeElement)) renderOnline(); }, 1500);
+  onl.addEventListener('change', e => { if (e.target.matches('input')) hooks.net.setName(e.target.value); });
+  onl.addEventListener('click', e => {
+    const j = e.target.closest('.join'); if (j) { const inp = onl.querySelector('input'); if (inp) hooks.net.setName(inp.value); go(+j.dataset.lv); }
+    if (e.target.closest('.oback')) { onl.hidden = true; home.hidden = false; }
+    if (e.target.closest('.oplay')) { const inp = onl.querySelector('input'); if (inp) hooks.net.setName(inp.value); onl.hidden = true; home.hidden = true; api.open(); }
+  });
   home.addEventListener('click', e => {
+    if (e.target.closest('.online')) { home.hidden = true; renderOnline(); onl.hidden = false; }
     if (e.target.closest('.solo')) { home.hidden = true; api.open(); }
     if (e.target.closest('.hset')) api.settings();
   });

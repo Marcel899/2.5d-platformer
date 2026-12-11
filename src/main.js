@@ -9,6 +9,7 @@ import { createBlocks, ITEM_COLORS } from './blocks.js';
 import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
 import { LEVELS } from './levels.js';
 import { initMenu } from './menu.js';
+import { createNet } from './net.js';
 import { IC } from './icons.js';
 import { settings } from './settings.js';
 import { sfx, toggleMusic, isMusicOn, whenAudioReady, setMusicTrack } from './audio.js';
@@ -34,7 +35,8 @@ const FOE_TEMPO = 1 + 0.3 * Math.max(0, levelIdx - 3) / (LEVELS.length - 4); // 
 setMusicTrack(levelIdx % 3 + 1);
 document.body.dataset.world = TH.label;
 document.body.classList.toggle('bigbtn', !!settings.bigButtons);
-const menu = initMenu(LEVELS, levelIdx, !params.has('level'), { paintMusic: () => paintMusic() });
+const net = createNet(params.has('level') ? levelIdx : -1); // same-Wi-Fi multiplayer (only when served by server.py)
+const menu = initMenu(LEVELS, levelIdx, !params.has('level'), { paintMusic: () => paintMusic(), net });
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
 const CHECKPOINTS = LV.checkpoints;
@@ -330,6 +332,32 @@ const feet = [-0.2, 0.2].map(fz => {
   f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); f.castShadow = true; pGroup.add(f); return f;
 });
 pGroup.add(pMesh); scene.add(pGroup);
+// other players on the same Wi-Fi: the same little block character in their own colour, with a name tag
+const buddies = new Map();
+function makeBuddy(p) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: p.color, emissive: 0x101010, roughness: 0.45 });
+  const bodyM = new THREE.Mesh(roundBox(body.w, body.h, body.w, 0.14), m); bodyM.position.set(-body.w / 2, 0.08, 0); bodyM.castShadow = true; g.add(bodyM);
+  for (const ex of [0.2, -0.05]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.08), darkMat); e.position.set(ex, 0.08 + body.h / 2 + 0.35, body.w / 2 + 0.005); g.add(e); }
+  const fm = new THREE.MeshStandardMaterial({ color: new THREE.Color(p.color).multiplyScalar(0.7), roughness: 0.6 });
+  for (const fz of [-0.2, 0.2]) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6), fm); f.scale.set(1.25, 0.6, 1); f.position.set(0, 0.08, fz); g.add(f); }
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.font = '700 34px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = '#0e1d52'; x.lineJoin = 'round';
+  x.strokeText(p.name, 128, 34); x.fillStyle = p.color; x.fillText(p.name, 128, 34);
+  const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); tag.scale.set(2.4, 0.6, 1); tag.position.y = body.h + 0.75; tag.renderOrder = 20; g.add(tag);
+  g.userData = { name: p.name, mat: m }; scene.add(g); return g;
+}
+function updateBuddies(dt) {
+  net.update(dt);
+  const list = net.peers(), ids = new Set(list.map(p => p.id));
+  for (const [id, g] of buddies) if (!ids.has(id)) { scene.remove(g); buddies.delete(id); }
+  for (const p of list) {
+    let g = buddies.get(p.id);
+    if (!g || g.userData.name !== p.name) { if (g) scene.remove(g); g = makeBuddy(p); buddies.set(p.id, g); }
+    g.position.set(p.x, p.y, -0.35); // a step behind you, so you never hide each other
+    g.rotation.y += ((p.f > 0 ? 0.35 : Math.PI - 0.35) - g.rotation.y) * Math.min(1, dt * 12);
+  }
+}
 let blinkT = 2, runPhase = 0, idleK = 0, idleT = 0;
 // power-up outfits, parented to the body so they squash and stretch with it. Each is a small
 // hand-built costume with layered parts and its own idle animation (see the frame loop).
@@ -1106,6 +1134,7 @@ function frame(now) {
   if (pc.dashT > 0 && (frame.g = (frame.g || 0) + dt) > 0.02) { frame.g = 0; fx.ghost(body.x + body.w / 2, body.y + body.h / 2); }
   pMesh.visible = hurtCool > 0 ? Math.floor(hurtCool * 20) % 2 === 0 : true;
 
+  updateBuddies(dt); net.send({ x: body.x + body.w / 2, y: body.y, vx: body.vx, f: pc.facing, gone: finished });
   const got = coins.update(dt, body, power.type === 'magnet');
   coinStreakT = Math.max(0, coinStreakT - dt); if (!coinStreakT) coinStreak = 0;
   if (got) { coinStreak = Math.min(12, coinStreak + got); coinStreakT = 0.7; sfx('coin', Math.pow(2, (coinStreak - 1) / 12)); coinCount += got; /* coin runs climb the scale */ fx.sparkle(body.x + body.w / 2, body.y + 1); coinPop = 0.25; }
@@ -1122,14 +1151,17 @@ function frame(now) {
   const dashLbl = document.querySelector('#touch [data-k=dash] span'), want = power.type === 'fire' ? 'FIRE' : 'DASH';
   if (dashLbl && dashLbl.textContent !== want) dashLbl.textContent = want;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const hudHtml = `<div class="hp lv"><b>${levelIdx + 1}</b>${LV.name}</div>` +
-    `<div class="hp coin"><i>${IC.coin}</i>${coinCount}<small>/${coins.total}</small></div>` +
-    `<div class="hp time${runT > PAR ? ' over' : ''}"><i>${IC.clock}</i>${fmt(runT)}<small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
-    `<div class="hp gem">${blocks.gems.map(g => `<i class="${g.taken ? 'on' : g.old ? 'old' : ''}">${g.taken || g.old ? IC.sun : IC.sunOff}</i>`).join('')}</div>` +
-    `<div class="hp cp"><i>${IC.flag}</i>${checkpoint + 1}/${CHECKPOINTS.length}</div>` +
-    (blocks.switchT > 0 ? `<div class="hp sw"><i>${IC.clock}</i>${Math.ceil(blocks.switchT)}</div>` : '');
+  const X0 = CHECKPOINTS[0][0], XG = LV.goal[0], prog = x => Math.round(THREE.MathUtils.clamp((x - X0) / (XG - X0), 0, 1) * 100);
+  const others = net.peers().map(p => `<i class="op" style="left:${prog(p.x)}%;background:${p.color}" title="${p.name}"></i>`).join('');
+  const hudHtml = `<div class="hb"><div class="hs lvl"><b>${levelIdx + 1}</b><div class="nm"><span>${LV.name}</span><div class="prog"><u style="width:${prog(body.x)}%"></u>` +
+    CHECKPOINTS.slice(1).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') + others + `<i class="me" style="left:${prog(body.x)}%"></i></div></div></div>` +
+    `<div class="hs coin"><i>${IC.coin}</i><span>${coinCount}</span><small>/${coins.total}</small></div>` +
+    `<div class="hs time${runT > PAR ? ' over' : ''}"><i>${IC.clock}</i><span>${fmt(runT)}</span><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
+    `<div class="hs gem">${blocks.gems.map(g => `<i class="${g.taken ? 'on' : g.old ? 'old' : ''}">${g.taken || g.old ? IC.sun : IC.sunOff}</i>`).join('')}</div>` +
+    (blocks.switchT > 0 ? `<div class="hs sw"><i>${IC.clock}</i><span>${Math.ceil(blocks.switchT)}</span></div>` : '') +
+    (net.count() ? `<div class="hs mp"><i><svg class="ico" viewBox="0 0 32 32"><g stroke="#0e1d52" stroke-width="2.5"><circle cx="21" cy="11" r="5" fill="#ff5a7a"/><path d="M12 28c0-6 4-9 9-9s9 3 9 9z" fill="#ff5a7a"/><circle cx="11" cy="12" r="5.5" fill="#4fb0ff"/><path d="M1 29c0-6.5 4.5-10 10-10s10 3.5 10 10z" fill="#4fb0ff"/></g></svg></i><span>${net.count() + 1}</span><small>here</small></div>` : '') + '</div>';
   if (hud.innerHTML !== hudHtml) hud.innerHTML = hudHtml;
-  coinPop = Math.max(0, coinPop - dt); const ce = hud.children[1];
+  coinPop = Math.max(0, coinPop - dt); const ce = hud.querySelector('.hs.coin');
   if (ce) ce.style.transform = coinPop > 0 ? `scale(${1 + coinPop * 0.8})` : '';
   if (dbg.style.display === 'block') dbg.textContent =
     `pos  ${body.x.toFixed(2)}, ${body.y.toFixed(2)}\nvel  ${body.vx.toFixed(2)}, ${body.vy.toFixed(2)}\n` +

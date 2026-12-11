@@ -496,7 +496,7 @@ function generate(n, style, plan) {
     const ice = style.ice && k > 0 && r() < 0.6;
     ground(x, w, top, ice);
     sinceCp++;
-    if (sinceCp >= (diff > 0.75 ? 4 : 3) && k < count - 1) { checkpoints.push([x + 1.2, top]); sinceCp = 0; }
+    if (sinceCp >= (diff > 0.6 ? 5 : 4) && k < count - 2) { /* checkpoints are rare: a few per level */ checkpoints.push([x + 1.2, top]); sinceCp = 0; }
     else if (w >= 6 && enemyCount < 2 + Math.floor(diff * 3) && k > 1 && r() < 0.4 + diff * 0.25) { // ground foe from this world's roster
       const g = FOES[style.foes]?.ground || ['walker'];
       enemies.push([g[Math.floor(r() * g.length)], x + w / 2, top, x + 1.5, x + w - 0.5]); enemyCount++;
