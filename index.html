@@ -118,7 +118,7 @@ body.touchui.portrait #rotate{display:block}body.portrait #power{top:calc(140px 
 /* ---------- pause ---------- */
 #pause .card{min-width:min(360px,88vw);display:flex;flex-direction:column;gap:12px;padding-top:34px}
 #pause .pl{color:var(--muted);font-weight:600;margin-bottom:2px}#pause .btn{width:100%;font-size:22px}
-#pause .sub{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px}
+#pause .sub{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:10px;margin-top:4px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:4px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 4px 6px;font:700 15px Fredoka;color:var(--ink);cursor:pointer;box-shadow:inset 0 -4px 0 #e8dcc0,0 4px 0 var(--ink);transition:transform .08s}
 .tile .ico{width:40px;height:40px;filter:drop-shadow(0 2px 0 #0a143c66)}.tile:hover{transform:translateY(-2px)}.tile:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 
@@ -285,6 +285,14 @@ body.touchui #menu footer{display:none}
 #home .hs{transform:translateY(-4%)}
 .lc:focus-visible,.tile:focus-visible,.btn:focus-visible{outline:4px solid #ffc21a;outline-offset:4px}
 @media (max-height:500px),(max-width:600px){.bigstars{min-height:56px}.bigstars span .ico{width:42px;height:42px}.bigstars span:nth-child(2) .ico{width:56px;height:56px}#menu .bst .ico{width:26px;height:26px}#menu .pv .suns .ico{width:22px;height:22px}#menu .pv .bar{height:16px;border-width:2px}#menu .pv .bar b{font-size:10px}#menu .pv .lbl{display:none}}
+/* playing together: follow prompt, reconnecting badge, colour swatches */
+#follow{position:fixed;left:50%;bottom:calc(64px + var(--safe-b));transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:10px;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:18px;padding:8px 10px 8px 16px;font:600 17px Fredoka;box-shadow:0 0 0 4px var(--blue),0 0 0 7px var(--ink),0 10px 24px #0006;animation:popin .3s cubic-bezier(.3,1.5,.5,1);max-width:94vw}
+#follow[hidden]{display:none}#follow span{flex:1;min-width:0}#follow .btn{padding:6px 16px;font-size:16px}
+body.touchui #follow{bottom:auto;top:calc(70px + var(--safe-t))}
+#hud .rc{margin-left:8px;font-size:14px;color:#ffd23a;-webkit-text-stroke:3.5px var(--ink);animation:swp 1s infinite}
+#online .ocol-pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap}#online .ocol-pick b{margin-right:4px}
+#online .ocol-pick .sw{width:25px;height:25px;flex:none;border-radius:50%;border:3px solid var(--ink);padding:0;cursor:pointer;box-shadow:inset 0 -4px 0 #0003,inset 0 3px 0 #fff6;transition:transform .1s}
+#online .ocol-pick .sw.on{transform:scale(1.18);box-shadow:inset 0 -4px 0 #0003,0 0 0 3px #fff,0 0 0 6px var(--ink)}
 /* tall panels scroll instead of being cut off at the top on short screens */
 #online:not([hidden]),#settings:not([hidden]),#pause:not([hidden]){display:flex;padding:34px 10px 16px}#online>.card,#settings>.card,#pause>.card{margin:auto}
 #online .pp b{text-align:left}

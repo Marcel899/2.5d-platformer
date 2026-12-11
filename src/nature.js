@@ -197,6 +197,7 @@ export function buildCoins(scene, spots, groundAt) {
   return {
     total: coins.length,
     picked: [], // indices collected in the last update (shared with teammates)
+    gotList() { return coins.filter(c => c.got).map(c => c.i); },
     take(i) { const c = coins[i]; if (!c || c.got) return false; c.got = true; return true; }, // a teammate grabbed it
     update(dt, b, magnet) {
       t += dt; let n = 0; this.picked.length = 0;

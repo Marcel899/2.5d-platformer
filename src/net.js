@@ -5,7 +5,7 @@
 // The room survives level changes: the code is kept for the browser session and
 // everybody reconnects automatically after the page reloads into the next level.
 const COLORS = ['#4fb0ff', '#ff5a7a', '#5ee06a', '#c07aff', '#ffd23a', '#2fe0d0', '#ff9a3a', '#ff7ad8'];
-const NAME_KEY = 'lanternrun.name', ROOM_KEY = 'lanternrun.room';
+const NAME_KEY = 'lanternrun.name', ROOM_KEY = 'lanternrun.room', COLOR_KEY = 'lanternrun.color';
 const PREFIX = 'lanternrun-v1-';
 // A reloading page can't get its old PeerJS id back for a while (the server holds it until it notices
 // the old page is gone), so each room has a few id slots: a host that reloads (every level change)
@@ -102,6 +102,9 @@ export function createNet(level) {
   // invite links: ?join=ABCD drops you straight into that room
   const inv = new URLSearchParams(location.search).get('join');
   if (inv && /^[A-Za-z]{4}$/.test(inv)) { room = { code: inv.toUpperCase(), host: false }; sessionStorage.setItem(ROOM_KEY, JSON.stringify(room)); }
+  // your colour: picked in the Online panel (or random the first time) and sent with every update
+  let myColor = localStorage.getItem(COLOR_KEY), autoColor = !COLORS.includes(myColor);
+  if (autoColor) myColor = COLORS[Math.floor(Math.random() * COLORS.length)];
   const changed = () => listeners.forEach(f => { try { f(); } catch {} });
 
   function receive(m, from) {
@@ -114,7 +117,10 @@ export function createNet(level) {
     if (m.t !== 'st' || typeof m.x !== 'number') return;
     let p = peers.get(m.id);
     const isNew = !p;
-    if (!p) { p = { id: m.id, color: hashColor(m.id), x: m.x, y: m.y, rx: m.x, ry: m.y }; peers.set(m.id, p); }
+    if (!p) { p = { id: m.id, x: m.x, y: m.y, rx: m.x, ry: m.y }; peers.set(m.id, p); }
+    const col = COLORS.includes(m.c) ? m.c : hashColor(m.id); if (p.color !== col) { p.color = col; if (!isNew) changed(); }
+    // two players with the same colour: whoever never picked one moves to a free colour
+    if (autoColor && col === myColor && m.id < myId) { const used = new Set([...peers.values()].map(q => q.color)); myColor = COLORS.find(c => !used.has(c)) || myColor; changed(); }
     if (p.lv !== m.lv) { p.x = p.rx = m.x; p.y = p.ry = m.y; }
     Object.assign(p, { tx: m.x, ty: m.y, vx: m.vx || 0, vy: m.vy || 0, f: m.f || 1, lv: m.lv, name: String(m.n || 'Player').slice(0, 16),
       bub: !!m.b, goal: !!m.g, gone: !!m.gone, lev: m.lev || 0, seen: performance.now(), grounded: !!m.gr, pound: !!m.pd, brace: !!m.br });
@@ -302,7 +308,9 @@ export function createNet(level) {
     room: () => room,
     isHost: () => !!room?.host,
     id: () => myId,
-    color: () => hashColor(myId),
+    color: () => myColor,
+    colors: COLORS,
+    setColor(c) { if (!COLORS.includes(c)) return; myColor = c; autoColor = false; localStorage.setItem(COLOR_KEY, c); changed(); },
     host() {
       const A = 'ABCDEFGHJKMNPQRSTUVWXYZ';
       const code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
@@ -340,7 +348,7 @@ export function createNet(level) {
       const now = performance.now();
       if (!conns.size || now - lastSend < SEND_MS) return;
       lastSend = now;
-      const m = { t: 'st', id: myId, lv: level, n: name, ...st };
+      const m = { t: 'st', id: myId, lv: level, n: name, c: myColor, ...st };
       sendAll(m);
     },
     peers: () => level === null || level < 0 ? [] : live().filter(p => p.lv === level && !p.gone),

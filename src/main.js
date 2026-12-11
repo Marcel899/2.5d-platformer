@@ -25,6 +25,8 @@ const paintMusic = () => {
   musicBtn.classList.toggle('off', !on); musicBtn.title = on ? 'Music on (N)' : 'Music off (N)';
 };
 musicBtn.addEventListener('click', () => { toggleMusic(); paintMusic(); musicBtn.blur(); }); paintMusic();
+// typing in a text box (name, room code) must not steer the hero or toggle things
+for (const t of ['keydown', 'keyup']) addEventListener(t, e => { if (e.target.matches?.('input, textarea') && e.key !== 'Enter' && e.key !== 'Escape') e.stopImmediatePropagation(); }, true);
 addEventListener('keydown', e => { if (e.code === 'KeyN') { toggleMusic(); paintMusic(); } });
 const THREE = window.THREE;
 
@@ -40,9 +42,21 @@ document.body.dataset.world = TH.label;
 document.body.classList.toggle('bigbtn', !!settings.bigButtons);
 const PLAYING = params.has('level') || COOP;
 const net = createNet(COOP ? 1000 + coopIdx : PLAYING ? levelIdx : -1); // room play: everyone in the same level sees each other
-const menu = initMenu(LEVELS, levelIdx, !PLAYING, { paintMusic: () => paintMusic(), net, coop: COOP_LEVELS });
+const menu = initMenu(LEVELS, levelIdx, !PLAYING, { paintMusic: () => paintMusic(), net, coop: COOP_LEVELS, coopIdx: COOP ? coopIdx : -1, playing: PLAYING });
 // the whole room follows when someone picks a level for the team
-net.onEvent(m => { if (m.k === 'go') location.search = m.coop ? '?coop=' + m.coop : '?level=' + m.level; });
+// the whole room follows when someone picks a level for the team; mid-level you're asked first
+net.onEvent(m => {
+  if (m.k !== 'go') return;
+  const to = m.coop ? '?coop=' + m.coop : '?level=' + m.level;
+  if (!PLAYING || finished || menu.isOpen()) { location.search = to; return; }
+  const who = net.everyone().find(p => p.id === m.from)?.name || 'A teammate';
+  const what = m.coop ? (COOP_LEVELS[m.coop - 1]?.name || 'a team level') : 'Level ' + m.level;
+  let el = document.getElementById('follow');
+  if (!el) { el = document.createElement('div'); el.id = 'follow'; document.body.append(el); }
+  el.innerHTML = `<span><b>${who.replace(/[<&]/g, '')}</b> went to ${what}</span><button class="btn green fgo">Follow</button><button class="btn blue fstay">Stay</button>`;
+  el.hidden = false; clearTimeout(el.t); el.t = setTimeout(() => { el.hidden = true; }, 12000);
+  el.onclick = e => { if (e.target.closest('.fgo')) location.search = to; if (e.target.closest('.fstay')) el.hidden = true; };
+});
 
 // solids: x, y = bottom-left; w, h. Depth is purely visual.
 const CHECKPOINTS = LV.checkpoints;
@@ -363,15 +377,26 @@ function makeBuddy(p) {
   inner.position.y = 0.08;
   const bub = new THREE.Mesh(bubbleGeo, bubbleMat()); bub.position.y = 0.75; bub.visible = false; g.add(bub);
   const tag = nameTag(p.name, p.color); tag.position.y = body.h + 0.8; g.add(tag);
-  g.userData = { name: p.name, inner, ft, bub, tag, sq: 1, wasG: true, ph: 0 }; scene.add(g); return g;
+  g.userData = { name: p.name, color: p.color, inner, ft, bub, tag, sq: 1, wasG: true, ph: 0 }; scene.add(g); return g;
 }
+const loadT = performance.now(), seenIds = new Set(), esc = s => String(s).replace(/[<&]/g, '');
+// someone new in the level gets the coins the team already collected
+function shareCoins() { const l = coins.gotList(); if (l.length) net.event({ k: 'coins', l }); }
 function updateBuddies(dt) {
   net.update(dt);
   const list = net.peers(), ids = new Set(list.map(p => p.id));
-  for (const [id, g] of buddies) if (!ids.has(id)) { scene.remove(g); buddies.delete(id); }
+  for (const [id, g] of buddies) if (!ids.has(id)) {
+    scene.remove(g); buddies.delete(id);
+    const p = net.everyone().find(q => q.id === id);
+    if (!p) showBanner(`${esc(g.userData.name)} left`, 0x8a5a2a); // (moving to another level is announced by the follow prompt)
+  }
   for (const p of list) {
     let g = buddies.get(p.id);
-    if (!g || g.userData.name !== p.name) { if (g) scene.remove(g); g = makeBuddy(p); buddies.set(p.id, g); }
+    if (!g || g.userData.name !== p.name || g.userData.color !== p.color) {
+      if (g) scene.remove(g); g = makeBuddy(p); buddies.set(p.id, g);
+      if (performance.now() - loadT > 6000 && !seenIds.has(p.id)) showBanner(`${esc(p.name)} joined`, 0x22891f);
+      seenIds.add(p.id); shareCoins();
+    }
     const u = g.userData;
     g.position.set(p.x, p.y, -0.3); // a hair behind you, so you never hide each other
     g.rotation.y += ((p.f > 0 ? 0.35 : Math.PI - 0.35) - g.rotation.y) * Math.min(1, dt * 12);
@@ -542,7 +567,10 @@ function unstick() {
   const inside = () => ss.some(s => body.x < s.x + s.w && body.x + body.w > s.x && body.y < s.y + s.h && body.y + body.h > s.y);
   for (let i = 0; i < 80 && inside(); i++) body.y += 0.25;
 }
+let lastWipe = -1e9;
 function teamRestart() {
+  if (performance.now() - lastWipe < 2500) return; // everyone notices the wipe at once: restart only once
+  lastWipe = performance.now();
   bub = null; wipeT = 0; waitShown = false; checkpoint = 0; coop?.reset();
   showBanner('Team down! Back to the start', 0xd0302a); respawn();
 }
@@ -663,6 +691,7 @@ net.onEvent(m => {
   if (m.lv !== net.level) return;
   if (m.k === 'coin' && coins.take(m.i)) { coinCount++; coinPop = 0.25; }
   if (m.k === 'wipe') teamRestart();
+  if (m.k === 'coins') for (const i of m.l || []) if (coins.take(i)) coinCount++;
   if (m.k === 'ping') pingAt(m.x, m.y, 0x4fd0ff);
   if (m.k === 'saved' && m.by === net.id()) { showBanner('You saved a teammate!', 0x22891f); coinCount += 3; }
 });
@@ -1302,7 +1331,7 @@ function frame(now) {
   for (let i = pingMarks.length - 1; i >= 0; i--) { const pm = pingMarks[i]; pm.t -= dt; pm.m.rotation.y += dt * 4; pm.m.material.opacity = Math.min(1, pm.t); if (pm.t <= 0) { scene.remove(pm.m); pingMarks.splice(i, 1); } }
   // outfits, size and power animations
   for (const [k, g] of Object.entries(outfit)) g.visible = power.type === k;
-  const wantCol = new THREE.Color(BODY_COL[power.type] || 0xff8a2a).convertSRGBToLinear();
+  const wantCol = new THREE.Color(BODY_COL[power.type] || (net.room() ? net.color() : 0xff8a2a)).convertSRGBToLinear();
   pMat.color.lerp(wantCol, Math.min(1, dt * 8));
   transformT = Math.max(0, transformT - dt);
   const tiny = body.h < 1 ? 0.55 : 1, flick = transformT > 0 && Math.floor(transformT * 16) % 2 ? 0.8 : 1;
@@ -1390,7 +1419,8 @@ function frame(now) {
   const flagN = [atGoal, ...net.peers().map(p => p.goal)].filter(Boolean).length;
   const score = String(Math.min(999999999, coinCount * 100 + stompPts + blocks.gemCount * 1000)).padStart(9, '0');
   const hudHtml = `<div class="hl"><div class="hr1">${team.map(head).join('')}<span class="lv"><small>${COOP ? LV.tag : 'Level ' + (levelIdx + 1)}</small>${LV.name}</span>` +
-    (team.length > 1 && COOP ? `<span class="fl">${IC.flag}<b>${flagN}/${team.length}</b></span>` : '') + `</div>` +
+    (team.length > 1 && COOP ? `<span class="fl">${IC.flag}<b>${flagN}/${team.length}</b></span>` : '') +
+    (net.room() && net.status() !== 'online' ? `<span class="rc">Reconnecting…</span>` : '') + `</div>` +
     `<div class="hr2">${blocks.gems.map(g => `<i class="sc${g.taken ? ' on' : g.old ? ' old' : ''}">${g.taken || g.old ? IC.sun : ''}</i>`).join('')}</div>` +
     `<div class="hr3 coin">${IC.coin}<b>${String(coinCount).padStart(2, '0')}</b><small>/${coins.total}</small></div></div>` +
     `<div class="hrt"><div class="score">${score}</div><div class="clk${runT > PAR ? ' over' : ''}">${IC.clock}<b>${fmt(runT)}</b><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +

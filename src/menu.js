@@ -71,8 +71,10 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   });
   addEventListener('keydown', e => {
     if (e.code !== 'Escape' && e.code !== 'KeyM') return;
-    const sp = document.getElementById('settings'), hm = document.getElementById('home');
+    if (e.target.matches?.('input') && e.code !== 'Escape') return; // typing a name or a room code
+    const sp = document.getElementById('settings'), hm = document.getElementById('home'), op = document.getElementById('online');
     if (sp && !sp.hidden) sp.hidden = true;
+    else if (op && !op.hidden) { op.hidden = true; if (!hooks.playing) hm.hidden = false; }
     else if ((hm && !hm.hidden) || !done.hidden) return;
     else if (open) api.close();
     else if (!pause.hidden) pause.hidden = true;
@@ -136,7 +138,8 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   function renderOnline() {
     const net = hooks.net, st = net?.status() || 'offline', room = net?.room(), ppl = net?.everyone() || [], coop = hooks.coop || [];
     const where = lv => lv >= 1000 ? 'playing ' + esc(coop[lv - 1000]?.name || '') : lv >= 0 ? 'playing level ' + (lv + 1) : 'in the menu';
-    const name = `<label class="nm">Your name <input class="oname" maxlength="16" value="${esc(net.name)}" autocomplete="off"></label>`;
+    const name = `<label class="nm">Your name <input class="oname" maxlength="16" value="${esc(net.name)}" autocomplete="off"></label>
+      <div class="ocol-pick"><b>Your colour</b>${net.colors.map(c => `<button class="sw${c === net.color() ? ' on' : ''}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div>`;
     const err = net.note() && st !== 'online' ? `<p class="oerr">${esc(net.note())}</p>` : '';
     let html;
     if (!room) html = `<div class="card oc"><h1 class="tab">Play online</h1>${name}
@@ -182,6 +185,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     if (e.target.closest('.oquick')) { hooks.net.quick(); renderOnline(); }
     if (e.target.closest('.ojoin')) { const c = onl.querySelector('.ocode'); if (hooks.net.join(c.value)) renderOnline(); else { c.classList.add('bad'); c.focus(); } }
     if (e.target.closest('.oleave')) { hooks.net.leave(); renderOnline(); }
+    const sw = e.target.closest('.ocol-pick .sw'); if (sw) { hooks.net.setColor(sw.dataset.c); lastOnl = ''; renderOnline(); }
     if (e.target.closest('.oshare')) {
       const url = location.origin + location.pathname + '?join=' + hooks.net.room().code, b = e.target.closest('.oshare');
       const done = t => { b.querySelector('span').textContent = t; setTimeout(() => { lastOnl = ''; renderOnline(); }, 1800); };
@@ -189,7 +193,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
       else navigator.clipboard?.writeText(url).then(() => done('Link copied!'), () => done(url));
     }
     const cg = e.target.closest('.oc-go'); if (cg) goCoop(+cg.dataset.n);
-    if (e.target.closest('.oback')) { onl.hidden = true; home.hidden = false; }
+    if (e.target.closest('.oback')) { onl.hidden = true; if (!hooks.playing) home.hidden = false; }
     if (e.target.closest('.oplay')) { onl.hidden = true; home.hidden = true; api.open(); }
   });
   home.addEventListener('click', e => {
@@ -202,20 +206,23 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     if (e.target.closest('.gear')) api.settings();
   });
   const pause = document.getElementById('pause');
-  pause.innerHTML = `<div class="card"><h1 class="tab">Paused</h1><small class="pl">World ${wl(current)} · ${levels[current].name}</small>
+  const CI = hooks.coopIdx ?? -1, CL = CI >= 0 ? hooks.coop[CI] : null;
+  pause.innerHTML = `<div class="card"><h1 class="tab">Paused</h1><small class="pl">${CL ? CL.tag + ' · ' + CL.name : 'World ' + wl(current) + ' · ' + levels[current].name}</small>
     <button class="btn green resume">${GL.play} Resume</button><button class="btn blue restart">${GL.retry} Restart</button>
-    <div class="sub"><button class="tile lvls">${IC.grid}<span>Levels</span></button><button class="tile gset">${IC.gear}<span>Settings</span></button><button class="tile ghome">${IC.home}<span>Home</span></button></div></div>`;
+    <div class="sub"><button class="tile lvls">${IC.grid}<span>Levels</span></button><button class="tile gset">${IC.gear}<span>Settings</span></button><button class="tile groom" hidden>${IC.people}<span>Room</span></button><button class="tile ghome">${IC.home}<span>Home</span></button></div></div>`;
   pause.addEventListener('click', e => {
     if (e.target === pause || e.target.closest('.resume')) pause.hidden = true;
-    if (e.target.closest('.restart')) go(current);
+    // restarting a team level takes everyone (it needs the whole team); a normal level restarts just for you
+    if (e.target.closest('.restart')) { if (CL) goCoop(CI + 1); else location.search = '?level=' + (current + 1); }
+    if (e.target.closest('.groom')) { pause.hidden = true; lastOnl = ''; renderOnline(); onl.hidden = false; }
     if (e.target.closest('.lvls')) { pause.hidden = true; api.open(); }
     if (e.target.closest('.gset')) api.settings();
     if (e.target.closest('.ghome')) location.href = location.pathname;
   });
-  api.pause = () => { pause.hidden = false; pause.querySelector('.resume').focus({ preventScroll: true }); };
+  api.pause = () => { pause.querySelector('.groom').hidden = !hooks.net?.room(); pause.hidden = false; pause.querySelector('.resume').focus({ preventScroll: true }); };
   api.home = () => { home.hidden = false; };
   api.settings = () => { renderSettings(); setp.hidden = false; };
-  const base = api.isOpen; api.isOpen = () => base() || !home.hidden || !setp.hidden || !pause.hidden;
+  const base = api.isOpen; api.isOpen = () => base() || !home.hidden || !setp.hidden || !pause.hidden || !onl.hidden;
   // one soft click for every UI button
   document.addEventListener('pointerdown', e => { if (e.target.closest('.btn,.btns button,.tile,.lc,.tg,#menuBtn,#musicBtn,#menu .home,#menu .gear,#menu .close,#menu .play')) sfx('ui'); });
   if (openAtStart) api.home();
