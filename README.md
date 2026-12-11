@@ -12,7 +12,7 @@ No server to run. Open the game (https://marcel899.github.io/2.5d-platformer/) o
 2. One player taps **Online → Host a room** and reads out the 4-letter code; everyone else types it in (or opens the game with `?join=CODE`). Up to 4 players.
 3. Pick a **Team level** (or a normal level): whoever picks brings the whole room along.
 
-Devices talk to each other directly (WebRTC via PeerJS); PeerJS's free public service only introduces them, so an internet connection is needed. If the host leaves, another player takes over the room automatically.
+Devices talk to each other directly (WebRTC via PeerJS); PeerJS's free public service only introduces them, so an internet connection is needed. When a direct link can't be made (some routers, mobile data, school Wi-Fi), the game falls back to relaying messages through a free public MQTT broker over a secure WebSocket (`src/net.js`). It's a little slower but gets through almost any network. If the host leaves, another player takes over the room automatically.
 
 **Team levels** (`src/coop.js`) are built for 2+ players: pressure plates that only work while someone stands on them, weight plates that need two players, levers (some spring back after a few seconds), timer buttons, doors that need several of these at once, pound plates that launch a teammate off a pad, and smooth walls you can only get up by standing on a buddy's head. There are no checkpoints. If you die you turn into a bubble you can steer; a living teammate touches it to bring you back. If everyone is a bubble, the team restarts the level. Coins are shared, and the level ends when the whole team reaches the flag. **Q** (or the pin button on touch screens) drops a ping your teammates can see.
 

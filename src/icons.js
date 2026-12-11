@@ -38,6 +38,10 @@ const G = {
   cloud: '<path d="M14.5 27a4.6 4.6 0 01-.5-9.2 6.2 6.2 0 0112-.9 4.1 4.1 0 01.5 10.1z"/>',
   star: '<path d="M20 10.5l2.9 5.9 6.5.9-4.7 4.5 1.1 6.4L20 25.2l-5.8 3 1.1-6.4-4.7-4.5 6.5-.9z" fill="#ffc21a"/>',
   trophy: '<path d="M14 11h12v5a6 6 0 01-12 0z"/><path d="M14 13h-3c0 3 1.5 4.5 3.5 4.5M26 13h3c0 3-1.5 4.5-3.5 4.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M18 22h4l.6 3.5h-5.2z"/><rect x="14.5" y="25.5" width="11" height="3.5" rx="1.4"/>',
+  people: '<circle cx="16" cy="15.5" r="3.6"/><circle cx="25" cy="16.5" r="3"/><path d="M9.5 28c0-4.4 2.9-7.2 6.5-7.2s6.5 2.8 6.5 7.2z"/><path d="M21.5 28c.2-3.6 1.6-6 3.5-6s3.3 2.4 3.5 6z"/>',
+  enter: '<path d="M21 11h6.5a1.5 1.5 0 011.5 1.5v15a1.5 1.5 0 01-1.5 1.5H21"/><path d="M11 20h10M17 15.5l4.5 4.5-4.5 4.5" fill="none" stroke-width="6.5"/><path d="M11 20h10M17 15.5l4.5 4.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="3"/>',
+  globe: '<circle cx="20" cy="20" r="9.5"/><path d="M10.5 20h19M20 10.5c-3.3 3-3.3 16 0 19M20 10.5c3.3 3 3.3 16 0 19" fill="none" stroke="#9b52f0" stroke-width="1.8"/>',
+  link: '<path d="M18 22l4-4" fill="none" stroke-width="6"/><path d="M18 22l4-4" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M17.5 17.5l-2.8 2.8a3.5 3.5 0 005 5l2.8-2.8M22.5 22.5l2.8-2.8a3.5 3.5 0 00-5-5l-2.8 2.8" fill="none" stroke-width="6"/><path d="M17.5 17.5l-2.8 2.8a3.5 3.5 0 005 5l2.8-2.8M22.5 22.5l2.8-2.8a3.5 3.5 0 00-5-5l-2.8 2.8" fill="none" stroke="#fff" stroke-width="2.6"/>',
   more: '<circle cx="13" cy="20" r="2.8"/><circle cx="20" cy="20" r="2.8"/><circle cx="27" cy="20" r="2.8"/>',
 };
 
@@ -64,7 +68,7 @@ export const IC = {
   play: orb(G.play, 'green'), pause: orb(G.pause), gear: orb(G.gear), close: orb(G.close, 'red'), check: orb(G.check, 'green'),
   music: orb(G.music), musicOff: orb(G.musicOff, 'grey'), speaker: orb(G.sound), info: orb(G.more), trophy: orb(G.trophy, 'yellow'),
   home: orb(G.home), retry: orb(G.retry, 'green'), next: orb(G.next, 'yellow'), grid: orb(G.grid, 'purple'), menu: orb(G.more),
-  shake: orb(G.shake, 'purple'), hand: orb(G.hand, 'yellow'), sparkle: orb(G.sparkle, 'green'), trash: orb(G.trash, 'red'), cloud: orb(G.cloud, 'grey'),
+  shake: orb(G.shake, 'purple'), hand: orb(G.hand, 'yellow'), sparkle: orb(G.sparkle, 'green'), trash: orb(G.trash, 'red'), cloud: orb(G.cloud, 'grey'), people: orb(G.people, 'green'), enter: orb(G.enter), globe: orb(G.globe, 'purple'), link: orb(G.link, 'yellow'),
   star: star('#ffc21a'), starOff: star('#d8dbe8'), sun: sun(true), sunOff: sun(false), coin, clock, flag, crown,
 };
 // white glyphs for inside the glossy pill buttons
