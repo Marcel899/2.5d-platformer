@@ -174,6 +174,7 @@ scene.add(sun, sun.target);
 const DEPTH = 4;
 const terraces = buildPlatforms(scene, solids, TH, DEPTH);
 // liquid hazard filling the pits (lava / sea / bog): touching it sends you back
+const LIQ_W = Math.max(400, LV.goal[0] + 110), LIQ_X = LIQ_W / 2 - 50; // liquid spans the whole level, however long
 const HAZARD_Y = TH.hazard === 'water' ? -1.3 : -2; // liquid sits down in the pits
 let hazard = null;
 if (TH.hazard) {
@@ -208,7 +209,7 @@ const texFile = { lava: 'lava3.jpg', water: 'water2.jpg', bog: 'bog' }[TH.hazard
   const shade = k => new THREE.Color(k, k, k);
   // rolling surface: a strip of vertices displaced by travelling waves every frame
   // deep strip reaching from the front edge back under the terraces, so pits never show a gap behind
-  const geo = new THREE.PlaneGeometry(400, 26, 320, 6);
+  const geo = new THREE.PlaneGeometry(LIQ_W, 26, Math.round(LIQ_W * 0.8), 6);
   geo.translate(0, 11.05, 0); // plane y → world -z after the rotation: spans z = +1.8 .. -24
   geo.userData.base = Float32Array.from(geo.attributes.position.array);
   // bright only along the front edge, fading to the deep colour further back (no flat glowing sheet behind the terrain)
@@ -220,21 +221,21 @@ const texFile = { lava: 'lava3.jpg', water: 'water2.jpg', bog: 'bog' }[TH.hazard
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
   // unlit like the body below, so surface and front face meet in exactly the same colour (no seam)
-  const surfTex = texFile ? loadTex(400 / TILE, 26 / TILE) : null;
+  const surfTex = texFile ? loadTex(LIQ_W / TILE, 26 / TILE) : null;
   hazard = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, map: surfTex }));
   hazard.userData.skipConvert = true;
-  hazard.rotation.x = -Math.PI / 2; hazard.position.set(150, HAZARD_Y, 0); scene.add(hazard);
+  hazard.rotation.x = -Math.PI / 2; hazard.position.set(LIQ_X, HAZARD_Y, 0); scene.add(hazard);
   // second caustic layer at another scale, drifting the other way and added on top: the pattern
   // shifts and shimmers like real moving liquid instead of sliding as one flat picture
   if (texFile) {
-    const tex2 = loadTex(400 / 4.3, 26 / 4.3);
+    const tex2 = loadTex(LIQ_W / 4.3, 26 / 4.3);
     const shimmer = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex2, vertexColors: true, transparent: true,
       opacity: TH.hazard === 'lava' ? 0.35 : TH.hazard === 'bog' ? 0.15 : 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
-    shimmer.rotation.x = -Math.PI / 2; shimmer.position.set(150, HAZARD_Y + 0.02, 0); shimmer.renderOrder = 1; scene.add(shimmer);
+    shimmer.rotation.x = -Math.PI / 2; shimmer.position.set(LIQ_X, HAZARD_Y + 0.02, 0); shimmer.renderOrder = 1; scene.add(shimmer);
     hazard.userData.tex2 = tex2;
   }
   // the liquid body below fills every pit to the bottom of the world, with a top-to-bottom colour gradient
-  const bodyGeo = new THREE.BoxGeometry(400, HAZARD_Y - GROUND_BOTTOM, 3.9, 1, 8, 1);
+  const bodyGeo = new THREE.BoxGeometry(LIQ_W, HAZARD_Y - GROUND_BOTTOM, 3.9, 1, 8, 1);
   const pos = bodyGeo.attributes.position, cols = [];
   const H = HAZARD_Y - GROUND_BOTTOM;
   for (let i = 0; i < pos.count; i++) {
@@ -243,12 +244,12 @@ const texFile = { lava: 'lava3.jpg', water: 'water2.jpg', bog: 'bog' }[TH.hazard
     cols.push(c.r, c.g, c.b);
   }
   bodyGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  const bodyTex = texFile ? loadTex(400 / TILE, H / TILE, true) : null;
+  const bodyTex = texFile ? loadTex(LIQ_W / TILE, H / TILE, true) : null;
   const depthBody = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ vertexColors: true, map: bodyTex }));
   hazard.userData.texs = [surfTex, bodyTex];
   depthBody.userData.skipConvert = true;
   // top sits just below the lowest wave trough
-  depthBody.position.set(150, (HAZARD_Y + GROUND_BOTTOM) / 2, 0); scene.add(depthBody);
+  depthBody.position.set(LIQ_X, (HAZARD_Y + GROUND_BOTTOM) / 2, 0); scene.add(depthBody);
   if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
@@ -285,7 +286,7 @@ const groundAt = (x, y) => {
   return top;
 };
 const coins = buildCoins(scene, LV.coins, groundAt);
-let coinCount = 0, finished = false, coinStreak = 0, coinStreakT = 0, stompChain = 0, stompPts = 0;
+let coinCount = 0, finished = false, coinStreak = 0, coinStreakT = 0, coinRun = 0, coinRunT = 0, stompChain = 0, stompPts = 0;
 // goal: tall pole with a big gold flag
 const goal = new THREE.Group();
 {
@@ -1476,6 +1477,11 @@ function frame(now) {
   const got = bub ? 0 : coins.update(dt, body, power.type === 'magnet');
   if (got) for (const i of coins.picked) net.event({ k: 'coin', i }); // teammates see the coin vanish and share the count
   coinStreakT = Math.max(0, coinStreakT - dt); if (!coinStreakT) coinStreak = 0;
+  coinRunT = Math.max(0, coinRunT - dt); if (!coinRunT) coinRun = 0;
+  if (got) { // keep grabbing coins without a 2.5 s break: every 10th in a row pays a bonus
+    const tens = Math.floor(coinRun / 10); coinRun += got; coinRunT = 2.5;
+    if (Math.floor(coinRun / 10) > tens) { coinCount += 5; sfx('bonus'); showBanner(`${IC.coin} Streak ${Math.floor(coinRun / 10) * 10}! +5`, 0xf0a800); }
+  }
   if (got) { coinStreak = Math.min(12, coinStreak + got); coinStreakT = 0.7; sfx('coin', Math.pow(2, (coinStreak - 1) / 12)); coinCount += got; /* coin runs climb the scale */ fx.sparkle(body.x + body.w / 2, body.y + 1); coinPop = 0.25; }
   fx.update(dt);
   const pw = [];

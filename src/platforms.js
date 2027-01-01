@@ -360,7 +360,8 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     swamp: ['log', 'wood', 'grass'], snow: ['crystal', 'wood', 'stone'], candy: ['candy', 'cloud', 'grass'], night: ['crystal', 'wood', 'stone'],
     clouds: ['cloud', 'grass', 'wood'], lava: ['girder', 'stone', 'crystal'], blossom: ['wood', 'grass', 'cloud'], void: ['crystal', 'girder', 'stone'],
     reef: ['stone', 'crystal', 'wood'], grave: ['wood', 'stone', 'crystal'], ruins: ['stone', 'cloud', 'grass'],
-    city: ['girder', 'crystal', 'stone'], cave: ['crystal', 'stone', 'log'], haunt: ['wood', 'stone', 'crystal'] };
+    city: ['girder', 'crystal', 'stone'], cave: ['crystal', 'stone', 'log'], haunt: ['wood', 'stone', 'crystal'],
+    mush: ['grass', 'log', 'wood'], mist: ['log', 'crystal', 'stone'] };
   const mix = MIX[th.key] || ['grass', 'wood', 'stone'];
   const CRYS = { snow: 0x9ae0ff, night: 0x8a7aff, lava: 0xff8a3a, void: 0xc070ff, reef: 0x5af0d0, grave: 0x7affb0, city: 0xff5ad8, cave: 0x5ad8ff, haunt: 0xb070ff };
   function styled(s, d) {

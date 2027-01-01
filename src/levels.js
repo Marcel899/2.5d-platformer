@@ -1,4 +1,4 @@
-// Level data + themes. Level 1 is hand-built; 2-10 are generated (seeded, always the same),
+// Level data + themes. Level 1 is hand-built; the rest are generated (seeded, always the same),
 // each with its own mix of mechanics so the themes play differently.
 // Solids: [x, y, w, h, kind?]  kind: 'oneway' | 'invisible' | 'spring'
 // Movers: [x, y, w, h, axis, range, speed]   Enemies: ['walker', x, y, minX, maxX] | ['flyer', x, y]
@@ -41,6 +41,10 @@ export const THEMES = {
     trees: 'none', bushes: false, grassTufts: true, rocks: true, flower: null, tint: 0x8aa8e8 },
   haunt:  { label: 'Haunted', skyImg: 'sky-haunt.webp', skyK: 0.62, bg: 0x1a1448, fog: 0x241a5a, sky: 0xffffff, grass: 0x8a2470, drip: 0xb8963a, dirt: 0x3e3470, under: 0x241c48, sun: 0xffc890, sunI: 0.95, hemiS: 0x8a7ae0, hemiG: 0x2a1640, hemiI: 0.8,
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: null, tint: 0x9a88d8, interior: true },
+  mush:   { label: 'Mushroom', skyImg: 'sky-mush1.webp', skyImg2: 'sky-mush2.webp', skyK: 0.6, bg: 0x7ab8f0, fog: 0xc8d8ff, sky: 0xffffff, grass: 0x6ad03a, drip: 0x4aa82a, dirt: 0xe8d0b0, under: 0xa88a90, sun: 0xfff4e0, sunI: 1.45, hemiS: 0xd0e0ff, hemiG: 0x806a8a, hemiI: 0.8,
+    trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xff6a6a },
+  mist:   { label: 'Mistwood', skyImg: 'sky-swamp2.webp', skyK: 0.6, bg: 0x0e4a4a, fog: 0x2a8a78, sky: 0xffffff, grass: 0x2f9a78, drip: 0x1f7a60, dirt: 0x3e5a5a, under: 0x24383c, sun: 0xc8ffe8, sunI: 1.1, hemiS: 0x80d8c0, hemiG: 0x183838, hemiI: 0.8,
+    trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: 0xff9ad0, tint: 0x80c0a8, hazard: 'bog' },
 };
 for (const k in THEMES) THEMES[k].key = k;
 
@@ -91,6 +95,8 @@ const STYLES = {
   city:   { foes: 'city', deck: {} },
   cave:   { foes: 'cave', deck: {}, stone: true },
   haunt:  { foes: 'haunt', deck: {}, stone: true, hard: 1.3 },
+  mush:   { foes: 'mush', deck: {} },
+  mist:   { foes: 'mist', deck: {}, stone: true, hard: 1.1 },
   lava:   { foes: 'lava', deck: { upper: 2, fire: 3, mover: 2, crumble: 2, lift: 1, chimney: 2, dash: 1 }, stone: true },
 };
 // each world's enemy roster: ground patrollers and flyers
@@ -113,7 +119,10 @@ const FOES = {
   city:   { ground: ['golem', 'walker'], air: ['bat', 'ghost'] },
   cave:   { ground: ['slime', 'golem'], air: ['bat', 'bat'] },
   haunt:  { ground: ['walker', 'golem'], air: ['ghost', 'ghost', 'bat'] },
-};// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
+  mush:   { ground: ['slime', 'walker'], air: ['crow', 'bat'] },
+  mist:   { ground: ['slime', 'golem'], air: ['ghost', 'jelly'] },
+};
+// how demanding each set-piece is to introduce: easy ones may open a level, hard ones wait
 const EASY = new Set(['vent', 'orbit', 'spinner', 'portal', 'upper', 'pillars', 'mover', 'spring', 'lift', 'spikes']);
 
 function generate(n, style, plan) {
@@ -503,6 +512,77 @@ function generate(n, style, plan) {
         x += 2.6 + gap; top = Math.max(isl ? -1 : 0.5, Math.min(Math.max(5, top), top + [-1, 0, 1, 2][Math.floor(r() * 4)]));
       }
     },
+    // bonus rift: an optional gate up on a ledge warps you to a coin room in the sky; walk off its end to drop back down
+    bonusRift(d) {
+      const L = 20, ry = top + 11;
+      ground(x, L, top);
+      solids.push([x + 3, top + 2.4, 4, 0.6, 'oneway'], [x + 3, ry - 0.7, 12, 0.7, 'oneway'], [x + 8, ry + 2.3, 5, 0.6, 'oneway']);
+      portals.push([x + 5.6, top + 3, x + 4.2, ry]);
+      for (let i = 0; i < 8; i++) coins.push([x + 6 + i * 1.1, ry + 1]);
+      for (let i = 0; i < 4; i++) coins.push([x + 8.8 + i * 1.1, ry + 4]);
+      gems.push([x + 14.2, ry + 1.2]);
+      enemies.push([(FOES[style.foes]?.ground || ['walker'])[0], x + 13, top, x + 9, x + L - 1]);
+      x += L;
+    },
+    // spring tower: bounce from ledge to ledge up a cliff face
+    springTower(d) {
+      const W = 11, floors = 2 + Math.round(r() * 0.6 + d * 0.6);
+      ground(x, W, top); solids.push([x + 6.5, top, 1.3, 0.45, 'spring']);
+      for (let i = 1; i <= floors; i++) {
+        const left = i % 2, ly = top + i * 5, lx = left ? x + 1 : x + 5.5;
+        solids.push([lx, ly - 0.6, 4, 0.6, 'oneway']);
+        if (i < floors) solids.push([left ? lx + 0.4 : lx + 2.3, ly, 1.3, 0.45, 'spring']);
+        coins.push([lx + 1, ly + 1.2], [lx + 3, ly + 1.2], [x + W / 2, ly - 2]);
+      }
+      solids.push([x + W, -2, 4, top + floors * 5 + 2, style.stone ? 'stone' : undefined].filter(v => v !== undefined));
+      x += W + 4; top += floors * 5;
+    },
+    // fork: crumbling planks up high (coins and a gem), or a ferry down low
+    fork(d) {
+      const S = 15 + Math.round(d * 4), n = 4, st = S / n;
+      ground(x, 5, top); solids.push([x + 1.6, top + 2.4, 2.4, 0.6, 'oneway']);
+      x += 5;
+      for (let i = 0; i < n; i++) { solids.push([x + 0.4 + i * st, top + 4.4, 1.9, 0.6, 'crumble', Math.max(0.42, 0.65 - d * 0.2)]); coins.push([x + 1.3 + i * st, top + 6.2]); }
+      gems.push([x + S - 1, top + 7.6]);
+      movers.push([x + S / 2 - 1.5, top - 0.5, 3, 0.6, 'x', S / 2 - 2.2, 0.9 + d * 0.5]);
+      coins.push([x + S / 3, top + 1.5], [x + S * 2 / 3, top + 1.5]);
+      x += S;
+    },
+    // orb field: short islands with a spiked orb sweeping each gap; jump when it swings away
+    orbField(d) {
+      const n = 2 + Math.round(d), gap = 3.4 + d * 0.6;
+      for (let i = 0; i < n; i++) {
+        orbs.push([x + gap / 2, top + 1.6, 2, (1.3 + d * 0.6) * (i % 2 ? 1 : -1), 1]);
+        arc(x, x + gap, top, 2); x += gap;
+        ground(x, 5, top); x += 5;
+      }
+      x += 2.4;
+    },
+    // pistons: a row of platforms bobbing up and down at different speeds
+    pistons(d) {
+      const n = 3 + Math.round(r() + d);
+      x += 2;
+      for (let i = 0; i < n; i++) {
+        movers.push([x, top + 0.2, 2.3, 0.6, 'y', 1.1 + d * 0.4, 0.9 + d * 0.4 + (i % 3) * 0.3]);
+        coins.push([x + 1.15, top + 3.6]); x += 2.3 + 2.2 + d * 0.5;
+      }
+    },
+    // headwind: reversed speed pads fling you back toward spikes; hop over them
+    headwind(d) {
+      const n = 2 + Math.round(d);
+      for (let i = 0; i < n; i++) {
+        ground(x, 10, top);
+        spikes.push([x + 2.5, top, 1.5]); solids.push([x + 6, top, 2, 0.25, 'boost', -1]);
+        arc(x + 5.5, x + 8.5, top, 2); x += 10;
+      }
+    },
+    // joyride: no danger, just speed: a long boosted run through waves of coins
+    joyride(d) {
+      const L = 34; ground(x, L, top);
+      for (const o of [1, 12, 23]) solids.push([x + o, top, 2, 0.25, 'boost', 1]);
+      for (let i = 0; i < 24; i++) coins.push([x + 4 + i * 1.2, top + 1.3 + Math.max(0, Math.sin(i * 0.55)) * 1.6]);
+      x += L;
+    },
     // ---- Haunted pieces
     // ghost gallery: a long low-ceilinged hall; chandeliers drop from the ceiling while ghosts drift after you
     hauntHall(d) {
@@ -555,12 +635,13 @@ function generate(n, style, plan) {
   ground(x, 20, 0); x += 20; coins.push([5, 1.2]);
   // each level follows its own hand-written script of set-pieces (see PLANS): no two levels share a structure
   const script = plan.script.map(k => isl && ['chimney', 'climb', 'cave', 'tunnelMini', 'iceVault'].includes(k) ? 'pillars' : k);
-  // plus one wildcard beat drawn at random, so no two levels share the same extras
-  const pool = ['islands', 'rockfall', 'descent', 'springs', 'islands', 'descent'].filter(k => !script.includes(k) && !(isl && k === 'rockfall'));
-  if (pool.length && r() < 0.85) {
-    const at = 1 + Math.floor(r() * (script.length - 1));
-    const w = pool[Math.floor(r() * pool.length)];
-    if (script[at - 1] !== w && script[at] !== w) script.splice(at, 0, w);
+  // plus three wildcard beats drawn at random (two in the opening worlds), so levels run longer and no two share the same extras
+  const swim = style.foes === 'reef';
+  const pool = ['islands', 'rockfall', 'descent', 'springs', 'bonusRift', 'springTower', 'fork', 'orbField', 'pistons', 'headwind', 'joyride', 'fire', 'spinner', 'orbit']
+    .filter(k => !script.includes(k) && !(isl && ['rockfall', 'springTower'].includes(k)) && !(swim && ['fire', 'springs', 'springTower', 'headwind', 'joyride'].includes(k)) && !(n < 7 && ['orbField', 'fire', 'spinner', 'orbit', 'headwind'].includes(k)));
+  for (let i = n < 5 ? 2 : 3; i > 0 && pool.length; i--) {
+    const w = pool.splice(Math.floor(r() * pool.length), 1)[0];
+    script.splice(1 + Math.floor(r() * (script.length - 1)), 0, w);
   }
   const count = script.length;
   const seq = []; let sinceCp = 0;
@@ -650,7 +731,7 @@ function generate(n, style, plan) {
   return { solids, movers, checkpoints, coins, enemies, boxes, spikes, fires, orbs, portals, zones, rocks, goal, seq, gems: gems.slice(0, 3) };
 }
 
-// 30 levels, two per world. Each has its own script (the order of set-pieces), power-ups and finale,
+// 40 levels, two per world. Each has its own script (the order of set-pieces), power-ups and finale,
 // so the pair from one world shares a look but never a structure.
 const PLANS = [
   ['Green Hills', 'meadow', null],
@@ -689,6 +770,10 @@ const PLANS = [
   ['Phantom Gallery', 'haunt', { powers: ['copter', 'mini'], script: ['trapdoors', 'spinner', 'tunnelMini', 'grandStairs', 'hauntHall', 'blink', 'portal', 'islands', 'spikes', 'chimney', 'trapdoors', 'spinner', 'hauntHall', 'gauntlet'] }],
   ['Sky Ruins', 'ruins', { powers: ['copter', 'glide'], script: ['spinner', 'portal', 'vent', 'mover', 'switchBridge', 'orbit', 'secretSky', 'spring', 'crumble'] }],
   ['Last Light', 'ruins', { powers: ['copter', 'star', 'double'], script: ['portal', 'spinner', 'orbit', 'switchBridge', 'blink', 'mover', 'secretSky', 'spring', 'crumble', 'dash', 'vent', 'gauntlet'] }],
+  ['Toadstool Glen', 'mush', { powers: ['double', 'copter'], script: ['bricks', 'springs', 'springTower', 'bonusRift', 'pistons', 'descent', 'fork', 'gauntlet', 'joyride', 'spring', 'pillars'] }],
+  ['Spore Summit', 'mush', { powers: ['glide', 'mini'], script: ['springTower', 'islands', 'tunnelMini', 'headwind', 'blink', 'descent', 'springs', 'bonusRift', 'orbField', 'mover', 'climb'] }],
+  ['Mistwood Marsh', 'mist', { powers: ['shield', 'magnet'], script: ['pistons', 'cave', 'orbField', 'crumble', 'bonusRift', 'fork', 'rockfall', 'switchBridge', 'trapdoors', 'lift', 'gauntlet'] }],
+  ['Lantern\u2019s End', 'mist', { powers: ['star', 'copter', 'fire'], script: ['headwind', 'grandStairs', 'pistons', 'spinner', 'fork', 'portal', 'springTower', 'hauntHall', 'orbField', 'blink', 'joyride', 'dash', 'trapdoors'] }],
 ];
 // Cleanup pass: nothing may spawn inside anything else.
 function sanitize(lv) {
@@ -704,7 +789,7 @@ function sanitize(lv) {
     if (s.k === 'invisible' || s.y <= -1.9) return true;
     const others = solids.filter((o, j) => j !== i && o.k !== 'invisible');
     const pad = s.k === 'oneway' ? 0.3 : 0;
-    return !others.some(o => hit(s, o, pad)) && !moverZones.some(z => hit(s, z, 0.2));
+    return !others.some(o => hit(s, o, pad) && !(o.k === 'spring' && Math.abs(o.y - s.y - s.h) < 0.01)) && /* a spring may stand on a ledge */ !moverZones.some(z => hit(s, z, 0.2));
   });
   // coins: lift out of any solid, and out of a mover path's body
   const coins = lv.coins.map(([cx, cy]) => {

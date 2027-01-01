@@ -522,6 +522,8 @@ const SETS = {
   Void:    [() => crystals([0xa060ff, 0xff70e0, 0x7040ff]), obsidianSpires],
   Haunted: [candelabra, candelabra, grandClock, armchair, bookshelf],
   City:    [neonSign, () => neonSign(0x5af0ff), antenna, waterTank, acUnit, stairHut],
+  Mushroom: [mushroomCluster, mushroomCluster, mushroomCluster, signpost],
+  Mistwood: [cattails, glowShrooms, glowShrooms, stoneLantern],
   Cave:    [() => crystals([0x5ad8ff, 0xb070ff, 0x8ae8ff]), () => crystals([0x6ac8ff, 0xd080ff]), stalagmite, glowShrooms],
   Volcano: [obsidianSpires, obsidianSpires, lavaBrazier, brokenColumn, () => banner(0xc8301a, emblemFlame(0xffa020))],
 };
