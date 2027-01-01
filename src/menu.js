@@ -105,10 +105,11 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   };
   // ---------- Home screen + settings ----------
   const home = document.createElement('div'); home.id = 'home'; home.className = 'panel'; home.hidden = true;
-  home.innerHTML = `<div class="hbg" style="background-image:url(assets/${levels[next].theme.skyImg || 'sky.webp'})"></div><div class="hs">
-    <h1>Lantern<br>Run<svg class="lantern" viewBox="0 0 64 80" aria-hidden="true"><path d="M32 2v10" stroke="#fff" stroke-width="5" stroke-linecap="round"/><rect x="16" y="10" width="32" height="10" rx="5" fill="#fff"/><rect x="10" y="17" width="44" height="48" rx="16" fill="#ffb31f"/><path d="M32 27c8 9 8 19 0 27-8-8-8-18 0-27z" fill="#fff3c4"/><rect x="16" y="62" width="32" height="10" rx="5" fill="#fff"/></svg></h1>
-    <div class="hbtns"><button class="btn solo">${GL.play}<span>Solo<small>World ${wl(next)} · ${levels[next].name}</small></span></button><button class="btn online">${GL.people}<span>Play with friends</span></button><button class="btn hset">${GL.gear}<span>Settings</span></button></div>
-    <div class="ver">${IC.star} ${levels.reduce((a, _, i) => a + starsOf(i), 0)} / ${levels.length * 3}</div></div>`;
+  // glows sit on the painted lanterns: x, y in % of the painting
+  home.innerHTML = `<div class="hbg">${[[13.6, 28.5], [21.5, 47], [78.3, 36], [83.6, 43]].map(([x, y], i) => `<i style="left:${x}%;top:${y}%;animation-delay:${-i * 0.9}s"></i>`).join('')}</div>
+    <div class="hs"><h1><img src="assets/logo.webp" alt="Lantern Run" width="1400" height="383"></h1>
+    <div class="hbtns"><button class="btn solo">${GL.play}<span>Play<small>World ${wl(next)} · ${levels[next].name}</small></span></button><button class="btn online">${GL.people}<span>Friends</span></button><button class="btn hset">${GL.gear}<span>Settings</span></button></div></div>
+    <div class="ver">${IC.star} ${levels.reduce((a, _, i) => a + starsOf(i), 0)} / ${levels.length * 3}</div>`;
   const setp = document.createElement('div'); setp.id = 'settings'; setp.className = 'panel'; setp.hidden = true;
   document.body.append(home, setp);
   const rows = [
@@ -255,6 +256,7 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   api.pause = () => { pause.querySelector('.groom').hidden = !hooks.net?.room(); pause.hidden = false; pause.querySelector('.resume').focus({ preventScroll: true }); };
   api.home = () => { home.hidden = false; };
   api.settings = () => { renderSettings(); setp.hidden = false; };
+  api.covers = () => open || !home.hidden; // a full-screen page hides the game completely
   const base = api.isOpen; api.isOpen = () => base() || !home.hidden || !setp.hidden || !pause.hidden || !onl.hidden;
   // one soft click for every UI button
   document.addEventListener('pointerdown', e => { if (e.target.closest('.btn,.tile,.lc,.tg,#menuBtn,#musicBtn,#menu .home,#menu .gear')) sfx('ui'); });

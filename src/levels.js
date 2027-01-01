@@ -8,31 +8,31 @@ export const THEMES = {
   meadow: { label: 'Meadow', bg: 0x66d23e, fog: 0xa8dcf5, sky: 0xffffff, grass: 0x4fd41a, drip: 0x3cb814, dirt: 0xd98a4a, under: 0xb8693a, sun: 0xfff1d6, sunI: 1.45, hemiS: 0xbfe3ff, hemiG: 0x5a8a2a, hemiI: 0.75,
     trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffffff },
   autumn: { label: 'Autumn', skyImg: 'sky-autumn.webp',  bg: 0xd98a3a, fog: 0xf3c99a, sky: 0xffa860, grass: 0xe8902a, drip: 0xc8661c, dirt: 0x9a5a34, under: 0x7a4428, sun: 0xffd9a8, sunI: 1.4, hemiS: 0xffe0b8, hemiG: 0x804020, hemiI: 0.7,
-    trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: 0xffd040, tint: 0xffa860 },
+    trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: 0xffd040, tint: 0xffc890, leaf: [0xf08420, 0xd8452a, 0xf2b630] },
   desert: { label: 'Desert', skyImg: 'sky-desert.webp',  bg: 0xe8c27a, fog: 0xf5ddb0, sky: 0xffc080, grass: 0xf0cf78, drip: 0xd9b056, dirt: 0xc9773e, under: 0xa85a30, sun: 0xfff0c8, sunI: 1.6, hemiS: 0xfff0d0, hemiG: 0xa07040, hemiI: 0.7,
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0xffd8a8 },
   beach:  { label: 'Beach', skyImg: 'sky-beach.webp',   bg: 0x5cc8e8, fog: 0xbfe8f5, sky: 0xe8fbff, grass: 0xf6e3a8, drip: 0xe6cc86, dirt: 0xe8b878, under: 0xc89858, sun: 0xfff6e0, sunI: 1.5, hemiS: 0xc8f0ff, hemiG: 0xc0a070, hemiI: 0.8,
-    trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xff8ab0, hazard: 'water' },
+    trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xff8ab0, hazard: 'water' },
   swamp:  { label: 'Swamp', skyImg: 'sky-swamp.webp', skyK: 0.58, bg: 0x4a5a24, fog: 0x94a85c, sky: 0x88b070, grass: 0x7a9a2a, drip: 0x56751a, dirt: 0x5a4a30, under: 0x3a3020, sun: 0xe0f0c0, sunI: 1.1, hemiS: 0xa0c090, hemiG: 0x303820, hemiI: 0.7,
-    trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: null, tint: 0xa8b880, hazard: 'bog' },
+    trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: null, tint: 0xa8b880, leaf: [0x96a832, 0x7a9440], hazard: 'bog' },
   snow:   { label: 'Snow', skyImg: 'sky-snow.webp',    bg: 0xdbeaf5, fog: 0xe6f0fa, sky: 0xd0e8ff, grass: 0xf4f8ff, drip: 0xd6e6f5, dirt: 0x7d8fa8, under: 0x5f6f88, sun: 0xf0f6ff, sunI: 1.3, hemiS: 0xe0f0ff, hemiG: 0x8090a8, hemiI: 0.85,
-    trees: 'bare', bushes: true, grassTufts: false, rocks: true, flower: null, tint: 0xe6f2ff },
+    trees: 'bare', bushes: true, grassTufts: false, rocks: true, flower: null, tint: 0xe6f2ff, leaf: [0xd4e8f8, 0xb4d4ea] },
   candy:  { label: 'Candy', skyImg: 'sky-candy.webp',   bg: 0xffc6e6, fog: 0xffe0f0, sky: 0xffa8dc, grass: 0xff8ac8, drip: 0xff62b0, dirt: 0xfff0e0, under: 0xe8c0a8, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f0, hemiG: 0xc08aa0, hemiI: 0.8,
-    trees: 'green', bushes: true, grassTufts: false, rocks: false, flower: 0xff62b0, tint: 0xffb8e0 },
+    trees: 'green', bushes: true, grassTufts: false, rocks: false, flower: 0xff62b0, tint: 0xffd8ec, leaf: [0xff86c0, 0x8ee0d0, 0xc49cff] },
   night:  { label: 'Night', skyImg: 'sky-night.webp',   bg: 0x1c2448, fog: 0x27305a, sky: 0x3040a0, grass: 0x3a9a5a, drip: 0x2c7a48, dirt: 0x6a4a5a, under: 0x4a3448, sun: 0x9fb4ff, sunI: 0.9, hemiS: 0x6070c0, hemiG: 0x202040, hemiI: 0.65,
-    trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xbfd0ff, tint: 0x8898d8 },
+    trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xbfd0ff, tint: 0x8898d8, leaf: [0x3c64b8, 0x2f8a98] },
   clouds: { label: 'Sky', skyImg: 'sky-clouds.webp', skyK: 0.6, bg: 0xbfe2ff, fog: 0xb8d8ff, sky: 0xffffff, grass: 0xffffff, drip: 0xe8f2ff, dirt: 0xd8e6f5, under: 0xb8cce0, sun: 0xffffff, sunI: 1.4, hemiS: 0xe0f4ff, hemiG: 0x9ab0d0, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: 0xfff4a0 },
   lava:   { label: 'Volcano', skyImg: 'sky-lava.webp', bg: 0x3a1410, fog: 0x6a2410, sky: 0xff4a1c, grass: 0x3a3236, drip: 0xff6a1a, dripGlow: 0xd03a00, dirt: 0x5a2a22, under: 0x3a1a16, underGlow: 0x401000, sun: 0xffb080, sunI: 1.2, hemiS: 0xff9070, hemiG: 0x401010, hemiI: 0.7,
     trees: 'bare', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x5a4446, hazard: 'lava' },
   blossom: { label: 'Blossom', skyImg: 'sky-blossom.webp', skyK: 0.7, bg: 0xb8a8f0, fog: 0xe8d8ff, sky: 0xffffff, grass: 0x8ac86a, drip: 0x6aa84a, dirt: 0xc89a7a, under: 0x9a7068, sun: 0xfff0f8, sunI: 1.4, hemiS: 0xffe0f4, hemiG: 0x806a8a, hemiI: 0.8,
-    trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffb0d0, tint: 0xffd0e8 },
+    trees: 'green', bushes: true, grassTufts: true, rocks: true, flower: 0xffb0d0, tint: 0xffd0e8, leaf: [0xff9cc4, 0xffc2dc, 0xf57fb0] },
   void:   { label: 'Void', skyImg: 'sky-void.webp', skyK: 0.7, bg: 0x1a0a30, fog: 0x2a1450, sky: 0x8040ff, grass: 0xb08af0, drip: 0xc88aff, dripGlow: 0x8a40e0, dirt: 0x6a5498, under: 0x24183a, underGlow: 0x30104a, sun: 0xd0b0ff, sunI: 1.1, hemiS: 0xa080ff, hemiG: 0x200a40, hemiI: 0.75,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8a70c0 },
   grave:  { label: 'Graveyard', skyImg: 'sky-grave.webp', skyK: 0.7, bg: 0x1a1440, fog: 0x2a2060, sky: 0x5040c0, grass: 0x4a6a7a, drip: 0x3a5a6a, dirt: 0x4a3e66, under: 0x2a2244, sun: 0xb0a8ff, sunI: 0.95, hemiS: 0x7060d0, hemiG: 0x201840, hemiI: 0.7,
     trees: 'none', bushes: false, grassTufts: true, rocks: true, flower: null, tint: 0x8a80c8 },
   ruins:  { label: 'Ruins', skyImg: 'sky-ruins.webp', skyK: 0.55, bg: 0x5a60d0, fog: 0x8a90e8, sky: 0xffffff, grass: 0x4aa88a, drip: 0x3a8a7a, dirt: 0x7a6ab0, under: 0x5a4a90, sun: 0xe8e0ff, sunI: 1.3, hemiS: 0xc0c8ff, hemiG: 0x40306a, hemiI: 0.8,
-    trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xc080ff, tint: 0xa8a0e0 },
+    trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xc080ff, tint: 0xa8a0e0, leaf: [0x4ab89a, 0x9a78e0] },
   reef:   { label: 'Reef', underwater: true, skyImg: 'sky-reef.webp', skyK: 0.6, bg: 0x0a4a6a, fog: 0x0e5a7a, sky: 0x40b0d0, grass: 0x3aa890, drip: 0x2a8a78, dirt: 0xc8b088, under: 0x5a6a6a, sun: 0xc0f0ff, sunI: 1.2, hemiS: 0x80e0ff, hemiG: 0x0a3050, hemiI: 0.85,
     trees: 'none', bushes: false, grassTufts: false, rocks: true, flower: null, tint: 0x8ad0d0 },
   city:   { label: 'City', skyImg: 'sky-city.webp', skyK: 0.6, bg: 0x1a1a5a, fog: 0x2c2a88, sky: 0xffffff, grass: 0x6a62d8, drip: 0x4a44b8, dripGlow: 0xff4ad8, dirt: 0x3a3a86, under: 0x221f52, underGlow: 0x3a1060, sun: 0xd0c0ff, sunI: 1.05, hemiS: 0x8a80ff, hemiG: 0x2a1050, hemiI: 0.8,
@@ -42,9 +42,9 @@ export const THEMES = {
   haunt:  { label: 'Haunted', skyImg: 'sky-haunt.webp', skyK: 0.62, bg: 0x1a1448, fog: 0x241a5a, sky: 0xffffff, grass: 0x8a2470, drip: 0xb8963a, dirt: 0x3e3470, under: 0x241c48, sun: 0xffc890, sunI: 0.95, hemiS: 0x8a7ae0, hemiG: 0x2a1640, hemiI: 0.8,
     trees: 'none', bushes: false, grassTufts: false, rocks: false, flower: null, tint: 0x9a88d8, interior: true },
   mush:   { label: 'Mushroom', skyImg: 'sky-mush.webp', skyK: 0.6, bg: 0x7ab8f0, fog: 0xc8d8ff, sky: 0xffffff, grass: 0x6ad03a, drip: 0x4aa82a, dirt: 0xe8d0b0, under: 0xa88a90, sun: 0xfff4e0, sunI: 1.45, hemiS: 0xd0e0ff, hemiG: 0x806a8a, hemiI: 0.8,
-    trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xff6a6a },
+    trees: 'none', bushes: true, grassTufts: true, rocks: true, flower: 0xff6a6a, leaf: [0x5cc24a, 0x38b8a8] },
   mist:   { label: 'Mistwood', skyImg: 'sky-mist.webp', skyK: 0.6, bg: 0x0e4a4a, fog: 0x2a8a78, sky: 0xffffff, grass: 0x2f9a78, drip: 0x1f7a60, dirt: 0x3e5a5a, under: 0x24383c, sun: 0xc8ffe8, sunI: 1.1, hemiS: 0x80d8c0, hemiG: 0x183838, hemiI: 0.8,
-    trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: 0xff9ad0, tint: 0x80c0a8, hazard: 'bog' },
+    trees: 'mixed', bushes: true, grassTufts: true, rocks: true, flower: 0xff9ad0, tint: 0x80c0a8, leaf: [0x2fa088, 0x3a7c9a], hazard: 'bog' },
 };
 for (const k in THEMES) THEMES[k].key = k;
 
@@ -649,6 +649,7 @@ function generate(n, style, plan) {
     const prog = k / (count - 1), d = Math.min(style.hard || 1, diff * (style.hard || 1) * (0.6 - diff * 0.05 + (0.5 + diff * 0.2) * prog)); // ramps up within the level, steeper in later worlds
     const kind = script[k];
     P[kind](d); seq.push(kind);
+    if (style.wet) top = Math.min(top, 1); // liquid worlds come back down to the waterline, so the pits stay full
     // rest ground: a breather; checkpoints here, the odd box, rarely a single enemy
     const w = Math.round(r() < 0.3 + diff * 0.2 ? pick(3, 4) : pick(5, 10 - diff * 3)); // later worlds give shorter breathers
     const ice = style.ice && k > 0 && r() < 0.6;
@@ -830,4 +831,4 @@ function sanitize(lv) {
 }
 const THREE_clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const LEVELS = PLANS.map(([name, t, plan], i) => ({ id: i, name, theme: THEMES[t], world: Math.floor(i / 2) + 1, ...sanitize(i === 0 ? level1 : generate(i + 1, { ...STYLES[t], deck: STYLES[t]?.deck || {} }, plan)) }));
+export const LEVELS = PLANS.map(([name, t, plan], i) => ({ id: i, name, theme: THEMES[t], world: Math.floor(i / 2) + 1, ...sanitize(i === 0 ? level1 : generate(i + 1, { ...STYLES[t], deck: STYLES[t]?.deck || {}, wet: !!THEMES[t].hazard }, plan)) }));

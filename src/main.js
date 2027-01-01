@@ -5,6 +5,7 @@ import { createTraps } from './traps.js';
 import { buildNature, buildCoins } from './nature.js';
 import { createFX } from './fx.js';
 import { shadeGradient } from './decor.js';
+import { bake, poolLights } from './bake.js';
 import { createEnemies } from './enemies.js';
 import { createBlocks, ITEM_COLORS } from './blocks.js';
 import { buildPlatforms, roundBox, GROUND_BOTTOM } from './platforms.js';
@@ -80,7 +81,8 @@ renderer.setPixelRatio(LOWQ ? 1 : Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = !LOWQ;
 renderer.shadowMap.type = IOS ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // soft PCF costs a lot of fill on iPad GPUs
 renderer.outputEncoding = THREE.sRGBEncoding;
-let flagTick = 0, shadowHalf = false, shadowN = 0; // frame-skipping counters (see autoRes)
+if (IOS) renderer.shadowMap.autoUpdate = false; // iPads redraw shadows every other frame
+let flagTick = 0, shadowHalf = IOS && !LOWQ, shadowN = 0; // frame-skipping counters (see autoRes)
 document.body.prepend(renderer.domElement);
 // if the GPU drops our textures (memory pressure on iPads), reload once instead of showing a blank world
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!sessionStorage.getItem('lanternrun.glreload')) { sessionStorage.setItem('lanternrun.glreload', '1'); setTimeout(() => location.reload(), 300); } });
@@ -235,7 +237,7 @@ const texFile = { lava: 'lava3.jpg', water: 'water2.jpg', bog: 'bog' }[TH.hazard
   depthBody.userData.skipConvert = true;
   // top sits just below the lowest wave trough
   depthBody.position.set(LIQ_X, (HAZARD_Y + GROUND_BOTTOM) / 2, 0); scene.add(depthBody);
-  if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); scene.add(glowL); hazard.userData.light = glowL; }
+  if (TH.hazard === 'lava') { const glowL = new THREE.PointLight(0xff6a20, 1.2, 14); glowL.userData.live = true; scene.add(glowL); hazard.userData.light = glowL; }
 }
 function updateHazard(t, dt) {
   if (!hazard) return;
@@ -264,6 +266,7 @@ function updateHazard(t, dt) {
   }
 }
 buildNature(scene, solids, DEPTH, TH, terraces);
+const STATIC = scene.children.filter(o => o.type === 'Group'); // terrain and scenery: baked into few meshes below
 // top of the highest static solid directly below (x, y), or null
 const groundAt = (x, y) => {
   let top = null;
@@ -420,7 +423,7 @@ function updateBuddies(dt) {
     else u.inner.position.y = 0.08;
   }
 }
-let lastHud = '', progEls = null;
+let lastHud = '', lastPw = '', hudTick = 0, progEls = null;
 let blinkT = 2, runPhase = 0, idleK = 0, idleT = 0;
 // power-up outfits, parented to the body so they squash and stretch with it. Each is a small
 // hand-built costume with layered parts and its own idle animation (see the frame loop).
@@ -885,6 +888,7 @@ const updateTraps = dt => traps.update(dt, body);
 const trapHit = () => traps.hits(body);
 
 const DT = 1 / 120;
+let lastX = body.x, lastY = body.y;
 let acc = 0, last = performance.now(), squash = 1, camX = body.x, camY = body.y, lookAhead = 0;
 let prevVy = 0, stepT = 0, camShake = 0, coinPop = 0, throwT = 0, spinT = 0, gemPop = 0; // player-interaction VFX state
 function fixedStep() {
@@ -995,6 +999,12 @@ function fixedStep() {
   }
 }
 
+// fewer, bigger meshes: each platform, prop and the goal becomes one mesh per look (after the traps have tinted theirs)
+for (const g of STATIC) { const pad = g.userData.pad; if (pad) bake(pad); bake(g, pad ? [pad] : []); }
+bake(goal, [goal.userData.star, goal.userData.flag, goal.userData.ring]);
+// everything that stays near its own spot may be skipped while it is far off screen (see drawScene)
+STATIC.forEach(o => { o.userData.cull = true; });
+const aimLights = poolLights(scene);
 // colours above are authored in sRGB; convert once now that output is sRGB-encoded
 const seen = new Set();
 scene.traverse(o => [].concat(o.material || []).forEach(m => {
@@ -1158,12 +1168,13 @@ const ruinsFx = TH.label === 'Ruins' && (() => {
       const mist = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), cloudM); mist.scale.set(1.4, 0.6, 1); mist.position.set(0.6, -6, 1.6); g.add(mist);
     }
     shadeGradient(g, [rockVC, waterM, crysM, cloudM]);
+    bake(g, g.userData.halo ? [g.userData.halo] : [], true);
     items.push({ g, y, p: rnd() * 6 });
   };  const cloud = (x, y, z, s) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); scene.add(g);
     for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.8 + rnd() * 0.6, 14, 10), cloudM); b.position.set(-1.6 + i * 0.8, Math.sin(i) * 0.3 + (i % 2) * 0.35, rnd() * 0.4); b.scale.y = 0.8; g.add(b); }
     const under = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), cloudShade); under.scale.set(2.6, 0.45, 1); under.position.y = -0.4; g.add(under);
-    items.push({ g, y, p: rnd() * 6, cloud: true, x });
+    bake(g, [], true); items.push({ g, y, p: rnd() * 6, cloud: true, x });
   };
   for (let x = -20; x < L; x += 10 + rnd() * 10) island(x, 2 + rnd() * 10, -22 - rnd() * 20, 0.8 + rnd() * 1.2);
   for (let x = -20; x < L; x += 7 + rnd() * 8) cloud(x, -6 + rnd() * 18, -10 - rnd() * 30, 1 + rnd() * 1.5);
@@ -1240,7 +1251,7 @@ const skyFx = TH.label === 'Sky' && (() => {
     const n = 4 + Math.floor(rnd() * 4);
     for (let i = 0; i < n; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.7 + rnd() * 0.7, 14, 10), cW); b.position.set((i - n / 2) * 0.85, Math.sin(i * 1.7) * 0.3 + (i % 2) * 0.4, rnd() * 0.5); b.scale.y = 0.8; g.add(b); }
     const u = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), cS); u.scale.set(n * 0.55, 0.4, 1); u.position.y = -0.4; g.add(u);
-    items.push({ g, x, y, p: rnd() * 6, k: 'c' });
+    bake(g, [], true); items.push({ g, x, y, p: rnd() * 6, k: 'c' });
   };
   const islet = (x, y, z, sc) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(sc); scene.add(g);
@@ -1249,7 +1260,7 @@ const skyFx = TH.label === 'Sky' && (() => {
     const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.7, 6), dirt); tr.position.set(0.3, 0.5, 0); g.add(tr);
     const cr = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), grass); cr.position.set(0.3, 1, 0); g.add(cr);
     const cl = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), cW); cl.scale.set(2, 0.5, 1.2); cl.position.y = -0.3; g.add(cl);
-    items.push({ g, x, y, p: rnd() * 6, k: 'i' });
+    bake(g, [], true); items.push({ g, x, y, p: rnd() * 6, k: 'i' });
   };
   const balloon = (x, y, z) => {
     const g = new THREE.Group(); g.position.set(x, y, z); scene.add(g);
@@ -1257,7 +1268,7 @@ const skyFx = TH.label === 'Sky' && (() => {
     for (let i = 0; i < 8; i++) { const seg = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12, i / 8 * Math.PI * 2, Math.PI / 4), new THREE.MeshStandardMaterial({ color: cols[i % 2], roughness: 0.6 })); seg.scale.set(0.9, 1.1, 0.9); g.add(seg); }
     const bk = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.45), new THREE.MeshStandardMaterial({ color: 0x9a6a3a })); bk.position.y = -1.6; g.add(bk);
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.8, 4), new THREE.MeshBasicMaterial({ color: 0x5a3a1a })); rope.position.set(dx * 0.2, -1.1, dz * 0.2); g.add(rope); }
-    items.push({ g, x, y, p: rnd() * 6, k: 'b' });
+    bake(g, [], true); items.push({ g, x, y, p: rnd() * 6, k: 'b' });
   };
   for (let x = -20; x < L; x += 6 + rnd() * 7) cloud(x, -4 + rnd() * 16, -8 - rnd() * 30, 1 + rnd() * 1.6);
   for (let x = -10; x < L; x += 12 + rnd() * 10) cloud(x, -6.5 - rnd() * 1.5, -2 - rnd() * 3, 1.4 + rnd());
@@ -1352,12 +1363,31 @@ function autoRes(dt) {
   else if (frameAvg < 1 / 57 && resK < resMax && resT > 6) { resK = Math.min(resMax, resK + 0.1); renderer.setPixelRatio(resK); resT = 0; }
   else if (resT > 6) resT = 2;
 }
+// three walks every object of the level each frame, on screen or not: only hand it the stretch around the camera
+const nearCam = o => {
+  let e = o.userData.ex;
+  if (!e) { const b = new THREE.Box3().setFromObject(o); e = o.userData.ex = b.isEmpty() ? [-2, 2] : [b.min.x - o.position.x, b.max.x - o.position.x]; }
+  return o.position.x + e[1] > camX - 32 && o.position.x + e[0] < camX + 32;
+};
+let compiled = false;
+function drawScene() {
+  aimLights(camX);
+  if (!compiled) { compiled = true; renderer.compile(scene, camera); } // all shaders up front, no hitch when something new scrolls in
+  const all = scene.children;
+  scene.children = all.filter(o => !o.userData.cull || nearCam(o));
+  try { renderer.render(scene, camera); } finally { scene.children = all; }
+}
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  let dt = Math.min(0.1, (now - last) / 1000); last = now;
+  // Safari and Firefox round frame times to whole milliseconds: snap to the physics beat, or the hero judders
+  const beats = Math.round(dt / DT); if (beats && Math.abs(dt - beats * DT) < 0.0012) dt = beats * DT;
   acc += dt; let steps = 0;
   if (menu.isOpen()) { acc = 0; readInput(); }
   if (hitStop > 0) { hitStop -= dt; acc = 0; } // brief freeze-frame sells the impact of a stomp
-  while (acc >= DT && steps++ < 12) { fixedStep(); acc -= DT; }
+  while (acc >= DT - 1e-9 && steps++ < 12) { lastX = body.x; lastY = body.y; fixedStep(); acc -= DT; }
+  // draw between the last two physics steps, so motion is even on any refresh rate (not after a teleport)
+  const mix = THREE.MathUtils.clamp(acc / DT, 0, 1), jumped = Math.abs(body.x - lastX) + Math.abs(body.y - lastY) > 1.5;
+  const rx = jumped ? body.x : lastX + (body.x - lastX) * mix, ry = jumped ? body.y : lastY + (body.y - lastY) * mix;
   { // goal flag ripples, star spins, ring pulses
     const fl = goal.userData.flag, fp = fl.geometry.attributes.position, fb = fl.geometry.userData.base, tt = now / 1000;
     for (let i = 0; i < fp.count; i++) { const fx0 = fb[i * 3]; fp.array[i * 3 + 2] = Math.sin(fx0 * 3.2 - tt * 6) * 0.12 * fx0; fp.array[i * 3 + 1] = fb[i * 3 + 1] - Math.sin(fx0 * 2 - tt * 4) * 0.04 * fx0; }
@@ -1387,9 +1417,9 @@ function frame(now) {
     else { f.position.x += (-0.05 - f.position.x) * Math.min(1, dt * 12); f.position.y += (0.02 - f.position.y) * Math.min(1, dt * 12); }
     f.visible = pMesh.visible;
   });
-  pGroup.position.set(body.x + body.w / 2, body.y, 0);
+  pGroup.position.set(rx + body.w / 2, ry, 0);
   myBubble.visible = !!bub;
-  if (bub) { const now2 = performance.now(); pGroup.position.y += 0.3 + Math.sin(now2 / 300) * 0.08; myBubble.position.set(body.x + body.w / 2, body.y + 0.75, 0); myBubble.scale.setScalar(1 + Math.sin(now2 / 180) * 0.04); }
+  if (bub) { const now2 = performance.now(); pGroup.position.y += 0.3 + Math.sin(now2 / 300) * 0.08; myBubble.position.set(rx + body.w / 2, ry + 0.75, 0); myBubble.scale.setScalar(1 + Math.sin(now2 / 180) * 0.04); }
   for (let i = pingMarks.length - 1; i >= 0; i--) { const pm = pingMarks[i]; pm.t -= dt; pm.m.rotation.y += dt * 4; pm.m.material.opacity = Math.min(1, pm.t); if (pm.t <= 0) { scene.remove(pm.m); pingMarks.splice(i, 1); } }
   // outfits, size and power animations
   for (const [k, g] of Object.entries(outfit)) g.visible = power.type === k;
@@ -1413,29 +1443,30 @@ function frame(now) {
   pMesh.rotation.y = spinT > 0 ? spinT * 26 : 0;
   if (power.type === 'star') pMat.emissive.setHSL((now / 300) % 1, 1, 0.45);
   else pMat.emissive.setHex(pc.canDash ? 0x552200 : 0x111111);
-  shieldMesh.visible = power.shield; shieldMesh.position.set(body.x + body.w / 2, body.y + body.h / 2, 0);
+  shieldMesh.visible = power.shield; shieldMesh.position.set(rx + body.w / 2, ry + body.h / 2, 0);
   shieldMesh.scale.setScalar(1 + Math.sin(now / 150) * 0.04);
   if (power.type === 'speed' && Math.abs(body.vx) > 6 && body.grounded && Math.random() < 0.5) fx.dust(body.x + body.w / 2, body.y, 1, 1, 0xffe58a);
   if (power.type === 'star' && Math.random() < 0.6) fx.sparkle(body.x + body.w / 2 + (Math.random() - 0.5), body.y + Math.random() * 1.5, 1, 0xffffff);
   posts.update(dt);
-  for (const m of movers) m.mesh.position.set(m.x, m.y, 0);
+  for (const m of movers) m.mesh.position.set(m.x - m.dx * (1 - mix), m.y - m.dy * (1 - mix), 0);
 
   // camera: smooth follow + look-ahead
   lookAhead += (pc.facing * 3 + body.vx * 0.15 - lookAhead) * Math.min(1, dt * 2.5);
-  camX += (body.x + lookAhead - camX) * Math.min(1, dt * 8);
+  camX += (rx + lookAhead - camX) * Math.min(1, dt * 8);
   // vertical: calm while jumping, but catches up fast when you fall or climb far from centre
-  const dy = body.y + 2 - camY, far = Math.abs(dy) > 3;
+  const dy = ry + 2 - camY, far = Math.abs(dy) > 3;
   camY += dy * Math.min(1, dt * (far ? 9 : body.grounded ? 6 : 2.5));
   // hard limits: the player never leaves the middle band of the screen
-  camX = THREE.MathUtils.clamp(camX, body.x - 6, body.x + 6);
-  camY = THREE.MathUtils.clamp(camY, body.y - 3, body.y + 5);
+  camX = THREE.MathUtils.clamp(camX, rx - 6, rx + 6);
+  camY = THREE.MathUtils.clamp(camY, ry - 3, ry + 5);
   // low, side-on framing: ground fills the bottom third, world reads like a diorama
   camShake = Math.max(0, camShake - dt); const sh = camShake * 1.2 * (settings.shake ? 1 : 0);
   // with on-screen buttons covering the bottom, frame the hero a bit higher
   const drop = document.body.classList.contains('touchui') ? 1.1 : 0;
   camera.position.set(camX + (Math.random() - 0.5) * sh, camY + 1.6 - drop + (Math.random() - 0.5) * sh, camDist);
   camera.lookAt(camX, camY + 0.9 - drop, 0);
-  sun.position.set(camX - 8, 18, 12); sun.target.position.set(camX, 0, 0);
+  const sunX = Math.round(camX / 2) * 2; // the shadow frame moves in steps: shadow edges don't crawl while you run
+  sun.position.set(sunX - 8, 18, 12); sun.target.position.set(sunX, 0, 0);
   fill.position.set(camX + 8, 4, 20); fill.target.position.set(camX, camY, 0);
   skyTex.offset.x = THREE.MathUtils.clamp(camX / (LV.goal[0] + 10), 0, 1) * (1 - skyTex.repeat.x);
   
@@ -1475,11 +1506,12 @@ function frame(now) {
   }
   if (power.shield) pw.push(`<div class="pw" style="--c:#2fbf98"><i>${ICONS.shield}</i><span>Shield</span></div>`);
   const pwHtml = pw.join(' ');
-  if (hudPower.innerHTML !== pwHtml) hudPower.innerHTML = pwHtml;
+  if (lastPw !== pwHtml) hudPower.innerHTML = lastPw = pwHtml; // (reading innerHTML back never matches)
   const dashLbl = document.querySelector('#touch [data-k=dash] span'), want = power.type === 'fire' ? 'FIRE' : 'DASH';
   if (dashLbl && dashLbl.textContent !== want) dashLbl.textContent = want;
-  const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const X0 = CHECKPOINTS[0][0], XG = LV.goal[0], prog = x => Math.round(THREE.MathUtils.clamp((x - X0) / (XG - X0), 0, 1) * 100);
+  const X0 = CHECKPOINTS[0][0], XG = LV.goal[0];
+  if (hudTick++ % 4 === 0) { // the text changes a few times a second at most
+  const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, prog = x => Math.round(THREE.MathUtils.clamp((x - X0) / (XG - X0), 0, 1) * 100);
   // HUD: status column top-left (team heads, coins, sun coins), clock and score top-right, progress bar top centre
   const team = [{ name: net.name, color: '#' + pMat.color.clone().convertLinearToSRGB().getHexString(), bub: !!bub, goal: atGoal, me: true }, ...net.peers()];
   const head = p => `<i class="hd${p.bub ? ' bub' : ''}${p.goal ? ' goal' : ''}${p.me ? ' me' : ''}" style="--c:${p.color}" title="${p.name}"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><rect class="e" x="13" y="8" width="2.6" height="5.5" rx="1"/><rect class="e" x="8.6" y="8" width="2.6" height="5.5" rx="1"/></svg></i>`;
@@ -1494,6 +1526,7 @@ function frame(now) {
     `<div class="prog"><u></u>` + (net.room() ? [] : CHECKPOINTS.slice(1)).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') +
     net.peers().map(p => `<i class="op" style="background:${p.color}"></i>`).join('') + `<i class="me"></i></div></div>`;
   if (hudHtml !== lastHud) { lastHud = hudHtml; hud.innerHTML = hudHtml; progEls = null; }
+  }
   // markers move by style only: rebuilding the HUD re-parses every icon, which costs frames on iPads
   if (!progEls) { const pr = hud.querySelector('.prog'); progEls = pr && { u: pr.querySelector('u'), me: pr.querySelector('.me'), op: [...pr.querySelectorAll('.op')] }; }
   if (progEls) {
@@ -1509,7 +1542,7 @@ function frame(now) {
     `dash ${pc.canDash ? 'ready' : 'used'}  g ${pc.d.gravity.toFixed(1)}  jv ${pc.d.jumpVel.toFixed(1)}`;
   mateArrows(); emoteBubbles();
   autoRes(dt);
-  renderer.render(scene, camera);
+  if (!menu.covers()) drawScene();
   requestAnimationFrame(frame);
 }
 // static instanced decoration (moss, flowers, studs): give each mesh bounds that cover its instances so it can be culled

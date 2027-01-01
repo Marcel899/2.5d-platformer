@@ -4,6 +4,7 @@
 //  spikes:  [x, y, w] strip of spikes on the ground; touching hurts
 //  fires:   [x, y, offset] flame jet: idle, sputters as a warning, then blasts a flame column
 //  ice:     handled in physics (slippery ground); here only tinted so it reads as ice
+import { bake } from './bake.js';
 const THREE = window.THREE;
 const BLINK_PERIOD = 4; // seconds for one on/off cycle; each phase is on for half
 
@@ -83,7 +84,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
       main.geometry.computeVertexNormals();
     }
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
-    return g;
+    return bake(g);
   }
   const rocks = (LV.rocks || []).map(([x, y, gy]) => { const m = makeFaller(); m.position.set(x, y, 0); scene.add(m); return { x, y, gy, m, cy: y, vy: 0, t: 0, state: 'hang' }; });
 
@@ -129,6 +130,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
   const skyCrys = new THREE.MeshStandardMaterial({ color: 0x9ae8ff, emissive: 0x40b0ff, emissiveIntensity: 1.1, roughness: 0.15, flatShading: true });
   const mossM = new THREE.MeshStandardMaterial({ color: 0x4ab08a, roughness: 1, flatShading: true });
   const runeM = new THREE.MeshBasicMaterial({ color: 0x8ae8ff });
+  const bakeArms = (rot, balls) => { const maces = balls.filter(b => b.mace).map(b => b.mace); maces.forEach(m => bake(m)); bake(rot, maces); }; // maces spin on their own
   const spinners = (LV.orbs || []).map(([cx, cy, len, speed, arms]) => {
     const g = new THREE.Group(); g.position.set(cx, cy, 0); scene.add(g);
     if (RUIN) {
@@ -159,6 +161,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
         balls.push({ rr: len, ang, r: 0.5, mace });
       }
       const light = new THREE.PointLight(0x60c8ff, 1.3, 7); g.add(light);
+      bakeArms(rot, balls);
       return { cx, cy, speed, rot, balls, halo: ring, pivot: face };
     }
     const pivot = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), crystalMat); pivot.scale.y = 1.35; pivot.castShadow = true; g.add(pivot);
@@ -185,6 +188,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
       balls.push({ rr: len, ang, r: 0.5, mace });
     }
     const light = new THREE.PointLight(0xa060ff, 1.4, 7); g.add(light);
+    bakeArms(rot, balls);
     return { cx, cy, speed, rot, balls, halo, pivot };
   });  // rift portals: swirling purple rings; entering the entry ring drops you out of the exit ring
   // rift gate: a stone ring of carved blocks holding a swirling vortex (spiral texture, two counter-spinning
@@ -216,6 +220,7 @@ export function createTraps(scene, solids, LV, fx, TH, sfx) {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.22, 8), gateDark); base.position.y = -1.08; g.add(base);
     const light = new THREE.PointLight(col, 1.2, 5); light.position.z = 0.5; g.add(light);
     g.scale.set(0.95, 1.15, 1);
+    bake(g, [inner, sw, sw2, ...runes, ...sparks.map(s => s.s)]);
     return { g, inner, sw, sw2, sparks, runes, light };
   };  const portals = (LV.portals || []).map(([ax, ay, bx, by]) => ({ ax, ay, bx, by, a: makeRing(ax, ay, false), b: makeRing(bx, by, true) }));
   let warpCool = 0;

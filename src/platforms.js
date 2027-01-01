@@ -40,6 +40,7 @@ function dripSkirt(len, long) {
   g.translate(0, 0, -0.05); return g;
 }
 const sph = new THREE.SphereGeometry(1, 7, 5); // pebbles and strata blobs are small: a light sphere is plenty
+const dash = new THREE.SphereGeometry(1, 6, 3); // strata dashes: thousands of them, 0.1 tall
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 // three r128 never frustum-culls an InstancedMesh, so a level's worth of pebbles/strata was drawn every frame.
 // Split each list into 24-unit chunks, each with bounds covering its own instances, and let culling skip the off-screen ones.
@@ -145,7 +146,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
     // wavy strata bands across the front face (and pebbles between them)
     if (opts.front !== false && H > 1.4 && s.w >= 3) {
       const bands = [], peb = [];
-      for (let y = top - capH - 0.9; y > bottom + 0.4; y -= 1.3 + brnd() * 0.4) {
+      for (let y = top - capH - 0.9; y > Math.max(bottom + 0.4, -9 - s.y); /* the camera never sees deeper */ y -= 1.3 + brnd() * 0.4) {
         const ph = brnd() * 6;
         for (let x = 0.55; x < s.w - 0.5; x += 0.4) {
           bands.push([V(x, y + Math.sin(x * 1.3 + ph) * 0.12, d / 2 - 0.02), V(0.3, 0.07, 0.05)]);
@@ -155,7 +156,7 @@ export function buildPlatforms(scene, solids, th, DEPTH) {
           peb.push([V(0.4 + brnd() * (s.w - 0.8), y + 0.5, d / 2 + 0.01), V(r * 1.3, r, r * 0.4)]);
         }
       }
-      if (bands.length) g.add(instanced(matStrata, bands));
+      if (bands.length) g.add(instanced(matStrata, bands, dash));
       if (peb.length) g.add(instanced(matPebble, peb));
     }
 

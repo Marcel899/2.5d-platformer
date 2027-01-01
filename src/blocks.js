@@ -9,6 +9,7 @@
 // plus Sun Gems (3 hidden per level), power-up items, and fireballs.
 import { roundBox } from './platforms.js';
 import { shadeGradient } from './decor.js';
+import { bake } from './bake.js';
 const THREE = window.THREE;
 
 const canvasTex = (draw, size = 128) => {
@@ -210,7 +211,7 @@ export function makeGem() { // Sun Coin: thick gold medallion with an embossed s
   halo(g, 0xffc040, 0, 1.05); g.children.filter(o => o.material?.transparent).forEach(o => (o.position.z = -0.3));
   g.add(new THREE.PointLight(0xffc040, 0.8, 4));
   g.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return g;
+  bake(burst); return bake(g, [burst]);
 }
 
 export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
@@ -239,7 +240,7 @@ export function createBlocks(scene, solids, LV, fx, sfx, enemies) {
       ARROW_TEX.wrapS = THREE.RepeatWrapping;
     }
     m.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    s.mesh = m; m.position.set(s.x, s.y, 0); scene.add(m);
+    s.mesh = m; m.position.set(s.x, s.y, 0); scene.add(m); m.userData.cull = true;
     s.home = s.y; s.bump = 0; s.used = false;
     if (s.kind === 'hidden') { s.off = true; m.visible = false; }
     if (s.kind === 'swB') s.off = true;
