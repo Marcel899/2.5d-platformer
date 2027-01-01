@@ -1516,15 +1516,15 @@ function frame(now) {
   const team = [{ name: net.name, color: '#' + pMat.color.clone().convertLinearToSRGB().getHexString(), bub: !!bub, goal: atGoal, me: true }, ...net.peers()];
   const head = p => `<i class="hd${p.bub ? ' bub' : ''}${p.goal ? ' goal' : ''}${p.me ? ' me' : ''}" style="--c:${p.color}" title="${p.name}"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><rect class="e" x="13" y="8" width="2.6" height="5.5" rx="1"/><rect class="e" x="8.6" y="8" width="2.6" height="5.5" rx="1"/></svg></i>`;
   const flagN = [atGoal, ...net.peers().map(p => p.goal)].filter(Boolean).length;
-  const score = String(Math.min(999999999, coinCount * 100 + stompPts + blocks.gemCount * 1000)).padStart(9, '0');
+  const score = coinCount * 100 + stompPts + blocks.gemCount * 1000;
   const hudHtml = `<div class="hl"><div class="hr1">${team.map(head).join('')}<span class="lv"><small>${COOP ? LV.tag : 'Level ' + (levelIdx + 1)}</small>${LV.name}</span>` +
     (team.length > 1 && COOP ? `<span class="fl">${IC.flag}<b>${flagN}/${team.length}</b></span>` : '') +
     (net.room() && net.status() !== 'online' ? `<span class="rc">Reconnecting…</span>` : '') + `</div>` +
-    `<div class="hr3 coin">${IC.coin}<b>${String(coinCount).padStart(2, '0')}</b><small>/${coins.total}</small>${blocks.gems.map(g => `<i class="sc${g.taken ? ' on' : g.old ? ' old' : ''}">${g.taken || g.old ? IC.sun : ''}</i>`).join('')}</div></div>` +
-    `<div class="hrt"><div class="clk${runT > PAR ? ' over' : ''}">${IC.clock}<b>${fmt(runT)}</b><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div><div class="score">${score}</div>` +
+    `<div class="hr3 coin">${IC.coin}<b>${coinCount}</b><small>/${coins.total}</small>${blocks.gems.map(g => `<i class="sc${g.taken ? ' on' : g.old ? ' old' : ''}">${g.taken || g.old ? IC.sun : IC.sunOff}</i>`).join('')}</div></div>` +
+    `<div class="hrt"><div class="clk${runT > PAR ? ' over' : ''}">${IC.clock}<b>${fmt(runT)}</b><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>${score ? `<div class="score">${score}</div>` : ''}` +
     (blocks.switchT > 0 ? `<div class="sw">${IC.clock}<b>${Math.ceil(blocks.switchT)}</b></div>` : '') +
     `<div class="prog"><u></u>` + (net.room() ? [] : CHECKPOINTS.slice(1)).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') +
-    net.peers().map(p => `<i class="op" style="background:${p.color}"></i>`).join('') + `<i class="me"></i></div></div>`;
+    net.peers().map(p => `<i class="op" style="background:${p.color}"></i>`).join('') + `${IC.flag}<i class="me"></i></div></div>`;
   if (hudHtml !== lastHud) { lastHud = hudHtml; hud.innerHTML = hudHtml; progEls = null; }
   }
   // markers move by style only: rebuilding the HUD re-parses every icon, which costs frames on iPads

@@ -26,13 +26,13 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
   function render() {
     const total = levels.reduce((a, _, i) => a + starsOf(i), 0);
     const tile = i => `<button class="lc" data-i="${i}"><span class="nm">${levels[i].name}</span>
-      <span class="gt"><span>${IC.star.repeat(starsOf(i))}${IC.starOff.repeat(3 - starsOf(i))}</span><span>${IC.sun.repeat(gemsOf(i))}${IC.sunOff.repeat(3 - gemsOf(i))}</span></span>${hooks.playing && i === current ? '<i class="here">Playing</i>' : ''}</button>`;
+      <span class="gt"><span>${IC.star.repeat(starsOf(i))}${IC.starOff.repeat(3 - starsOf(i))}</span>${starsOf(i) || gemsOf(i) ? `<span>${IC.sun}${gemsOf(i)}/3</span>` : ''}</span>${i === next ? `<i class="here">${hooks.playing ? 'Playing' : 'Next'}</i>` : ''}</button>`;
     root.innerHTML = `<div class="glow"></div><div class="ls">
-      <header><button class="home" title="Home" aria-label="Home">${IC.home}</button><h1>Levels</h1><span class="tot">${IC.star} ${total} / ${levels.length * 3}</span><span class="tot">${IC.sun} ${levels.reduce((a, _, i) => a + gemsOf(i), 0)} / ${levels.length * 3}</span><button class="gear" title="Settings" aria-label="Settings">${IC.gear}</button><button class="btn close">${hooks.playing ? 'Keep playing' : 'Close'}</button></header>
-      <div class="body"><aside class="pv"><div class="big"></div><div class="info"><span class="wl"></span><h2></h2><div class="bst"></div>
+      <header><button class="home" title="Home" aria-label="Home">${IC.home}</button><h1>Levels</h1><span class="tot">${IC.star} ${total} / ${levels.length * 3}</span><span class="tot">${IC.sun} ${levels.reduce((a, _, i) => a + gemsOf(i), 0)} / ${levels.length * 3}</span><button class="gear" title="Settings" aria-label="Settings">${IC.gear}</button>${hooks.playing ? '<button class="btn close">Keep playing</button>' : ''}</header>
+      <div class="body"><aside class="pv"><div class="big"></div><div class="info"><span class="wl"></span><h2></h2><div class="bst"></div><p class="tip"></p>
         <dl><div><dt>Coins</dt><dd class="cns"></dd></div><div><dt>Sun coins</dt><dd class="suns"></dd></div><div><dt>Best time</dt><dd class="btm"></dd></div></dl>
         <button class="btn green play">${GL.play} Play</button></div></aside>
-      <div class="cards">${levels.map((lv, i) => i % 2 ? '' : `<section class="wd"><div class="wh" style="background-image:url(${art(lv)})"><span>${lv.world} · ${lv.theme.label}</span></div><div class="two">${tile(i)}${levels[i + 1] ? tile(i + 1) : ''}</div></section>`).join('')}</div></div></div>`;
+      <div class="cards">${levels.map((lv, i) => i % 2 ? '' : `<section class="wd"><div class="wh" style="background-image:url(${art(lv)})"><span>${lv.world} · ${lv.theme.label}</span>${starsOf(i) + starsOf(i + 1) ? `<span>${IC.star}${starsOf(i) + starsOf(i + 1)}/6</span>` : ''}</div><div class="two">${tile(i)}${levels[i + 1] ? tile(i + 1) : ''}</div></section>`).join('')}</div></div></div>`;
     showSign(sel);
   }
   function showSign(i) {
@@ -42,18 +42,23 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
     root.querySelector('.wl').textContent = `World ${wl(i)} · ${lv.theme.label}`;
     root.querySelector('.pv h2').textContent = lv.name;
     root.querySelector('.bst').innerHTML = [0, 1, 2].map(k => k < st ? IC.star : IC.starOff).join('');
-    root.querySelector('.btm').textContent = best(i) ? fmt(best(i)) : 'No time yet';
-    root.querySelector('.cns').textContent = p ? `${p.coins} / ${p.total}` : 'Not cleared yet';
+    root.querySelector('.tip').textContent = ['Reach the flag for your first star', 'Get half the coins for 2 stars', 'Get every coin for 3 stars', 'All stars won!'][st];
+    root.querySelector('.pv dl').hidden = !p && !gemsOf(i); // nothing to show before the first try
+    root.querySelector('.btm').textContent = best(i) ? fmt(best(i)) : '–';
+    root.querySelector('.cns').textContent = p ? `${p.coins} / ${p.total}` : '–';
     root.querySelector('.suns').innerHTML = [0, 1, 2].map(k => k < gemsOf(i) ? IC.sun : IC.sunOff).join('');
   }
+  // scrolls the list only: scrollIntoView also shifts the whole panel on small screens
+  const reveal = () => { const c = root.querySelector('.cards'), w = root.querySelector('.lc.sel').closest('.wd'); c.scrollTop += w.getBoundingClientRect().top - c.getBoundingClientRect().top - (c.clientHeight - w.offsetHeight) / 2; };
   addEventListener('keydown', e => {
     if (!open) return;
     const wds = [...root.querySelectorAll('.wd')], cols = 2 * wds.filter(w => w.offsetTop === wds[0].offsetTop).length; // levels per row
     const mv = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.code];
-    if (mv) { e.preventDefault(); showSign(Math.max(0, Math.min(levels.length - 1, sel + mv))); root.querySelector('.lc.sel')?.scrollIntoView({ block: 'nearest' }); }
+    if (mv) { e.preventDefault(); showSign(Math.max(0, Math.min(levels.length - 1, sel + mv))); reveal(); }
     if (e.code === 'Enter') go(sel);
   });
-  root.addEventListener('mouseover', e => { const n = e.target.closest('.lc'); if (n && +n.dataset.i !== sel) showSign(+n.dataset.i); });
+  // only a mouse that really moved: the list scrolling under a resting one must not change the pick
+  root.addEventListener('mousemove', e => { const n = (e.movementX || e.movementY) && e.target.closest('.lc'); if (n && +n.dataset.i !== sel) showSign(+n.dataset.i); });
 ;  const best = i => parseFloat(localStorage.getItem('best_' + i)) || 0;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   // in a room the whole team follows whoever picks a level
@@ -89,8 +94,8 @@ export function initMenu(levels, current, openAtStart, hooks = {}) {
 
   const api = {
     isOpen: () => open || !done.hidden,
-    open() { render(); root.hidden = false; open = true; },
-    close() { root.hidden = true; open = false; },
+    open() { render(); root.hidden = false; open = true; reveal(); },
+    close() { root.hidden = true; open = false; if (!hooks.playing) api.home(); },
     complete(coins, total, deaths, time = 0, newBest = false) {
       const prog = load(), old = prog[current];
       prog[current] = { coins: Math.max(coins, old?.coins || 0), total };
