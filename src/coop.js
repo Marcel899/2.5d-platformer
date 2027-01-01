@@ -220,11 +220,10 @@ export function createCoop({ scene, LV, net, solids, fx, sfx }) {
     c.width = Math.ceil(x.measureText(text).width) + (board ? 52 : 40); c.height = board ? 62 : 52;
     const y = c.getContext('2d'); y.font = '700 30px Fredoka, sans-serif'; y.textAlign = 'center'; y.textBaseline = 'middle';
     if (board) {
-      rr(y, 3, 3, c.width - 6, c.height - 6, 16); y.fillStyle = '#fff4dc'; y.fill(); y.lineWidth = 5; y.strokeStyle = '#1b2a5e'; y.stroke();
-      y.fillStyle = '#f3dcae'; y.fillRect(14, c.height - 15, c.width - 28, 4);
-      y.fillStyle = '#1b2a5e'; y.fillText(text, c.width / 2, c.height / 2 - 1);
+      rr(y, 3, 3, c.width - 6, c.height - 6, 16); y.fillStyle = '#fff'; y.fill();
+      y.fillStyle = '#231f45'; y.fillText(text, c.width / 2, c.height / 2 - 1);
     } else {
-      rr(y, 2, 2, c.width - 4, c.height - 4, 22); y.fillStyle = '#0e1d52dd'; y.fill(); y.lineWidth = 3; y.strokeStyle = '#ffffff55'; y.stroke();
+      rr(y, 2, 2, c.width - 4, c.height - 4, 22); y.fillStyle = '#231f45d9'; y.fill();
       y.fillStyle = col; y.fillText(text, c.width / 2, c.height / 2 + 1);
     }
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;

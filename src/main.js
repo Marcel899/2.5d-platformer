@@ -160,7 +160,7 @@ const DEPTH = 4;
 const terraces = buildPlatforms(scene, solids, TH, DEPTH);
 // liquid hazard filling the pits (lava / sea / bog): touching it sends you back
 const LIQ_W = Math.max(400, LV.goal[0] + 110), LIQ_X = LIQ_W / 2 - 50; // liquid spans the whole level, however long
-const HAZARD_Y = TH.hazard === 'water' ? -1.3 : -2; // liquid sits down in the pits
+const HAZARD_Y = TH.hazard === 'water' ? -0.6 : -2; // liquid sits down in the pits
 let hazard = null;
 if (TH.hazard) {
   // [surface, shallow, deep] colours; everything opaque so there are no see-through sorting artefacts
@@ -353,12 +353,11 @@ function nameTag(text, color) {
   const F = '700 34px Fredoka, sans-serif', m = document.createElement('canvas').getContext('2d'); m.font = F;
   const w = Math.ceil(m.measureText(text).width) + 70, H = 74, c = document.createElement('canvas'); c.width = w; c.height = H;
   const y = c.getContext('2d'), r = 25, pill = (x0, y0, x1, y1) => { y.beginPath(); y.moveTo(x0 + r, y0); y.arcTo(x1, y0, x1, y1, r); y.arcTo(x1, y1, x0, y1, r); y.arcTo(x0, y1, x0, y0, r); y.arcTo(x0, y0, x1, y0, r); y.closePath(); };
-  y.fillStyle = '#0e1d52'; pill(2, 6, w - 2, 60); y.fill(); // drop edge
-  y.beginPath(); y.moveTo(w / 2 - 11, 54); y.lineTo(w / 2 + 11, 54); y.lineTo(w / 2, 70); y.closePath(); y.fill(); // pointer
-  y.fillStyle = '#fff6e0'; pill(6, 4, w - 6, 52); y.fill();
+  y.fillStyle = '#fff'; y.beginPath(); y.moveTo(w / 2 - 11, 51); y.lineTo(w / 2 + 11, 51); y.lineTo(w / 2, 70); y.closePath(); y.fill(); // pointer
+  pill(6, 4, w - 6, 52); y.fill();
   y.beginPath(); y.moveTo(w / 2 - 7, 50); y.lineTo(w / 2 + 7, 50); y.lineTo(w / 2, 62); y.closePath(); y.fill();
-  y.fillStyle = color; y.beginPath(); y.arc(31, 28, 12, 0, 7); y.fill(); y.lineWidth = 4; y.strokeStyle = '#0e1d52'; y.stroke();
-  y.font = F; y.textBaseline = 'middle'; y.fillStyle = '#0e1d52'; y.fillText(text, 52, 30);
+  y.fillStyle = color; y.beginPath(); y.arc(31, 28, 12, 0, 7); y.fill();
+  y.font = F; y.textBaseline = 'middle'; y.fillStyle = '#231f45'; y.fillText(text, 52, 30);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); sp.scale.set(w / H * 0.56, 0.56, 1); sp.renderOrder = 20; return sp;
 }
@@ -685,9 +684,9 @@ function ping() { if (!net.count()) return; pingAt(body.x + body.w / 2, body.y, 
 function teamClear(nb) {
   const el = document.createElement('div'); el.id = 'teamclear'; el.className = 'panel';
   const next = coopIdx + 1 < COOP_LEVELS.length;
-  el.innerHTML = `<div class="card"><h1 class="tab">Team clear!</h1><p class="tl">${LV.name}</p>
+  el.innerHTML = `<div class="card"><h1>Team clear!</h1><p class="tl">${LV.name}</p>
     <div class="tstats"><div>${IC.coin}<b>${coinCount}<small>/${coins.total}</small></b>team coins</div><div>${IC.clock}<b>${Math.floor(runT / 60)}:${String(Math.floor(runT % 60)).padStart(2, '0')}</b>${nb ? '<em>new best!</em>' : 'time'}</div><div>${IC.flag}<b>${deaths}</b>pops</div></div>
-    ${net.isHost() || !net.room() ? `<div class="btns"><button class="btn blue tmenu">Menu</button><button class="btn green tagain">Again</button>${next ? '<button class="btn green tnext">Next level</button>' : ''}</div>`
+    ${net.isHost() || !net.room() ? `<div class="btns"><button class="btn blue tmenu">Menu</button><button class="btn ${next ? 'blue' : 'green'} tagain">Again</button>${next ? '<button class="btn green tnext">Next level</button>' : ''}</div>`
       : `<p class="tl">Waiting for the host to pick what's next…</p><div class="btns"><button class="btn blue tmenu">Menu</button></div>`}</div>`;
   document.body.append(el);
   el.addEventListener('click', e => {
@@ -778,8 +777,7 @@ function clearPower() {
 let transformT = 0;
 function showBanner(text, color) {
   const el = document.getElementById('banner');
-  el.innerHTML = text; el.style.color = '#fff'; el.style.textShadow = '0 2px 0 #0004';
-  el.style.background = '#' + color.toString(16).padStart(6, '0');
+  el.innerHTML = text; el.style.boxShadow = '0 6px 0 #' + color.toString(16).padStart(6, '0');
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 
@@ -1482,7 +1480,7 @@ function frame(now) {
   if (dashLbl && dashLbl.textContent !== want) dashLbl.textContent = want;
   const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const X0 = CHECKPOINTS[0][0], XG = LV.goal[0], prog = x => Math.round(THREE.MathUtils.clamp((x - X0) / (XG - X0), 0, 1) * 100);
-  // HUD: status column top-left (team heads, sun coins, coins), score and clock top-right; outlined text, no boxes
+  // HUD: status column top-left (team heads, coins, sun coins), clock and score top-right, progress bar top centre
   const team = [{ name: net.name, color: '#' + pMat.color.clone().convertLinearToSRGB().getHexString(), bub: !!bub, goal: atGoal, me: true }, ...net.peers()];
   const head = p => `<i class="hd${p.bub ? ' bub' : ''}${p.goal ? ' goal' : ''}${p.me ? ' me' : ''}" style="--c:${p.color}" title="${p.name}"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><rect class="e" x="13" y="8" width="2.6" height="5.5" rx="1"/><rect class="e" x="8.6" y="8" width="2.6" height="5.5" rx="1"/></svg></i>`;
   const flagN = [atGoal, ...net.peers().map(p => p.goal)].filter(Boolean).length;
@@ -1490,9 +1488,8 @@ function frame(now) {
   const hudHtml = `<div class="hl"><div class="hr1">${team.map(head).join('')}<span class="lv"><small>${COOP ? LV.tag : 'Level ' + (levelIdx + 1)}</small>${LV.name}</span>` +
     (team.length > 1 && COOP ? `<span class="fl">${IC.flag}<b>${flagN}/${team.length}</b></span>` : '') +
     (net.room() && net.status() !== 'online' ? `<span class="rc">Reconnecting…</span>` : '') + `</div>` +
-    `<div class="hr2">${blocks.gems.map(g => `<i class="sc${g.taken ? ' on' : g.old ? ' old' : ''}">${g.taken || g.old ? IC.sun : ''}</i>`).join('')}</div>` +
-    `<div class="hr3 coin">${IC.coin}<b>${String(coinCount).padStart(2, '0')}</b><small>/${coins.total}</small></div></div>` +
-    `<div class="hrt"><div class="score">${score}</div><div class="clk${runT > PAR ? ' over' : ''}">${IC.clock}<b>${fmt(runT)}</b><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div>` +
+    `<div class="hr3 coin">${IC.coin}<b>${String(coinCount).padStart(2, '0')}</b><small>/${coins.total}</small>${blocks.gems.map(g => `<i class="sc${g.taken ? ' on' : g.old ? ' old' : ''}">${g.taken || g.old ? IC.sun : ''}</i>`).join('')}</div></div>` +
+    `<div class="hrt"><div class="clk${runT > PAR ? ' over' : ''}">${IC.clock}<b>${fmt(runT)}</b><small>${BEST ? 'best ' + fmt(BEST) : 'par ' + fmt(PAR)}</small></div><div class="score">${score}</div>` +
     (blocks.switchT > 0 ? `<div class="sw">${IC.clock}<b>${Math.ceil(blocks.switchT)}</b></div>` : '') +
     `<div class="prog"><u></u>` + (net.room() ? [] : CHECKPOINTS.slice(1)).map(([cx], i) => `<em class="${i < checkpoint ? 'on' : ''}" style="left:${prog(cx)}%"></em>`).join('') +
     net.peers().map(p => `<i class="op" style="background:${p.color}"></i>`).join('') + `<i class="me"></i></div></div>`;

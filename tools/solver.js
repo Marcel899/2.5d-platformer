@@ -26,7 +26,7 @@ export function buildWorld(L, { melt = false } = {}) {
   // co-op levels: doors count as open (the team opens them), launch pads act as big springs
   if (L.coop) for (const p of L.coop.pads) solids.push({ x: p.x, y: p.y - 0.3, w: p.w, h: 0.3, oneWay: true, spring: true, vy: p.vy, kind: 'pad' });
   const t = L.theme || {};
-  const hazardY = t.hazard ? (t.hazard === 'water' ? -1.3 : -2) : null;
+  const hazardY = t.hazard ? (t.hazard === 'water' ? -0.6 : -2) : null;
   return { solids, spikes: (L.spikes || []).map(([x, y, w]) => ({ x, y, w })), zones: (L.zones || []).map(([x, y, w, h, fx, fy]) => ({ x, y, w, h, fx, fy })),
     portals: (L.portals || []).map(([ax, ay, bx, by]) => ({ ax, ay, bx, by })), hazardY, swim: !!t.underwater, goal: L.goal };
 }
